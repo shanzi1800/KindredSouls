@@ -224,6 +224,19 @@ const settleScene = (scene, wantPaywall, ms = 60000) => waitForFn(() => {
   const s = abEval(STATE);
   return s && s.resultPage && s.scene === scene && s.paywallSwitch === wantPaywall ? s : null;
 }, ms, 600);
+/** 场景胶囊切换：先等胶囊在场 ⇒ eval 内 click ⇒ 落定；产线慢网落空 ⇒ 诊断＋重试一次（UI 幂等） */
+function switchScene(scene, wantPaywall, ms = 45000) {
+  const pill = `e156-pills-${wantPaywall ? 'paywall' : 'result'}-${scene}`;
+  waitForFn(() => abEval(`!!document.querySelector('[data-testid="${pill}"]')`) === true ? true : null, 20000, 400);
+  let last = null;
+  for (let i = 0; i < 2; i++) {
+    clickJs(`[data-testid="${pill}"]`);
+    last = settleScene(scene, wantPaywall, ms);
+    if (last) return last;
+    info(`switchScene ${scene} 第 ${i + 1} 次未落定（重试）`, JSON.stringify(abEval(STATE)));
+  }
+  return null;
+}
 function ensureDetails() {
   abEval(`(() => { const t = document.querySelector('.ks-detail-toggle'); if (t && !t.classList.contains('ks-detail-open')) t.click(); return 'OK'; })()`);
   waitForFn(() => abEval(`(() => { const t = document.querySelector('.ks-detail-toggle'); return !!(t && document.querySelector('.engine-cards')); })()`) === true ? true : null, 8000, 300);
@@ -487,8 +500,7 @@ if (!ONLY || ONLY === 'D') {
         waitForFn(() => { const s = abEval(STATE); return s && s.tok > 20 && s.scene ? s : null; }, 40000, 700);
         let ok = true; const det = []; const sigs = new Set();
         for (const sc of SCENES) {
-          clickJs(`[data-testid="e156-pills-paywall-${sc}"]`);
-          const s = settleScene(sc, true, 30000);
+          const s = switchScene(sc, true);
           const good = RESET_OK(s);
           ok = ok && good; if (s) sigs.add(RESET_SIG(s)); det.push(`${sc}:${RESET_SIG(s)}`);
         }
@@ -496,8 +508,7 @@ if (!ONLY || ONLY === 'D') {
         return true;
       };
       if (resetAll('D1 重置后')) {
-        clickJs('[data-testid="e156-pills-paywall-business"]');
-        if (!settleScene('business', true, 30000)) check(`${tag} D2 回商道付费墙`, false, 'TIMEOUT');
+        if (!switchScene('business', true)) check(`${tag} D2 回商道付费墙`, false, 'TIMEOUT');
         else {
           /* D2 解锁 $4.99 商道深报 ⇒ 生成一次 */
           const logOff = logSize();
@@ -558,12 +569,17 @@ if (!ONLY || ONLY === 'D') {
           /* D5 再重置：已解锁盘无付费墙 ⇒ 按钮不在此盘（E138 设计：控件只随付费墙渲染）。
              走真实总监路径：另测一张全新未付费盘 ⇒ 付费墙＋重置按钮 ⇒ 重置 ⇒ 回到 D 盘验证三场景权益＋塔罗全部清零。 */
           const D5_SEQ = ['19920716', '19940125'];
-          const backToInput = () => {
+          const backToInput = () => {           /* 产线慢网：回场后页面异步恢复期不抢点；落定判据＝输入页 CTA 连续两次采样在场 */
+            waitForFn(() => { const s = abEval(STATE); return s && s.tok > 20 ? s : null; }, 40000, 700);
+            sleep(2500);
             clickJs('.back-btn');
-            const r = waitForFn(() => abEval(`(() => !!document.querySelector('.landing-start-btn, [data-testid="e156-cta"]'))()`) === true ? true : null, 20000, 500);
-            if (!r) return false;
-            if (abEval(`!!document.querySelector('[data-testid="e156-cta"]')`) !== true) return toInputPage();
-            return true;
+            const r = waitForFn(() => abEval(`(() => !!document.querySelector('.landing-start-btn, [data-testid="e156-cta"]'))()`) === true ? true : null, 40000, 500);
+            if (!r) { shot('e160-D5-back-stuck.png'); return false; }
+            if (abEval(`!!document.querySelector('[data-testid="e156-cta"]')`) === true) {
+              sleep(1500);
+              return abEval(`!!document.querySelector('[data-testid="e156-cta"]')`) === true;
+            }
+            try { return toInputPage(); } catch (_) { shot('e160-D5-back-stuck.png'); return false; }
           };
           const calcChart = (nm, seq) => {
             ab('fill', '[data-testid="e156-name-a"]', nm[0]); ab('fill', '[data-testid="e156-name-b"]', nm[1]);
@@ -586,8 +602,7 @@ if (!ONLY || ONLY === 'D') {
                 else {
                   let ok = true; const det = []; const sigs = new Set();
                   for (const sc of SCENES) {
-                    clickJs(`[data-testid="e156-pills-paywall-${sc}"]`);
-                    const s = settleScene(sc, true, 30000);
+                    const s = switchScene(sc, true);
                     const good = RESET_OK(s); ok = ok && good; if (s) sigs.add(RESET_SIG(s)); det.push(`${sc}:${RESET_SIG(s)}`);
                   }
                   check(`${tag} D5 重置 ⇒ 已付费 D 盘三场景权益＋塔罗全部清零（100% 一致复位态）`, ok && sigs.size === 1, det.join(' | ') + ` ‖ 相异态数=${sigs.size}`);
