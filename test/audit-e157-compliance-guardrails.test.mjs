@@ -69,8 +69,9 @@ test('E157-1 四引擎 System Prompt 均完整注入 GLOBAL & AUSTRALIAN LEGAL C
   assert.equal(PR.buildSceneOverlay({ scene: 'romance', locale: 'en', reportType: 'once' }), '', '情爱叠加层仍为空串（既有链零注入）');
   // 情爱免费四句洞察：system 位同受护栏
   // 🔴 后继化（E158-刀六）：免费洞察 user 位改吃 e158Prompt（未填称呼时与 prompt 逐字节相等）——system 位护栏不动
-  assert.ok(h.includes("messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: e158Prompt }]"), '免费洞察 system 位注入');
-  assert.ok(h.includes("contents: [{ parts: [{ text: e158Prompt }] }],"), '免费洞察 Gemini 兜底同吃 e158Prompt');
+  // 🔴 后继化（E160-刀四）：e158Prompt ⇒ _e160Prompt（＝e158Prompt ＋ 出生时空 DATA LOCK）——system 位护栏仍不动
+  assert.ok(h.includes("messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: _e160Prompt }]"), '免费洞察 system 位注入');
+  assert.ok(h.includes("contents: [{ parts: [{ text: _e160Prompt }] }],"), '免费洞察 Gemini 兜底同吃 _e160Prompt');
   // ③ 财富：applyWealthReportPromptGuards 单点（双通道两处调用）＋ 逐字内联镜像
   const fn = between(SERVER, 'function applyWealthReportPromptGuards(', '\nfunction buildWealthReportPrompt(');
   assert.equal((SERVER.match(/^[ \t]+applyWealthReportPromptGuards\(\s*prompt\s*,\s*lang\s*,\s*reportType\s*,\s*astroMatrix\s*,\s*birthDate\s*\)/gm) || []).length, 2, '财富双通道单点调用');
@@ -90,7 +91,7 @@ test('E157-1 四引擎 System Prompt 均完整注入 GLOBAL & AUSTRALIAN LEGAL C
   assert.ok(fn.includes('\n  return prompt;\n}'), '尾注后原样返回');
   assert.ok(fn.lastIndexOf(HEADER) < fn.lastIndexOf('\n  return prompt;\n}'), '护栏在 return 之前');
   // 缓存换版：旧场景缓存（无护栏稿）不复用
-  assert.ok(h.includes('|e157v3_${_e156Scene}_'), '场景缓存键换版 v3');
+  assert.ok(h.includes('|e160v4_${_e156Scene}_'), '场景缓存键换版 v3（🔴 后继化 E160：v4）');
   assert.equal(h.includes('|e156v2_'), false, '旧 v2 键绝迹');
 });
 
@@ -281,8 +282,8 @@ test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；支付�
   assert.equal((ip.match(/data-testid="e156-cta"/g) || []).length, 1, '单一主按钮（手动点击）');
   const h = between(SERVER, "app.use('/api/ai-advisor', async (req, res) => {", '// ── Serve static frontend (dist/) ──');
   assert.ok(SERVER.includes("success_url: successUrl || defaultSuccess,"), 'create-checkout 成功回跳复原（E159 未动）');
-  // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E160 封存）
-  for (const bad of ["'/resonance'", '/invite/', 'e160', 'E160']) {
+  // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
+  for (const bad of ["'/resonance'", '/invite/', 'e161', 'E161']) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }
@@ -294,7 +295,7 @@ test('E157-7 【链位自保】闸门挂入 test:astro 且不顶飞收口位（�
   const segs = pkg.scripts['test:astro'].split(/\s*&&\s*|\s*\|\|\s*/).map((x) => x.trim()).filter(Boolean);
   const me = segs.findIndex((x) => x.includes('audit-e157-compliance-guardrails'));
   assert.ok(me !== -1, '未入编 test:astro');
-  assert.ok(segs.length >= 125, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E158 入编）：123→124   // 🔴 后继化（E159 入编）：124→125
+  assert.ok(segs.length >= 126, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E158 入编）：123→124   // 🔴 后继化（E159 入编）：124→125   // 🔴 后继化（E160 入编）：125→126
   const i155 = segs.findIndex((x) => x.includes('audit-e155-resonance-code'));
   const iCap = segs.findIndex((x) => x.includes('audit-e40-compat-synastry-tensor-fusion'));
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);

@@ -891,6 +891,15 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   scene?: string; nameA?: string; nameB?: string; onSceneChange?: (s: string) => void;
 }) {
   const [insight, setInsight] = useState<string | null>(null);
+  // 🤝 E160-刀二（真页 D 段血训）：铸签镜像随结果页双盘真值同步 —— 刷新/付讫回场后输入页 submit 不再触发
+  //    ⇒ 模块级镜像为空 ⇒ 购买请求缺 combo_sig/chart_sig ⇒ 名单不落盘 ⇒ 严格匹配（pairFingerprint＋scene）失败
+  //    （塔罗付讫即 NO_ENTITLEMENT）。镜像＝props 真源（与 TarotDailyCard 查看请求同源同签）；d1 缺 ⇒ 不写。
+  useEffect(() => {
+    if (!d1) return;
+    _e148LastForm.d1 = d1; _e148LastForm.d2 = d2 || '';
+    _e148LastForm.t1 = t1 || ''; _e148LastForm.t2 = t2 || '';
+    _e148LastForm.c1 = c1 || null; _e148LastForm.c2 = c2 || null;
+  }, [d1, d2, t1, t2, c1, c2]);
   // 🤝 E156：场景/称呼派生量（称呼白名单清洗；四维标签六语随场景）
   const e156Scene = normalizeCardScene(scene);
   const e156IsScene = e156Scene !== 'romance';
@@ -1737,17 +1746,19 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
         //   畸形 ⇒ '' ⇒ 不挂键⇒服务端回退 timeTruth 铸签，fail-closed）
         body: JSON.stringify({ d1, d2, overall, dims, bazi, zodiac, iching, lang, baziMeta, zodiacMeta, ichingMeta, luckyAspects, challengingAspects, tarot, t1, t2,
           combo_sig: compatComboSigOf(d1, d2, t1, t2, c1, c2) || undefined,
-          // 🤝 E156：商道/挚友 ⇒ 上送场景＋称呼＋四维标签＋时空真值（情爱不挂键 ⇒ 旧请求形态零变）
+          // 🤝 E156：商道/挚友 ⇒ 上送场景＋称呼＋四维标签（情爱不挂键 ⇒ 旧请求形态零变）
           ...(e156IsScene ? {
             scene: e156Scene, nameA: e156NameA, nameB: e156NameB, dimLabels: e156DimLabels,
-            timeTruth: {
-              a: { birthTime: t1 || '', tz: c1?.tz || '', lat: c1 ? c1.lat : '', lon: c1 ? c1.lon : '', city: e159CityName(c1, lang) },
-              b: { birthTime: t2 || '', tz: c2?.tz || '', lat: c2 ? c2.lat : '', lon: c2 ? c2.lon : '', city: e159CityName(c2, lang) },
-            },
           } : (e156Scene === 'romance' && (e156NameA || e156NameB)) ? {
             // ✦ E158-刀六：情爱 ⇒ 亲填称呼随洞察上送（服务端逐字原样锁＋重试恰一次；未填 ⇒ 请求形态零变）
             nameA: e156NameA, nameB: e156NameB,
           } : {}),
+          // 🤝 E160-刀四（主公军令 2026-11-29）：出生时空真值三场景一律上送（情爱深报同享月/年报规格 DATA LOCK；
+          //   城市随报告语种本地名；缺城市 ⇒ 空串绝不伪造）
+          timeTruth: {
+            a: { birthTime: t1 || '', tz: c1?.tz || '', lat: c1 ? c1.lat : '', lon: c1 ? c1.lon : '', city: e159CityName(c1, lang) },
+            b: { birthTime: t2 || '', tz: c2?.tz || '', lat: c2 ? c2.lat : '', lon: c2 ? c2.lon : '', city: e159CityName(c2, lang) },
+          },
         }),
       });
       const data = await res.json();
@@ -2092,7 +2103,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           {testerMode && (
             <button
               data-testid="sandbox-tester-reset"
-              onClick={() => {
+              onClick={async () => {
                 resetSandboxSession();
                 try { sessionStorage.removeItem(ROMANCE_SESSION_UNLOCK_KEY); } catch (_) { /* noop */ }
                 try { clearSessionScenes(sessionStorage); } catch (_) { /* noop */ } // 🤝 E159-刀一: 场景解锁键/购买场景键一并清
@@ -2100,6 +2111,21 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                 //    状态」与沙盒解锁态同步清空（军令口径：初始未解锁态＝灵宠亦回未
                 //    认领），供总监下一轮全链复测；iOS 无痕兜底不阻断刷新。
                 try { localStorage.removeItem(FAMILIAR_LS_KEY); } catch (_) { /* noop */ }
+                // 🤝 E160-刀二（主公军令 2026-11-29）：重置升级——三场景月/年报归档槽＋报告缓存＋付讫信号一并清（两存储）
+                for (const _s of COMPAT_SCENES) { try { sessionStorage.removeItem(sceneArchiveKey(_s)); localStorage.removeItem(sceneArchiveKey(_s)); } catch (_) { /* noop */ } }
+                for (const _k of ['ks_e158_report_archive', 'ks_compat_report_tarot', 'ks_e158_focus_panel', 'ks_e160_paid_kind', 'ks_payment_success', 'ks_paid_report_type']) { try { sessionStorage.removeItem(_k); } catch (_) { /* noop */ } }
+                // 🤝 E160-刀二：再清服务端账号级权益（单次/月报/年报/今日塔罗＋各名单）⇒ 三场景复位 100% 一致
+                //   （E159 旧版只清本地 ⇒ 服务端仍判「月/年报已购」脏态）。
+                try {
+                  const { data: { session: _e160rs } } = await supabase.auth.getSession();
+                  if (_e160rs?.access_token) {
+                    await fetch('/api/sandbox/reset-purchase', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_e160rs.access_token}` },
+                      body: '{}',
+                    });
+                  }
+                } catch (_) { /* live 态端点不存在/网络失败 ⇒ 不阻断本地清场 */ }
                 window.location.reload();
               }}
               style={{
@@ -2128,6 +2154,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
             tz={c1.tz}
             onPurchase={handlePurchase}
             scene={e156Scene}
+            partnerBirthDate={d2}
             // ✦ E158-刀二：$4.99 未解锁 ⇒ 门禁（置灰＋🔒＋tarot_gate_hint；零探测零请求）
             gate={{ hint: resT(lang, 'tarot_gate_hint') }}
           />
@@ -2392,8 +2419,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
               lat={c1.lat}
               lon={c1.lon}
               tz={c1.tz}
-              onPurchase={(plan) => { try { sessionStorage.setItem('ks_e158_focus_panel', 'tarot'); } catch { /* 无痕模式 */ } handlePurchase(plan); }}
+              onPurchase={(plan) => { try { sessionStorage.setItem('ks_e158_focus_panel', 'tarot'); sessionStorage.setItem('ks_e160_paid_kind', 'tarot'); } catch { /* 无痕模式 */ } handlePurchase(plan); }}
               scene={e156Scene}
+              partnerBirthDate={d2}
               onPhaseChange={(p) => setE158TarotDone(p === 'done')}
               // ✦ E158-刀七：已呈牌且他区抢焦点 ⇒ 黑金折叠条（✦ 今日塔罗 · 牌名 · 正/逆位 · 已解锁）
               accordion={{ collapsed: e158Panel !== 'tarot', onReopen: () => e158Reopen('tarot'), reopenLabel: e158ReopenParts[1] }}
@@ -2450,7 +2478,14 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
   const [liveScene, setLiveScene] = useState<string>(e156BaseScene);
   // 🤝 E159-刀二：场景切换 ⇒ 三模块解读按当前场景重算（排盘真理不变；初值场景与测算时一致 ⇒ 零重算）
   const e159Result = React.useMemo(() => {
-    if (normalizeCardScene(liveScene) === e156BaseScene) return result;
+    // 🤝 E160-刀一（主公截图 1 根因）：引擎正文按「测算/重算时的场景戳 _engineScene」对账，而非当前场景 _scene。
+    //   E159 旧逻辑：切换场景后 e159PersistScene 只改 _scene、正文仍是上一场景 ⇒ 刷新即回吐情爱正文。
+    //   无戳旧档 ⇒ 一律现算兜底（排盘确定性，代价可忽略）。
+    const _eng = (result as unknown as { _engineScene?: string })._engineScene;
+    const _live = normalizeCardScene(liveScene);
+    if (_eng ? normalizeCardScene(_eng) === _live : true) {
+      if (_eng) return result;
+    }
     const _d1 = (result as unknown as { _d1?: string })._d1;
     const _d2 = (result as unknown as { _d2?: string })._d2;
     const res = _d1 && _d2 ? calculateCompatibility(_d1, _d2, lang, liveScene) : null;
@@ -2475,9 +2510,16 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
     if (sessionStorage.getItem('ks_payment_success') === '1') {
       const paidType = sessionStorage.getItem('ks_paid_report_type');
       sessionStorage.removeItem('ks_payment_success');
+      // 🤝 E160-刀二（主公军令 2026-11-29）：$1.99 今日塔罗付讫分诊——只呈牌，绝不触发 $4.99 单次深报重拉
+      //   （E159 旧链：塔罗与深报复用 pendingInsightTrigger ⇒ 重调/覆盖原报告）。塔罗回场 ⇒ 焦点已落塔罗
+      //   （ks_e158_focus_panel 由子组件先消费）、深报折叠条自动收起；原报告由 Gate41 永久缓存原样回填。
+      let e160TarotPaid = false;
+      try { e160TarotPaid = sessionStorage.getItem('ks_e160_paid_kind') === 'tarot'; sessionStorage.removeItem('ks_e160_paid_kind'); } catch { /* 无痕模式 */ }
       if (paidType === 'monthly' || paidType === 'yearly') {
         sessionStorage.removeItem('ks_paid_report_type');
         setPendingReportTrigger && setPendingReportTrigger(paidType);
+      } else if (e160TarotPaid) {
+        sessionStorage.removeItem('ks_paid_report_type');
       } else {
         setPendingInsightTrigger && setPendingInsightTrigger(true);
       }
@@ -2917,8 +2959,10 @@ const _e159PlainRestore = _e159OnResultRoute && !isOAuthCallback && !justLoggedI
         r._t2 = tt.t2 || '';
         r._c2 = tt.c2 || null;
         // 🤝 E156：关系坐标场景＋双方称呼（清洗后）随结果下传并持久化（OAuth/Stripe 回场同源）
-        const _r156 = r as typeof r & { _scene: string; _nameA: string; _nameB: string };
+        const _r156 = r as typeof r & { _scene: string; _nameA: string; _nameB: string; _engineScene: string };
         _r156._scene = normalizeCardScene(meta && meta.scene);
+        // 🤝 E160-刀一：引擎正文场景戳（测算/重算时写入；切换场景只改 _scene 不改本戳 ⇒ 刷新后按戳对账重算）
+        _r156._engineScene = normalizeCardScene(meta && meta.scene);
         _r156._nameA = sanitizeCardName(meta && meta.nameA);
         _r156._nameB = sanitizeCardName(meta && meta.nameB);
         setResult(r);

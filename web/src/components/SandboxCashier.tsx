@@ -19,6 +19,8 @@ import { ASTRO_TERMS } from '../lib/algos/astroTerms.generated';
 import { supabase } from '../lib/supabase';
 // @ts-ignore —— sandboxCheckout.mjs 为纯 JS 逻辑核（形状由 Gate 45-B 闸门守备）
 import { subscribeSandboxCashier, getSandboxCashier, closeSandboxCashier, buildSandboxCompleteRequest, buildSandboxRedeemRequest, describeSandboxOutcome, dictTerm, planTerm, sandboxPlanPrice, isVoucherSubmittable, SANDBOX_CASHIER_TESTID, SANDBOX_WATERMARK_TESTID, SANDBOX_PAY_BTN_TESTID, SANDBOX_CODE_INPUT_TESTID, SANDBOX_REDEEM_BTN_TESTID, SANDBOX_STATUS_TESTID } from '../lib/sandboxCheckout.mjs';
+// @ts-ignore —— 🤝 E160-刀二：付讫请求场景回传（纯 JS 逻辑核）
+import { sandboxSceneFromSearch, withSandboxCompleteScene, sandboxChartSigFromSearch } from '../lib/sandboxCheckout.mjs';
 // 💳 E131-A（主公军令 2026-11-09）：wealth_once 付讫按盘落库 —— 收银台就地取当前页盘签名
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131 闸门守备）
 import { wealthChartSigFromSearch } from '../lib/wealthChartSig.mjs';
@@ -116,6 +118,8 @@ const SandboxCashier: React.FC<{ lang?: string }> = ({ lang }) => {
       //   ② /sandbox-pay 直达兜底 ⇒ 从收银台 url 的 chart_sig query 提取；
       //   双双落空（非报告页上下文）⇒ '' ⇒ body 只含 plan，旧行为零变。
       const _e131Sig = wealthChartSigFromSearch(window.location.search)
+        // 🤝 E160-刀二：沙盘会话 URL 的 chart_sig 直取（塔罗/财富 once 名单落盘钥匙；旧 birth 全参回退原样保留）
+        || sandboxChartSigFromSearch(((req.url || '').split('?')[1]) || '')
         || wealthChartSigFromSearch(((req.url || '').split('?')[1]) || '');
       // 💳 E148-刀二：compatibility_once 付讫按盘落库 —— 组合签名源双回退：
       //   ① 收银台 url 的 combo_sig query（沙盘会话构造时随 path 透传——主漏斗）；
@@ -123,7 +127,11 @@ const SandboxCashier: React.FC<{ lang?: string }> = ({ lang }) => {
       //   双双落空 ⇒ '' ⇒ body 不挂 combo_sig 键，旧行为零变。
       const _e148Combo = compatComboSigFromSearch(((req.url || '').split('?')[1]) || '')
         || compatComboSigFromSearch(window.location.search);
-      const { data } = await post(buildSandboxCompleteRequest(req.plan, _e131Sig, _e148Combo));
+      // 🤝 E160-刀二：场景随付讫请求回传（商道/挚友 ⇒ webhook 名单落「签名#场景」；情爱/缺省 ⇒ 请求零变）
+      const { data } = await post(withSandboxCompleteScene(
+        buildSandboxCompleteRequest(req.plan, _e131Sig, _e148Combo),
+        sandboxSceneFromSearch(((req.url || '').split('?')[1]) || ''),
+      ));
       applyOutcome(describeSandboxOutcome(data));
     } catch (_) {
       setMsg({ granted: false, messageKey: 'SandboxFailed' });

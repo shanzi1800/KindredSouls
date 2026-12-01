@@ -162,7 +162,7 @@ test('E159-3 清场/购买场景/归档槽位：新测算三键全清；购买�
 const NOW = new Date('2026-11-27T00:00:00Z'); // 可注入时钟（铁律 19：相对断言，不消费真实时钟）
 const SIG = '1990-08-05~1992-03-14';
 
-test('E159-4 账号级 once：情爱裸签名 / 商道·挚友「签名#场景」；名单非空时互不串台；老账号（位 true 名单空）仅覆盖情爱', () => {
+test('E159-4 账号级 once：情爱裸签名 / 商道·挚友「签名#场景」；名单非空时互不串台；老账号（位 true 名单空）🔴 后继化 E160：不兜底', () => {
   const biz = { compatibility_once: true, compatibility_once_charts: ['1990-08-05~1992-03-14#business'] };
   assert.equal(ENT.accountSceneEntitled(biz, 'once', 'business', { comboSig: SIG, now: NOW }), true);
   assert.equal(ENT.accountSceneEntitled(biz, 'once', 'romance', { comboSig: SIG, now: NOW }), false, '商道 once 串开情爱');
@@ -172,7 +172,7 @@ test('E159-4 账号级 once：情爱裸签名 / 商道·挚友「签名#场景�
   assert.equal(ENT.accountSceneEntitled(rom, 'once', 'romance', { comboSig: SIG, now: NOW }), true);
   assert.equal(ENT.accountSceneEntitled(rom, 'once', 'business', { comboSig: SIG, now: NOW }), false, '情爱 once 串开商道');
   const legacy = { compatibility_once: true, compatibility_once_charts: [] };
-  assert.equal(ENT.accountSceneEntitled(legacy, 'once', 'romance', { comboSig: SIG, now: NOW }), true, '老账号情爱权益须逐字节兼容');
+  assert.equal(ENT.accountSceneEntitled(legacy, 'once', 'romance', { comboSig: SIG, now: NOW }), false, '🔴 后继化 E160-刀二：老账号位 true 名单空不再兜底情爱（严禁旧无场景记录静默放行）');
   assert.equal(ENT.accountSceneEntitled(legacy, 'once', 'business', { comboSig: SIG, now: NOW }), false, '老账号不得白送商道');
   assert.equal(ENT.accountSceneEntitled(legacy, 'once', 'romance', { now: NOW }), false, '缺签名 fail-closed');
   assert.equal(ENT.accountSceneEntitled({ compatibility_once: false }, 'once', 'romance', { comboSig: SIG, now: NOW }), false);
@@ -191,7 +191,7 @@ test('E159-5 账号级月报/年报：场景名单互不串台；全通不受场
   assert.equal(ENT.accountSceneEntitled(p, 'yearly', 'business', { now: NOW }), false, '情爱年报串开商道');
   assert.equal(ENT.accountSceneEntitled(p, 'once', 'romance', { comboSig: SIG, now: NOW }), false, 'kind 越界');
   const legacyM = { compatibility_monthly_report: true };
-  assert.equal(ENT.accountSceneEntitled(legacyM, 'monthly', 'romance', { now: NOW }), true, '老账号月报位 true 名单空 ⇒ 仅情爱');
+  assert.equal(ENT.accountSceneEntitled(legacyM, 'monthly', 'romance', { now: NOW }), false, '🔴 后继化 E160-刀二：老账号月报位 true 名单空不再兜底情爱');
   assert.equal(ENT.accountSceneEntitled(legacyM, 'monthly', 'business', { now: NOW }), false);
   const pass = { all_pass_yearly: true, all_pass_expires_at: '2099-01-01T00:00:00Z' };
   for (const sc of ['romance', 'business', 'friendship']) for (const k of ['once', 'monthly', 'yearly']) {
@@ -461,8 +461,9 @@ test('E159-15 刀六：六语字典逐字增补（易经三场景标题 / 直达
   }
 });
 
-test('E159-16 封存守卫：下一役标识 e160/E160 落盘前不得出现（后继化时改为 e161）', () => {
-  for (const bad of ['e160', 'E160']) {
+test('E159-16 封存守卫：下一役标识 e161/E161 落盘前不得出现（🔴 后继化 E160 已立项：e160→e161；E161 落盘时再改为 e162）', () => {
+  // 🔴 后继化（E160，2026-11-29）：E160 已立项执行，封存窗顺延至 e161/E161
+  for (const bad of ['e161', 'E161']) {
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }
@@ -591,7 +592,7 @@ test('E159-22 【链位自保】闸门挂入 test:astro 且不顶飞收口位（
   const me = segs.findIndex((x) => x.includes('audit-e159-scene-isolation'));
   assert.ok(me !== -1, '未入编 test:astro');
   assert.equal(count(segs[me], 'node --test test/audit-e159-scene-isolation.test.mjs'), 1, 'e159 段须恰一处');
-  assert.ok(segs.length >= 125, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E160 入编）：125→126
+  assert.ok(segs.length >= 126, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E160 入编）：125→126（已执行）
   const i158 = segs.findIndex((x) => x.includes('audit-e158-visual-consistency'));
   const iCap = segs.findIndex((x) => x.includes('audit-e40-compat-synastry-tensor-fusion'));
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);

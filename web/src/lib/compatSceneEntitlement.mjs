@@ -137,12 +137,10 @@ export function compatEntitlementKey(sig, scene) {
   return sc === 'romance' ? sig : sig + '#' + sc;
 }
 
-/** 场景名单判定（情爱：名单含 romance 或名单空＝旧账号布尔位；其余：逐字命中） */
+/** 场景名单判定（严格逐字命中；🤝 E160-刀二：废除「名单空＝旧账号布尔位 ⇒ 情爱」兜底，与服务端 compatSceneListed 同口径） */
 export function scenePlanListed(plans, listKey, scene) {
   const list = plans && Array.isArray(plans[listKey]) ? plans[listKey] : [];
-  const sc = normalizePairScene(scene);
-  if (sc === 'romance') return list.includes('romance') || list.length === 0;
-  return list.includes(sc);
+  return list.includes(normalizePairScene(scene));
 }
 
 /**
@@ -162,7 +160,7 @@ export function accountSceneEntitled(plans, kind, scene, ctx) {
     const sig = (ctx && ctx.comboSig) || '';
     if (!sig) return false;
     const list = Array.isArray(p.compatibility_once_charts) ? p.compatibility_once_charts : [];
-    if (list.length === 0) return sc === 'romance'; // 旧账号位 true 名单空 ⇒ 仅覆盖情爱
+    // 🤝 E160-刀二：严格匹配「双盘签名＋场景」——旧账号位 true 名单空不再兜底情爱（杜绝月/年报已解锁而单次付费墙的脏态）
     return list.includes(compatEntitlementKey(sig, sc));
   }
   if (kind === 'monthly') {

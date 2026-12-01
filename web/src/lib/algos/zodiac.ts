@@ -469,9 +469,9 @@ export function calcZodiac(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   }
 
   // E159-刀二：商道/挚友下对宫/特殊相位去「吸引力」
+  // 🤝 E160-刀一：六型相位全量分场景（去「合作顺利/机缘巧合」串景）；情爱路径逐字节不变
   if (S) {
-    if (phaseTag === 'PHASE_OPPOSITION') phaseDesc = S.zodiac.phaseOpposition(z1Name, z2Name);
-    else if (phaseTag === 'PHASE_OTHER') phaseDesc = S.zodiac.phaseSpecial(phaseDist * 30);
+    phaseDesc = S.zodiac.phase(phaseTag, z1Name, z2Name, phaseDist * 30);
   }
 
   // ── Meta 注入（phaseTag 赋值完毕后）──
@@ -499,6 +499,15 @@ export function calcZodiac(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
       elementDesc = t(ELEMENT_DESCS.different, lang)
         .replace('${elem1}', elem1Name)
         .replace('${elem2}', elem2Name);
+    }
+  }
+
+  // 🤝 E160-刀一：商道/挚友元素互动三型分场景（去「缺乏新鲜刺激」等情爱措辞）
+  if (S) {
+    if (elem1 === elem2) elementDesc = S.zodiac.elem('same', elem1Name, elem2Name);
+    else {
+      const SHENG_MAP_S: Record<string, string> = { '火': '土', '土': '金', '金': '水', '水': '木', '木': '火' };
+      elementDesc = S.zodiac.elem(SHENG_MAP_S[elem1] === elem2 || SHENG_MAP_S[elem2] === elem1 ? 'nurturing' : 'different', elem1Name, elem2Name);
     }
   }
 
@@ -566,6 +575,7 @@ export function calcZodiac(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
     labels.ta = S.zodiac.ta;
     labels.bestMatch = S.zodiac.bestMatch(z1Name, z2Name);
     labels.oppositeMatch = S.zodiac.oppositeMatch(z1Name, z2Name);
+    labels.unique = S.zodiac.unique(z1Name, z2Name);
     labels.scoreHigh = S.zodiac.scoreHigh;
     labels.scoreMid = S.zodiac.scoreMid;
     labels.scoreLow = S.zodiac.scoreLow;

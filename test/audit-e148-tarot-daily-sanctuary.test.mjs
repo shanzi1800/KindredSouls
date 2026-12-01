@@ -109,19 +109,22 @@ test('E148-锁1d 源面：isToday 硬门接线在合成器内（双保险与 she
 test('E148-锁2a 组合签名归一＋查名单：sorted 双盘块＋once 位双闸 fail-closed', () => {
   assert.ok(server.includes('function normalizeCompatComboSig('), '归一函数在位');
   assert.ok(server.includes('function compatOnceComboListed('), '查名单函数在位');
-  assert.ok(server.includes('compatibility_once_charts: list.slice(-COMPAT_COMBO_SIG_MAX)'), '名单封顶 slice（E131 对称）');
+  // 🔴 后继化 E160-刀二：懒回填函数退役，封顶 slice 以付讫落库点为准（E131 对称）
+  assert.ok(server.includes('updatedPlans.compatibility_once_charts = _e148List.slice(-COMPAT_COMBO_SIG_MAX);'), '名单封顶 slice（E131 对称）');
   assert.ok(server.includes("comboSig, // 💳 E148-刀二: 双盘组合签名随沙盘会话"), '沙盘会话携 comboSig（落名单唯一钥匙）');
 });
 
-test('E148-锁2b 老用户懒回填：名单空＋位 true ⇒ 首访锚定（best-effort 不阻断）', () => {
-  assert.ok(server.includes('async function _e148BackfillCompatCombo('), '懒回填函数在位');
-  assert.ok(server.includes("'Prefer': 'return=representation'"), 'PATCH 带 Prefer（PostgREST 铁律）');
-  assert.ok(server.includes('_e148Backfilled'), '读取侧回填接线在位（报告路 lazy 路径）');
+test('E148-锁2b（🔴 后继化 E160-刀二 2026-11-29）老用户懒回填退役：读取侧严格匹配「签名＋场景」名单，零懒回填零兜底', () => {
+  // E160 军令：权益校验严禁旧无 scene 记录静默兜底 romance ⇒ 懒回填（位 true 名单空 ⇒ 锚定当前组合放行）整体退役
+  assert.equal(server.includes('_e148BackfillCompatCombo('), false, '懒回填函数须退役');
+  assert.equal(server.includes('_e148Backfilled'), false, '读取侧回填接线须拆除');
+  assert.ok(server.includes("console.log('[E148] compat once combo NOT listed => NO_ENTITLEMENT (rebuy as new pair)');"), '名单无此组合 ⇒ NO_ENTITLEMENT');
 });
 
-test('E148-锁2c 换盘重购：名单非空且新组合不在名单 ⇒ 合法新单（三条件军令形）', () => {
+test('E148-锁2c 换盘重购：新组合不在名单 ⇒ 合法新单（🔴 后继化 E160-刀二：名单空亦放行，懒回填退役后不再 already_paid 死锁）', () => {
   assert.ok(server.includes('const _e148CompatOnceRebuy = plan === \'compatibility_once\' && comboSig'), 'rebuy 判定在位');
-  assert.ok(/_e148CompatOnceRebuy = plan === 'compatibility_once' && comboSig\s*\n?\s*&& \(Array\.isArray\(paidPlans\.compatibility_once_charts\) \? paidPlans\.compatibility_once_charts\.length : 0\) > 0/.test(server), '名单非空条件（空名单＝already_paid 挡死不误放行）');
+  assert.ok(server.includes('&& !compatOnceComboListed(paidPlans, comboSig, _e159Scene)'), 'rebuy 判定＝名单无此「签名＋场景」');
+  assert.equal(server.includes('paidPlans.compatibility_once_charts.length : 0) > 0'), false, 'E160：名单空挡死条件须拆除');
   assert.ok(server.includes('if (!_e131OnceRebuy && !_e148CompatOnceRebuy && !_e148TarotOnceRebuy) {'), '三族 rebuy 汇流判定');
   assert.ok(server.includes('delta.compatibility_once_charts = [];'), 'reset 清场（对称形制）');
 });
@@ -287,14 +290,14 @@ test('E148-锁4c E112 层内句清洗：「主人刚刚开启了」＋旧「解�
 test('E148-锁5 链位：e148 紧居 e147 后、e40-compat 前；全链 116＋node-only 115＋python 恒尾', () => {
   const chain = PKG.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 125, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E158 入编）：123→124   // 🔴 后继化（E159 入编）：124→125
+  assert.equal(segs.length, 126, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E158 入编）：123→124   // 🔴 后继化（E159 入编）：124→125   // 🔴 后继化（E160 入编）：125→126
   const iE148 = segs.findIndex((s) => s.includes('audit-e148-tarot-daily-sanctuary'));
   const iE147 = segs.findIndex((s) => s.includes('audit-e147-seasonal-guard'));
   const iCompat = segs.findIndex((s) => s.includes('e40-compat'));
   const nodeOnly = segs.filter((s) => !/python/i.test(s));
   assert.ok(iE147 >= 0 && iE148 === iE147 + 1, `e148 紧居 e147 后（iE147=${iE147}, iE148=${iE148}）`);
   assert.ok(iE148 < iCompat, 'e148 居 e40-compat 前');
-  assert.equal(nodeOnly.length, 124, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E158 入编）：122→123   // 🔴 后继化（E159 入编）：123→124
+  assert.equal(nodeOnly.length, 125, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E158 入编）：122→123   // 🔴 后继化（E159 入编）：123→124
   assert.ok(iCompat === segs.length - 2, `e40-compat 恒 len-2（iCompat=${iCompat}, len=${segs.length}）`);
   assert.ok(segs[segs.length - 1].includes('.py') || segs[segs.length - 1].includes('python'), 'python 恒链尾');
 });

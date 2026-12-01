@@ -119,7 +119,7 @@ test('E87-③-4 付讫报告自动生成全链接线（分诊→信号→消费�
   // ResultPage 分诊：ks_paid_report_type 在场 ⇒ 报告触发；否则 once 洞察链（E84 保持）
   const iTriage = app.indexOf("const paidType = sessionStorage.getItem('ks_paid_report_type');");
   assert.ok(iTriage > 0, 'ResultPage 付讫分诊缺失');
-  const triageSeg = app.slice(iTriage, iTriage + 600);
+  const triageSeg = app.slice(iTriage, iTriage + 950);   // 🔴 后继化（E160 入编）：600→950（刀二塔罗付讫分诊插入其间，段距 836）
   assert.ok(triageSeg.includes("setPendingReportTrigger && setPendingReportTrigger(paidType)"), '分诊未路由到报告自动生成信号');
   assert.ok(triageSeg.includes('setPendingInsightTrigger && setPendingInsightTrigger(true)'), 'once 洞察自动链丢失');
   // AIInsightBlock 消费：会话解锁＋once 洞察复活＋对应报告自动生成（消费即清）

@@ -38,6 +38,8 @@ interface TarotDailyCardProps {
   accordion?: { collapsed: boolean; onReopen: () => void; reopenLabel: string } | null;
   /** ✦ E158-刀四：场景（business / friendship ⇒ 服务端读牌走场景语境；缺省 romance 零变） */
   scene?: string;
+  /** 🤝 E160-刀二：对方生日（YYYY-MM-DD）——今日塔罗按「当日＋双人＋场景＋语种」独立解读与缓存 */
+  partnerBirthDate?: string;
   /** ✦ E158-刀七：相位外报（父组件据此判定「今日塔罗已呈牌」⇒ 可折叠） */
   onPhaseChange?: (phase: 'probe' | 'locked' | 'limit' | 'error' | 'done' | 'gate') => void;
 }
@@ -86,7 +88,7 @@ interface TarotDailyData {
   cached?: boolean;
 }
 
-const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz, onPurchase, gate = null, accordion = null, scene = 'romance', onPhaseChange }: TarotDailyCardProps) => {
+const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz, onPurchase, gate = null, accordion = null, scene = 'romance', onPhaseChange, partnerBirthDate = '' }: TarotDailyCardProps) => {
   const [phase, setPhase] = useState<'probe' | 'locked' | 'limit' | 'error' | 'done' | 'gate'>('probe');
   const [data, setData] = useState<TarotDailyData | null>(null);
   const probingRef = useRef(false);
@@ -107,7 +109,11 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
           ? { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }
           : { 'Content-Type': 'application/json' },
         // ✦ E158-刀四：场景随探测上送（romance 缺省不占位 ⇒ 服务端缓存键逐字节不变）
-        body: JSON.stringify(scene === 'romance' ? { lang, chart_sig: chartSig } : { lang, chart_sig: chartSig, scene }),
+        // 🤝 E160-刀二：双人维度——对方生日随探测上送（服务端缓存键掺 p=对方生日 ⇒ 当日＋双人＋场景＋语种 四维独立解读）
+        body: JSON.stringify(Object.assign(
+          scene === 'romance' ? { lang, chart_sig: chartSig } : { lang, chart_sig: chartSig, scene },
+          /^\d{4}-\d{2}-\d{2}$/.test(partnerBirthDate || '') ? { partner_birth_date: partnerBirthDate } : {},
+        )),
       });
       if (res.ok) {
         const j = await res.json();
@@ -129,7 +135,7 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
     } finally {
       probingRef.current = false;
     }
-  }, [accessToken, chartSig, lang]);
+  }, [accessToken, chartSig, lang, scene, partnerBirthDate]);
 
   // 挂载即静默探测（登录态 + 合法签名为前置；未登录/未购 ⇒ locked 态买按钮）
   // ✦ E158-刀二：gate 在场 ⇒ 门禁态（零探测零请求）；gate 撤除 ⇒ 同一挂载内即刻放行探测

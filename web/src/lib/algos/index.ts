@@ -80,8 +80,11 @@ function generateAIInsight(
   bazi: EngineResult,
   zodiac: EngineResult,
   iching: EngineResult,
-  lang: AlgLang
+  lang: AlgLang,
+  scene: unknown = 'romance'
 ): string {
+  // 🤝 E160-刀一：本字段为情爱向闲置文案（页面不渲染/不进接口）——商道/挚友置空，杜绝「吸引力/感情」残留在存储结果里
+  if (normalizeCompatScene(scene) !== 'romance') return '';
   const parts: string[] = [];
   const isZh = lang === 'zh';
 
@@ -284,7 +287,7 @@ export function calculateCompatibility(
   const dims = deriveDimensions(baziResult, zodiacResult, ichingResult);
 
   // ── AI 情感建议 ──
-  const aiInsight = generateAIInsight(overall, dims, baziResult, zodiacResult, ichingResult, algLang);
+  const aiInsight = generateAIInsight(overall, dims, baziResult, zodiacResult, ichingResult, algLang, scene);
 
   // ── 有利/需注意方面 ──
   const { lucky, challenging } = generateAspects(overall, dims, baziResult, zodiacResult, ichingResult, algLang, scene);

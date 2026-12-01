@@ -39,7 +39,7 @@
  *    - 沙箱态保留 🧪 一键重置（live 态零呈现，测试基建不属「挂件」）。
  * ═══════════════════════════════════════════════════════════════════════════
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FAMILIAR_LS_KEY, type FamiliarProfile } from './FamiliarPicker';
@@ -272,6 +272,55 @@ const FamiliarHomeCard: React.FC = () => {
      （100~300ms）未就绪前，锦囊气泡容器一律不渲染（消除「气泡抢跑灵宠」
      时序跳闪）；onLoad 即置位（任一帧到达 ⇒ 视为就绪，双宠未来同构）。 */
   const [petLoaded, setPetLoaded] = useState(false);
+
+  /* 🤝 E160-刀五（主公军令 2026-11-29）：手机（≤768px）灵宠气泡脱离灵宠、水平居中于主标题
+   * 「何时何地，一见如故」正上方（底距标题 14px；小三角居中朝下；宽 min(340px, 100vw-32px)）。
+   * 标题位置纯 CSS 不可知 ⇒ useLayoutEffect 绘制前量测标题 rect，以「探针法」把气泡中心/底边
+   * 换算进其包含块坐标系（.ks-fam-breakout 带 filter ⇒ 即绝对定位包含块）后内联定位，零闪动。
+   * 🔴 桌面（≥1024px）零触碰：内联外推位移（E71/E82）旧逻辑逐字节保留；标题缺失 ⇒ 居中回退不报错。 */
+  const E160_BUBBLE_GAP = 14;
+  const [e160Mobile, setE160Mobile] = useState(() => typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches);
+  const [e160Geo, setE160Geo] = useState<{ left: number; bottom: number } | null>(null);
+  const e160BubbleRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!famBubble || !petLoaded || !e160Mobile) { setE160Geo(null); return; }
+    const el = e160BubbleRef.current;
+    if (!el) return;
+    const measure = () => {
+      const node = e160BubbleRef.current;
+      if (!node) return;
+      const host = node.closest('.landing-container');
+      const title = host ? host.querySelector('.title') : null;
+      if (!title) { setE160Geo(null); return; }
+      const prevLeft = node.style.left; const prevBottom = node.style.bottom; const prevTransform = node.style.transform; const prevAnim = node.style.animation;
+      // 🔴 探针期间禁用入场动画：动画帧的 translate(-50%, 6px) 会污染探针 rect（E160 真页实锤：偏半宽 170px＋间距 +6px）
+      node.style.animation = 'none';
+      node.style.left = '0px'; node.style.bottom = '0px'; node.style.transform = 'none';
+      const probe = node.getBoundingClientRect();
+      const tr = title.getBoundingClientRect();
+      node.style.left = prevLeft; node.style.bottom = prevBottom; node.style.transform = prevTransform; node.style.animation = prevAnim;
+      const left = (tr.left + tr.width / 2) - probe.left;      // 气泡中心 x（包含块坐标系）
+      const bottom = probe.bottom - (tr.top - E160_BUBBLE_GAP); // 气泡底边 = 标题顶 − 14px
+      setE160Geo({ left: Math.round(left * 100) / 100, bottom: Math.round(bottom * 100) / 100 });
+    };
+    measure();
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)') : null;
+    const onMq = () => { setE160Mobile(!!(mq && mq.matches)); measure(); };
+    const onResize = () => measure();
+    if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', onMq);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
+    let alive = true;
+    if (fonts && fonts.ready && typeof fonts.ready.then === 'function') fonts.ready.then(() => { if (alive) measure(); }).catch(() => { /* noop */ });
+    return () => {
+      alive = false;
+      if (mq && typeof mq.removeEventListener === 'function') mq.removeEventListener('change', onMq);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [famBubble, petLoaded, e160Mobile, lang]);
 
   /* 🌟 E111-刀一（主公军令 2026-11-01）：待机活体微动效调度器——
    * 🏆 E112-刀一（主公军令 2026-11-01）：初触发提前——旧 35~45s 区间用户视线
@@ -628,12 +677,20 @@ const FamiliarHomeCard: React.FC = () => {
             {famBubble && petLoaded && (
               <div
                 className="ks-fam-bubble"
-                /* 🧩 E82 动态解耦落点：横向外推（覆盖 E71 的 44px 基础位移）＋窄屏垂直抬升 */
+                ref={e160BubbleRef}
+                /* 🧩 E82 动态解耦落点：横向外推（覆盖 E71 的 44px 基础位移）＋窄屏垂直抬升
+                   🤝 E160-刀五：≤768px 改走「主标题正上方居中」量测定位（e160Geo）；桌面旧逻辑逐字节保留 */
                 style={{
-                  ...(ip === 'Sophia'
-                    ? { marginRight: 44 + famBubble.hShift }
-                    : { marginLeft: 44 + famBubble.hShift }),
-                  ...(famBubble.vRaise ? { bottom: `calc(34.4% + ${famBubble.vRaise}px)` } : null),
+                  ...(e160Mobile
+                    ? (e160Geo
+                      ? { left: `${e160Geo.left}px`, bottom: `${e160Geo.bottom}px`, transform: 'translateX(-50%)' }
+                      : { left: '50%', bottom: '100%', transform: 'translateX(-50%)' })
+                    : {
+                      ...(ip === 'Sophia'
+                        ? { marginRight: 44 + famBubble.hShift }
+                        : { marginLeft: 44 + famBubble.hShift }),
+                      ...(famBubble.vRaise ? { bottom: `calc(34.4% + ${famBubble.vRaise}px)` } : null),
+                    }),
                 } as React.CSSProperties}
               >
                 <span className="ks-fam-bubble-name" style={{ ...SAFE }}>{famBubble.name} · {famBubble.sub}</span>

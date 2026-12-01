@@ -1122,6 +1122,53 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+/* ═══ 🤝 E160-刀五（主公军令 2026-11-29）：手机（≤768px）灵宠气泡居中于主标题正上方 ═══
+   气泡脱离灵宠盒（左/底由 FamiliarHomeCard 量测主标题 rect 后内联定位，底距标题 14px）；
+   此处只管：军令限宽、44px 外推归零、小三角居中朝下（Milo/Sophia 同形）、动画保 translateX、泰语折行。
+   🔴 桌面（≥1024px）基础规则零触碰（E66/E81/E153 闸门锚定的字面分毫不动）。 */
+@media (max-width: 768px) {
+  .ks-fam-bubble, .ks-fam-sophia .ks-fam-bubble {
+    width: min(340px, calc(100vw - 32px)); /* 🤝 E160-刀五：军令钦定限宽 */
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    text-align: center;
+    overflow-wrap: break-word;
+    animation-name: ksFamBubbleInE160;
+  }
+  /* 小三角居中朝下（外层金边 ::after ＋ 内层底色 ::before，双宠同形） */
+  .ks-fam-bubble::after, .ks-fam-sophia .ks-fam-bubble::after {
+    right: auto;
+    left: 50%;
+    bottom: -15px;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-top: 15px solid rgba(212, 175, 55, 0.55);
+    border-right: 11px solid transparent;
+    border-bottom: 0;
+    border-left: 11px solid transparent;
+  }
+  .ks-fam-bubble::before, .ks-fam-sophia .ks-fam-bubble::before {
+    right: auto;
+    left: 50%;
+    bottom: -13px;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-top: 13px solid rgba(24, 18, 38, 0.94);
+    border-right: 9px solid transparent;
+    border-bottom: 0;
+    border-left: 9px solid transparent;
+  }
+  /* 🤝 E160-刀五：泰语全局折行铁律（六语零裁切） */
+  html[lang="th"] :is(.ks-fam-bubble, .ks-fam-bubble-name, .ks-fam-bubble-line, .ks-fam-bubble-cta) { overflow-wrap: anywhere; line-height: 1.55; } /* :is() 形态：不抢 e153 基础规则首匹配锚 */
+}
+@keyframes ksFamBubbleInE160 {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
 /* 管理小圆钮（↺ 重置领养 / 🧪 沙箱清档） */
 .ks-fam-chip {
   position: absolute;
@@ -2496,6 +2543,34 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   .ks-chat-sheet, .ks-chat-mask, .ks-chat-bubble { animation: none; }
   .ks-chat-avatar, .ks-chat-dot, .ks-chat-typing i { animation: none; }
   .ks-chat-sheet { transform: translateZ(0); }
+}
+
+/* ═══ 🤝 E160-刀六（主公军令 2026-11-29）：手机（≤768px）灵宠对话框升全屏 ═══
+   旧形制：底部 55vh 半屏抽屉（留上半屏透视频）。新形制逐字落实军令：position:fixed; inset:0;
+   width:100%; height/max-height 100dvh（回退 100vh）；border-radius:0；拖拽灰条取消；
+   顶栏 padding-top max(12px, env(safe-area-inset-top))；对话流 flex:1 纵向滚动；
+   底部 padding-bottom max(12px, env(safe-area-inset-bottom))（由舱体 padding 单点承载，不与输入条叠加）。
+   🔴 基座 55vh（E66/E135 闸门锚定）与桌面悬浮舱（≥768px 块，E135/E151 锚定）零触碰；
+   本块置于对话舱全部基础规则之后（同特异度靠源序覆盖；恰 768px 两块皆命中 ⇒ 军令「≤768」以本块为准）。 */
+@media (max-width: 768px) {
+  .ks-chat-layer { padding: 0; justify-content: center; } /* 全屏态 sheet 已 fixed inset:0 ⇒ layer 仅归零内边距；不碰 sophia 镜像选择器（e66 守卫） */
+  .ks-chat-sheet {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;      /* 回退：不支持 dvh 的旧内核 */
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: 0 14px max(12px, env(safe-area-inset-bottom));
+    box-shadow: none;
+  }
+  .ks-chat-grab { display: none; }
+  .ks-chat-head { padding-top: max(12px, env(safe-area-inset-top)); }
+  .ks-chat-flow { flex: 1 1 0%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════

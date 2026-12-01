@@ -5,6 +5,9 @@
 //   · 词条为权威手写六语（zh/en/fr/es/th/vi），严禁机翻。
 //   · 占位符：${B} 关系名 / ${O} 对方 / ${OS} 对方属格 / ${A} ${B2} 干支或星座名 / ${L} 爻位 / ${N} 卦名 / ${num} 卦序
 //     ${P1} ${P2} 柱名 / ${D} 角度 / ${T} 次数 / ${A1} ${A2} 干支
+// 🤝 E160-刀一（主公军令 2026-11-29）：64 卦分卦解读＋六型相位/元素场景化（sceneHexDigest.ts）
+
+import { sceneHexLineReading, sceneHexReading } from './sceneHexDigest';
 
 export type CompatScene = 'romance' | 'business' | 'friendship';
 export type SceneLang = 'zh' | 'en' | 'fr' | 'es' | 'th' | 'vi';
@@ -166,8 +169,41 @@ const Z = {
     friendship: { zh: '挚友', en: 'Friend', fr: 'Ami', es: 'Amigo', th: 'เพื่อนสนิท', vi: 'Bạn thân' },
   },
   bestMatch: {
-    business: { zh: '${A}与${B}在经典配对表中属于最佳组合之一，协同有先天优势', en: '${A} and ${B} are one of the classic best matches — a natural edge for working together', fr: '${A} et ${B} forment un des meilleurs duos classiques — un avantage naturel pour travailler ensemble', es: '${A} y ${B} son una de las mejores combinaciones clásicas — ventaja natural para trabajar juntos', th: '${A}และ${B}เป็นหนึ่งในคู่ที่เข้ากันได้ดีที่สุดแบบคลาสสิก — มีความได้เปรียบตามธรรมชาติในการทำงานร่วมกัน', vi: '${A} và ${B} là một trong những cặp tương hợp kinh điển nhất — lợi thế sẵn có khi cùng làm việc' },
-    friendship: { zh: '${A}与${B}在经典配对表中属于最佳组合之一，是天然的默契知己', en: '${A} and ${B} are one of the classic best matches — natural kindred spirits', fr: '${A} et ${B} forment un des meilleurs duos classiques — une complicité naturelle', es: '${A} y ${B} son una de las mejores combinaciones clásicas — afinidad natural', th: '${A}และ${B}เป็นหนึ่งในคู่ที่เข้ากันได้ดีที่สุดแบบคลาสสิก — เข้าใจกันโดยธรรมชาติ', vi: '${A} và ${B} là một trong những cặp tương hợp kinh điển nhất — tri kỷ ăn ý tự nhiên' },
+    // 🤝 E160-刀一：去「经典配对表/最佳组合」⇒ 商道＝商业协作星盘/互补组合；挚友＝挚友星盘/同频组合
+    business: { zh: '${A}与${B}在商业协作星盘中属于互补组合，协同有先天优势', en: '${A} and ${B} form a complementary pairing on the business collaboration chart — a natural edge for working together', fr: '${A} et ${B} forment une combinaison complémentaire dans le thème de collaboration professionnelle — un avantage naturel pour travailler ensemble', es: '${A} y ${B} forman una combinación complementaria en la carta de colaboración empresarial — ventaja natural para trabajar juntos', th: '${A}และ${B}เป็นการผสมที่เสริมกันในแผนภูมิการร่วมมือทางธุรกิจ — มีความได้เปรียบตามธรรมชาติในการทำงานร่วมกัน', vi: '${A} và ${B} là tổ hợp bổ trợ trong biểu đồ hợp tác kinh doanh — lợi thế sẵn có khi cùng làm việc' },
+    friendship: { zh: '${A}与${B}在挚友星盘中属于同频组合，是天然的默契知己', en: '${A} and ${B} form an in-sync pairing on the friendship chart — natural kindred spirits', fr: '${A} et ${B} forment une combinaison en résonance dans le thème d\'amitié — une complicité naturelle', es: '${A} y ${B} forman una combinación en sintonía en la carta de amistad — afinidad natural', th: '${A}และ${B}เป็นการผสมที่ตรงคลื่นในแผนภูมิมิตรภาพ — เข้าใจกันโดยธรรมชาติ', vi: '${A} và ${B} là tổ hợp đồng điệu trong biểu đồ tình bạn — tri kỷ ăn ý tự nhiên' },
+  },
+  unique: {
+    business: { zh: '${A}与${B}构成独特的协作配置，不走寻常路', en: '${A} and ${B} form a unique working configuration — not the usual path', fr: '${A} et ${B} forment une configuration de travail unique — pas le chemin habituel', es: '${A} y ${B} forman una configuración de trabajo única — no es el camino usual', th: '${A}และ${B}สร้างการจับแบบการทำงานร่วมกันที่ไม่ซ้ำใคร', vi: '${A} và ${B} tạo cấu hình hợp tác độc đáo' },
+    friendship: { zh: '${A}与${B}构成独特的相处配置，不走寻常路', en: '${A} and ${B} form a unique friendship configuration — not the usual path', fr: '${A} et ${B} forment une configuration d\'amitié unique — pas le chemin habituel', es: '${A} y ${B} forman una configuración de amistad única — no es el camino usual', th: '${A}และ${B}สร้างการจับแบบมิตรภาพที่ไม่ซ้ำใคร', vi: '${A} và ${B} tạo cấu hình tình bạn độc đáo' },
+  },
+  phaseSame: {
+    business: { zh: '同星座(0°合相)，思路高度一致，但容易放大相同的盲点', en: 'Same sign (0° conjunction) — highly aligned thinking, but can amplify shared blind spots', fr: 'Même signe (0° conjonction) — pensée très alignée, mais peut amplifier les angles morts partagés', es: 'Mismo signo (0° conjunción) — pensamiento muy alineado, pero puede amplificar puntos ciegos compartidos', th: 'ราศีเดียวกัน (0° ร่วม) — คิดตรงกันมาก แต่อาจขยายจุดบอดร่วมกัน', vi: 'Cùng cung (hợp 0°) — tư duy rất đồng điệu nhưng có thể khuếch đại điểm mù chung' },
+    friendship: { zh: '同星座(0°合相)，彼此深度理解，但也容易放大相同的弱点', en: 'Same sign (0° conjunction) — deep mutual understanding, but can amplify shared weaknesses', fr: 'Même signe (0° conjonction) — compréhension mutuelle profonde, mais peut amplifier les faiblesses partagées', es: 'Mismo signo (0° conjunción) — comprensión mutua profunda, pero puede amplificar debilidades compartidas', th: 'ราศีเดียวกัน (0° ร่วม) — เข้าใจกันลึกซึ้ง แต่อาจขยายจุดอ่อนร่วมกัน', vi: 'Cùng cung (hợp 0°) — thấu hiểu sâu sắc nhưng có thể làm trầm trọng điểm yếu chung' },
+  },
+  phaseSquare: {
+    business: { zh: '四分相位(${A} □ ${B})，做事节奏有张力，磨合后配合更稳', en: 'Square (${A} □ ${B}) — working-rhythm tension; more solid after adjustment', fr: 'Carré (${A} □ ${B}) — tension de rythme de travail ; plus solide après ajustement', es: 'Cuadratura (${A} □ ${B}) — tensión en el ritmo de trabajo, más sólido tras ajuste', th: 'สี่เหลี่ยม (${A} □ ${B}) — จังหวะการทำงานตึงเครียด แต่แน่นขึ้นหลังปรับตัว', vi: 'Vuông góc (${A} □ ${B}) — căng thẳng nhịp làm việc, vững hơn sau điều chỉnh' },
+    friendship: { zh: '四分相位(${A} □ ${B})，相处有磨合张力，理解之后更稳固', en: 'Square (${A} □ ${B}) — friction in getting along; more solid once understood', fr: 'Carré (${A} □ ${B}) — frottements au quotidien ; plus solide une fois compris', es: 'Cuadratura (${A} □ ${B}) — roces al convivir, más sólido tras entenderse', th: 'สี่เหลี่ยม (${A} □ ${B}) — มีแรงเสียดทานตอนอยู่กัน แต่แน่นขึ้นเมื่อเข้าใจกัน', vi: 'Vuông góc (${A} □ ${B}) — va chạm khi ở bên nhau, vững chắc hơn khi đã hiểu nhau' },
+  },
+  phaseTrine: {
+    business: { zh: '三分相位(${A} △ ${B})，能量顺畅流动，配合省力高效', en: 'Trine (${A} △ ${B}) — energy flows smoothly, effortless and efficient teamwork', fr: 'Trigone (${A} △ ${B}) — l\'énergie circule aisément, travail d\'équipe efficace et sans effort', es: 'Trígono (${A} △ ${B}) — la energía fluye con soltura, trabajo en equipo eficaz y sin esfuerzo', th: 'สามเหลี่ยม (${A} △ ${B}) — พลังงานไหลลื่น ทำงานร่วมกันสะดวกและมีประสิทธิภาพ', vi: 'Tam hợp (${A} △ ${B}) — năng lượng chảy trôi, phối hợp nhẹ nhàng và hiệu quả' },
+    friendship: { zh: '三分相位(${A} △ ${B})，能量和谐流动，相处轻松愉快', en: 'Trine (${A} △ ${B}) — energy flows harmoniously, relaxed and pleasant to be together', fr: 'Trigone (${A} △ ${B}) — l\'énergie circule harmonieusement, détendu et agréable', es: 'Trígono (${A} △ ${B}) — la energía fluye armoniosamente, relajado y agradable', th: 'สามเหลี่ยม (${A} △ ${B}) — พลังงานไหลลงตัว อยู่ด้วยกันผ่อนคลายและน่าพอใจ', vi: 'Tam hợp (${A} △ ${B}) — năng lượng hài hòa, ở bên nhau tự nhiên và dễ chịu' },
+  },
+  phaseSextile: {
+    business: { zh: '六分相位(${A} ⚹ ${B})，机会点多，沟通协作顺畅', en: 'Sextile (${A} ⚹ ${B}) — many openings, communication and cooperation go smoothly', fr: 'Sextile (${A} ⚹ ${B}) — nombreuses opportunités, communication et coopération fluides', es: 'Sextil (${A} ⚹ ${B}) — muchas oportunidades, comunicación y cooperación fluidas', th: 'มุมเกื้อหนุน (${A} ⚹ ${B}) — มีโอกาสมาก สื่อสารและร่วมมือกันราบรื่น', vi: 'Lục hợp (${A} ⚹ ${B}) — nhiều cơ hội, trao đổi và hợp tác suôn sẻ' },
+    friendship: { zh: '六分相位(${A} ⚹ ${B})，话题机遇多，相处轻松有默契', en: 'Sextile (${A} ⚹ ${B}) — many shared openings, easy and in-step togetherness', fr: 'Sextile (${A} ⚹ ${B}) — nombreuses occasions partagées, entente facile et complice', es: 'Sextil (${A} ⚹ ${B}) — muchas ocasiones compartidas, convivencia fácil y en sintonía', th: 'มุมเกื้อหนุน (${A} ⚹ ${B}) — มีเรื่องราวร่วมกันมาก อยู่ด้วยกันสบายและเข้าใจกัน', vi: 'Lục hợp (${A} ⚹ ${B}) — nhiều điểm chung, ở bên nhau dễ dàng và ăn ý' },
+  },
+  elemSame: {
+    business: { zh: '同属${E}象，工作价值观底层一致，但可能缺乏新视角', en: 'Both ${E} — core work values align, but may lack fresh perspectives', fr: 'Tous deux ${E} — valeurs de travail alignées, mais peut manquer de perspectives neuves', es: 'Ambos ${E} — valores de trabajo alineados, pero puede faltar perspectiva nueva', th: 'ทั้งสอง${E} — ค่านิยมการทำงานตรงกัน แต่อาจขาดมุมมองใหม่', vi: 'Cả hai đều thuộc nhóm ${E} — giá trị công việc đồng điệu, nhưng cần thêm góc nhìn mới' },
+    friendship: { zh: '同属${E}象，三观底层一致，但可能缺乏新鲜刺激', en: 'Both ${E} — core values align, but may lack fresh stimulation', fr: 'Tous deux ${E} — valeurs de base alignées, mais peut manquer de stimulation fraîche', es: 'Ambos ${E} — valores centrales alineados, pero puede faltar estímulo fresco', th: 'ทั้งสอง${E} — ค่านิยมตรงกัน แต่อาจขาดความสดใหม่', vi: 'Cả hai đều thuộc nhóm ${E} — giá trị cốt lõi đồng điệu, nhưng cần thêm kích thích mới' },
+  },
+  elemNurturing: {
+    business: { zh: '${E1}与${E2}相生，一方能补足另一方的短板，资源互相滋养', en: '${E1} and ${E2} nurture each other — each supplies what the other lacks, resources feed both ways', fr: '${E1} et ${E2} se nourrissent mutuellement — chacun comble ce qui manque à l\'autre, les ressources circulent', es: '${E1} y ${E2} se nutren — cada uno aporta lo que al otro le falta, los recursos fluyen en ambos sentidos', th: '${E1}และ${E2}หนุนเสริมกัน — แต่ละฝ่ายเติมสิ่งที่อีกฝ่ายขาด ทรัพยากรหล่อเลี้ยงกันและกัน', vi: '${E1} và ${E2} tương sinh — mỗi bên bù đắp điểm yếu của bên kia, tài nguyên nuôi dưỡng lẫn nhau' },
+    friendship: { zh: '${E1}与${E2}相生，一方能补足另一方的短板，相处互相滋养', en: '${E1} and ${E2} nurture each other — each supplies what the other lacks, and the friendship feeds both', fr: '${E1} et ${E2} se nourrissent mutuellement — chacun comble ce qui manque à l\'autre, l\'amitié nourrit les deux', es: '${E1} y ${E2} se nutren — cada uno aporta lo que al otro le falta, la amistad alimenta a ambos', th: '${E1}และ${E2}หนุนเสริมกัน — แต่ละฝ่ายเติมสิ่งที่อีกฝ่ายขาด มิตรภาพหล่อเลี้ยงกันและกัน', vi: '${E1} và ${E2} tương sinh — mỗi bên bù đắp điểm yếu của bên kia, tình bạn nuôi dưỡng cả hai' },
+  },
+  elemDifferent: {
+    business: { zh: '${E1}与${E2}元素各异，视角不同，需要主动对齐工作方式', en: '${E1} and ${E2} are different elements — distinct viewpoints, work styles need deliberate alignment', fr: '${E1} et ${E2} sont des éléments différents — points de vue distincts, les méthodes de travail demandent un alignement délibéré', es: '${E1} y ${E2} son elementos distintos — visiones diferentes, los estilos de trabajo necesitan alinearse a conciencia', th: '${E1}และ${E2}เป็นธาตุต่างกัน — มุมมองต่างกัน ต้องปรับวิธีทำงานให้เข้ากัน', vi: '${E1} và ${E2} thuộc nguyên tố khác nhau — góc nhìn khác biệt, cần chủ động thống nhất cách làm việc' },
+    friendship: { zh: '${E1}与${E2}元素各异，视角不同，需要多沟通才能合拍', en: '${E1} and ${E2} are different elements — distinct viewpoints, it takes communication to get in step', fr: '${E1} et ${E2} sont des éléments différents — points de vue distincts, il faut communiquer pour s\'accorder', es: '${E1} y ${E2} son elementos distintos — visiones diferentes, hace falta comunicación para sintonizar', th: '${E1}และ${E2}เป็นธาตุต่างกัน — มุมมองต่างกัน ต้องคุยกันมากหน่อยจึงจะเข้าจังหวะ', vi: '${E1} và ${E2} thuộc nguyên tố khác nhau — góc nhìn khác biệt, cần trò chuyện nhiều hơn để hợp nhịp' },
   },
   oppositeMatch: {
     business: { zh: '${A}与${B}互为对宫，互补性极强但节奏需磨合', en: '${A} and ${B} are opposite signs — strong complementarity, but rhythm needs tuning', fr: '${A} et ${B} sont des signes opposés — forte complémentarité, mais le rythme demande des réglages', es: '${A} y ${B} son signos opuestos — gran complementariedad, pero el ritmo necesita ajustes', th: '${A}และ${B}เป็นราศีตรงข้ามกัน — เสริมกันได้มาก แต่จังหวะต้องปรับจูง', vi: '${A} và ${B} là hai cung đối đỉnh — bổ trợ mạnh nhưng nhịp độ cần chỉnh' },
@@ -187,7 +223,7 @@ const Z = {
   },
   golden: {
     business: { zh: '${A}与${B}的配置堪称黄金搭档，星星都在为你们开路。', en: '${A} and ${B} form a golden partnership — the stars clear the way for you both.', fr: '${A} et ${B} forment un partenariat en or — les étoiles vous ouvrent la route.', es: '${A} y ${B} forman una alianza dorada — las estrellas les abren camino.', th: '${A}และ${B}เป็นพันธมิตรระดับทองคำ — ดวงดาวเปิดทางให้ทั้งคู่', vi: '${A} và ${B} là bộ đôi vàng — các vì sao đã mở đường cho hai bạn.' },
-    friendship: { zh: '${A}与${B}的配置堪称知己配对，星星都在为你们让路。', en: '${A} and ${B} form a kindred pairing — the stars align for you both.', fr: '${A} et ${B} forment un duo de confidents — les étoiles s\'alignent pour vous deux.', es: '${A} y ${B} forman una afinidad de confianza — las estrellas se alinean para ambos.', th: '${A}และ${B}เป็นคู่กัลยาณมิตร — ดวงดาวเอื้ออำนวยให้ทั้งคู่', vi: '${A} và ${B} là cặp tri kỷ — các vì sao đã an bài cho hai bạn.' },
+    friendship: { zh: '${A}与${B}的配置堪称天生的知己组合，星星都在为你们让路。', en: '${A} and ${B} form a kindred duo — the stars align for you both.', fr: '${A} et ${B} forment un duo de confidents — les étoiles s\'alignent pour vous deux.', es: '${A} y ${B} forman una afinidad de confianza — las estrellas se alinean para ambos.', th: '${A}และ${B}เป็นกัลยาณมิตรโดยธรรมชาติ — ดวงดาวเอื้ออำนวยให้ทั้งสอง', vi: '${A} và ${B} là tri kỷ trời sinh — các vì sao đã an bài cho hai bạn.' },
   },
   chemistry: {
     business: { zh: '${A}(你)遇上${B}(搭档)，星座能量形成高效的协同反应。', en: '${A} (you) meets ${B} (ally) — cosmic energies spark a highly effective collaboration.', fr: '${A} (vous) rencontre ${B} (allié) — les énergies cosmiques créent une collaboration très efficace.', es: '${A} (tú) encuentra ${B} (aliado) — las energías cósmicas crean una colaboración muy eficaz.', th: '${A}(คุณ)พบ${B}(พันธมิตร) — พลังจักรวาลสร้างการร่วมมือที่มีประสิทธิภาพ', vi: '${A} (bạn) gặp ${B} (đồng đội) — năng lượng vũ trụ tạo nên sự phối hợp hiệu quả.' },
@@ -250,7 +286,7 @@ const B = {
   },
   rishiLiuhe: {
     business: { zh: '虽五行不同，但天干六合，天然搭档感强', en: 'Different elements yet Six Harmony — a natural, powerful working rapport', fr: 'Éléments différents mais Six Harmonies — une entente de travail naturelle et puissante', es: 'Elementos distintos pero Seis Armonías — una entente de trabajo natural y poderosa', th: 'ธาตุต่างแต่หกสามัคคี — ความเข้ากันในการทำงานที่เป็นธรรมชาติและทรงพลัง', vi: 'Nguyên tố khác nhau nhưng Ngũ Hợp — sự ăn ý hợp tác tự nhiên và mạnh mẽ' },
-    friendship: { zh: '虽五行不同，但天干六合，天然投缘', en: 'Different elements yet Six Harmony — a natural, powerful rapport', fr: 'Éléments différents mais Six Harmonies — une complicité naturelle et puissante', es: 'Elementos distintos pero Seis Armonías — una afinidad natural y poderosa', th: 'ธาตุต่างแต่หกสามัคคี — ความลงรอยกันตามธรรมชาติที่ทรงพลัง', vi: 'Nguyên tố khác nhau nhưng Ngũ Hợp — sự ăn ý tự nhiên và mạnh mẽ' },
+    friendship: { zh: '虽五行不同，但天干六合，一拍即合', en: 'Different elements yet Six Harmony — an instant, powerful rapport', fr: 'Éléments différents mais Six Harmonies — une complicité naturelle et puissante', es: 'Elementos distintos pero Seis Armonías — una afinidad natural y poderosa', th: 'ธาตุต่างแต่หกสามัคคี — ความลงรอยกันตามธรรมชาติที่ทรงพลัง', vi: 'Nguyên tố khác nhau nhưng Ngũ Hợp — sự ăn ý tự nhiên và mạnh mẽ' },
   },
   scoreHi: {
     business: { zh: '协同深厚，互相成就', en: 'Deep working bond — bring out the best in each other', fr: 'Lien de travail profond — faites ressortir le meilleur de chacun', es: 'Vínculo de trabajo profundo — saquen lo mejor de cada uno', th: 'ความร่วมมือลึกซึ้ง — เสริมให้กันและกันเต็มที่', vi: 'Hợp tác gắn bó — cùng nhau tỏa sáng' },
@@ -287,6 +323,8 @@ export interface SceneText {
   ich: {
     heading: string;
     reading: (cat: string) => string;
+    /** 🤝 E160-刀一：分卦场景解读（64 卦逐卦；缺卦 ⇒ 等级通读兜底） */
+    hexReading: (hexNum: number, cat: string) => string;
     tail: (cat: string) => string;
     changing: (line: number) => string;
     stable: string;
@@ -296,6 +334,10 @@ export interface SceneText {
     ta: string;
     bestMatch: (a: string, b: string) => string;
     oppositeMatch: (a: string, b: string) => string;
+    /** 🤝 E160-刀一：星盘结论/相位/元素六型分场景（去「配对/吸引力/合作顺利」串景） */
+    unique: (a: string, b: string) => string;
+    phase: (tag: string, a: string, b: string, deg: number | string) => string;
+    elem: (kind: 'same' | 'nurturing' | 'different', e1: string, e2: string) => string;
     scoreHigh: string;
     scoreMid: string;
     scoreLow: string;
@@ -343,8 +385,13 @@ export function sceneText(scene: PairScene, langRaw: unknown): SceneText {
     ich: {
       heading: `【${row(tk.heading, lang)}】`,
       reading: (cat) => row(ICHING_READING[scene][catOf(cat)], lang),
+      hexReading: (hexNum, cat) => {
+        // 🤝 E160-刀一：分卦逐卦解读优先；缺卦 ⇒ 回等级通读（绝不回显情爱字典）
+        const per = sceneHexReading(scene, hexNum, lang);
+        return per || row(ICHING_READING[scene][catOf(String(cat == null ? '中' : cat))], lang);
+      },
       tail: (cat) => row(ICHING_TAIL[scene][catOf(cat)], lang),
-      changing: (line) => tpl({
+      changing: (line) => sceneHexLineReading(scene, line, lang) || tpl({
         business: { zh: '第${L}爻为动爻，显示合作中存在变化的契机', en: 'Line ${L} is changing — signals a shift in the partnership', fr: 'La ligne ${L} change — signale un tournant dans le partenariat', es: 'La línea ${L} está cambiando — indica un cambio en la alianza', th: 'เส้น${L}เปลี่ยน — จุดเปลี่ยนในความร่วมมือ', vi: 'Hào ${L} động — bước ngoặt trong sự hợp tác' },
         friendship: { zh: '第${L}爻为动爻，显示相处中存在变化的契机', en: 'Line ${L} is changing — signals a shift in the friendship', fr: 'La ligne ${L} change — signale un tournant dans l\'amitié', es: 'La línea ${L} está cambiando — indica un cambio en la amistad', th: 'เส้น${L}เปลี่ยน — จุดเปลี่ยนในมิตรภาพ', vi: 'Hào ${L} động — bước ngoặt trong tình bạn' },
       }[scene][lang])({ L: line }),
@@ -361,6 +408,18 @@ export function sceneText(scene: PairScene, langRaw: unknown): SceneText {
       ta: z(Z.ta),
       bestMatch: (a, b) => tpl(z(Z.bestMatch))({ A: a, B: b }),
       oppositeMatch: (a, b) => tpl(z(Z.oppositeMatch))({ A: a, B: b }),
+      unique: (a, b) => tpl(z(Z.unique))({ A: a, B: b }),
+      phase: (tag, a, b, deg) => {
+        // 🤝 E160-刀一：六型相位全量分场景；未知 tag ⇒ 特殊相位兜底
+        const key = tag === 'PHASE_SAME' ? Z.phaseSame : tag === 'PHASE_SQUARE' ? Z.phaseSquare
+          : tag === 'PHASE_TRINE' ? Z.phaseTrine : tag === 'PHASE_SEXTILE' ? Z.phaseSextile
+          : tag === 'PHASE_OPPOSITION' ? Z.phaseOpposition : Z.phaseSpecial;
+        return tpl(z(key))({ A: a, B: b, D: deg });
+      },
+      elem: (kind, e1, e2) => {
+        const key = kind === 'same' ? Z.elemSame : kind === 'nurturing' ? Z.elemNurturing : Z.elemDifferent;
+        return tpl(z(key))({ E: e1, E1: e1, E2: e2 });
+      },
       scoreHigh: z(Z.scoreHigh),
       scoreMid: z(Z.scoreMid),
       scoreLow: z(Z.scoreLow),

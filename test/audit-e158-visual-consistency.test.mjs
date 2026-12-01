@@ -247,18 +247,18 @@ test('E158-5 刀四：22 张 × 商道/挚友 × 六语牌义独立语境（零�
   }
   // 宿主：两处 getTarot 均传场景；今日塔罗探测上送 scene
   assert.ok(APP.includes("const tarot = getTarot(d1, d2, lang, 'insight', e156Scene);") && APP.includes("const tarot = getTarot(d1, d2, lang, type, e156Scene);"), '洞察/月年报抽牌传场景');
-  assert.ok(TAROT_CARD.includes("scene?: string;") && TAROT_CARD.includes("body: JSON.stringify(scene === 'romance' ? { lang, chart_sig: chartSig } : { lang, chart_sig: chartSig, scene }),"), '今日塔罗探测上送场景（情爱请求形态零变）');
+  assert.ok(TAROT_CARD.includes("scene?: string;") && TAROT_CARD.includes("scene === 'romance' ? { lang, chart_sig: chartSig } : { lang, chart_sig: chartSig, scene },") && TAROT_CARD.includes("? { partner_birth_date: partnerBirthDate } : {}"), '今日塔罗探测上送场景（情爱请求形态零变；🔴 后继化 E160-刀二：Object.assign 追加对方生日 partner_birth_date）');
   assert.ok(APP.slice(APP.indexOf('// Logged in — show button or result')).includes('<TarotDailyCard') && (APP.match(/<TarotDailyCard[\s\S]{0,500}?scene=\{e156Scene\}/g) || []).length === 2, '双挂载均绑场景');
   // 服务端：今日塔罗端点场景白名单＋缓存键掺场景＋Prompt 显式「never a romance reading」＋权威牌义
   assert.ok(SERVER.includes("const tarotScene = (b.scene === 'business' || b.scene === 'friendship') ? b.scene : 'romance';"), '端点场景白名单');
-  assert.ok(SERVER.includes("const cacheKey = dayKey + '|' + chartSig + '|' + lang + (tarotScene === 'romance' ? '' : '|' + tarotScene);"), '缓存键掺语种＋场景（E148 键缺 lang ⇒ 异语同盘当日复读串语，真页实锤 th 页呈 zh 牌名与读牌）');
-  assert.ok(SERVER.includes('async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = \'romance\') {'), '读牌吃场景');
+  assert.ok(SERVER.includes("const cacheKey = dayKey + '|' + chartSig + '|' + lang + (tarotScene === 'romance' ? '' : '|' + tarotScene) + (_e160PartnerBd && _e160PartnerBd !== chartSig.split('|')[0] ? '|p=' + _e160PartnerBd : '');"), '缓存键掺语种＋场景（🔴 后继化 E160-刀二：再掺对方生日 p= ⇒ 当日＋双人＋场景＋语种）（E148 键缺 lang ⇒ 异语同盘当日复读串语，真页实锤 th 页呈 zh 牌名与读牌）');
+  assert.ok(SERVER.includes('async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = \'romance\', partnerBirthDate = \'\') {'), '读牌吃场景（🔴 后继化 E160-刀二：第五参对方生日）');
   const sceneLine = between(SERVER, '// ✦ E158-刀四（主公军令 2026-11-26）：商道/挚友 ⇒ 牌义走场景语境', 'const userText = `Today\'s tarot card');
   assert.ok(sceneLine.includes('It is never a romance reading — never use romance wording.'), 'Prompt 显式非情爱解读');
   assert.ok(sceneLine.includes('collaboration resilience, decisiveness, boundaries of the bigger picture'), '商道焦点：协作韧性/决策魄力/格局边界');
   assert.ok(sceneLine.includes('sincere support, emotional ease, long-lasting mutual understanding'), '挚友焦点：真诚托底/情绪松弛/长久默契');
   assert.ok(sceneLine.includes("await import('./web/src/lib/tarotScenes.mjs')") && sceneLine.includes('tarotSceneMeaning(draw.id, lang, tarotScene)'), '牌义取六语权威字典');
-  assert.ok(SERVER.includes('${langLine}${_e158SceneLine}`;'), '场景行拼入用户 Prompt');
+  assert.ok(SERVER.includes('${langLine}${_e158SceneLine}${_e160PairLine}`;'), '场景行拼入用户 Prompt（🔴 后继化 E160-刀二：尾随双人行 _e160PairLine）');
   // 服务端：场景深度报告吃前端场景牌义（权威）
   assert.ok(SERVER.includes("`Tarot meaning for THIS scene (authoritative; never reframe it as a romance reading): ${_e156Clip(_e156Tarot.meaning, 900)}`"), '深度报告 Prompt 带场景牌义');
   // 付费墙加赠副标题按场景
@@ -323,13 +323,15 @@ test('E158-7 刀六：情爱深度报告正文融入双方称呼——请求上�
   assert.ok(legacy.includes("const _e158A = (reportType === 'compatibility') ? sanitizeDisplayName(req.body && req.body.nameA) : '';"), '称呼清洗（与 E156 同规则）');
   assert.ok(legacy.includes("const _e158B = (reportType === 'compatibility') ? sanitizeDisplayName(req.body && req.body.nameB) : '';"), '对方称呼清洗');
   assert.ok(legacy.includes('const _e158Salt = _e158Typed.length ? `|e158_${_e158NameH(_e158A, _e158B)}` : \'\';'), '缓存键掺称呼哈希盐');
-  assert.ok(legacy.includes('const cacheKey = `${d1 || \'\'}|${d2 || \'\'}|${lang}|${reportType}${_e158Salt}`;'), '未填 ⇒ 缓存键逐字节不变');
+  assert.ok(legacy.includes('const cacheKey = `${d1 || \'\'}|${d2 || \'\'}|${lang}|${reportType}${_e158Salt}${_e160Ver}`;'), '未填 ⇒ 缓存键逐字节不变（🔴 后继化 E160-刀三：尾随换版戳 _e160Ver，旧缓存永久失效）');
   const nameLock = between(legacy, '[NAME LOCK — MANDATORY]', 'const _e158NameMiss =');
   assert.ok(nameLock.includes('exactly as written — character-for-character; never transliterated, translated, respelled or shortened'), 'Prompt 硬规矩：逐字原样、严禁音译意译');
   assert.ok(nameLock.includes("${_e158Typed.join(' ; ')}"), '称呼逐条点名');
-  assert.ok(legacy.includes("messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: e158Prompt }]"), 'DeepSeek 直连吃 e158Prompt（system＝E157 护栏）');
-  assert.ok(legacy.includes('contents: [{ parts: [{ text: e158Prompt }] }],'), 'Gemini 兜底吃 e158Prompt');
-  assert.equal(legacy.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').includes("{ role: 'user', content: prompt }"), false, '旧字面 content: prompt 已后继化为 e158Prompt');
+  // 🔴 后继化（E160-刀四）：user 位 e158Prompt ⇒ _e160Prompt（＝e158Prompt ＋ 出生时空 DATA LOCK；缓存 HIT 之后才装配）
+  assert.ok(legacy.includes("messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: _e160Prompt }]"), 'DeepSeek 直连吃 _e160Prompt（system＝E157 护栏）');
+  assert.ok(legacy.includes('contents: [{ parts: [{ text: _e160Prompt }] }],'), 'Gemini 兜底吃 _e160Prompt');
+  assert.equal(legacy.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').includes("{ role: 'user', content: prompt }"), false, '旧字面 content: prompt 已后继化为 _e160Prompt');
+  assert.equal((legacy.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').match(/content: e158Prompt \}|text: e158Prompt \}/g) || []).length, 0, '旧消费字面 e158Prompt 不得残留（E160-刀四）');
   const retry = between(SERVER, '// ✦ E158-刀六：称呼原样锁——亲填称呼未逐字出现', 'prompt_version: `v1.0.0-');
   assert.equal((retry.match(/await callAI\(/g) || []).length, 1, '违规重试恰一次');
   assert.ok(retry.includes('if (_e158Typed.length && _e158NameMiss(insight).length) {'), '仅亲填称呼才校验/重试');
@@ -399,11 +401,11 @@ test('E158-9 零越界：沙盒态与定价不动；E159 支付回跳自动生�
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_monthly_report, '$2.99', '月报 $2.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_yearly_report, '$29.99', '年报 $29.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.tarot_daily_once, '$1.99', '今日塔罗 $1.99 不变');
-  // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E160 封存）
-  for (const bad of ['e160', 'E160', "'/resonance'", '/invite/', "window.open("]) {
+  // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
+  for (const bad of ['e161', 'E161', "'/resonance'", '/invite/', "window.open("]) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
   }
-  for (const bad of ['e160', 'E160', "'/resonance'", '/invite/']) {
+  for (const bad of ['e161', 'E161', "'/resonance'", '/invite/']) {
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }
   // 既有管线不动（钉死字面抽检）
@@ -421,7 +423,7 @@ test('E158-10 【链位自保】闸门挂入 test:astro 且不顶飞收口位（
   const segs = pkg.scripts['test:astro'].split(/\s*&&\s*|\s*\|\|\s*/).map((x) => x.trim()).filter(Boolean);
   const me = segs.findIndex((x) => x.includes('audit-e158-visual-consistency'));
   assert.ok(me !== -1, '未入编 test:astro');
-  assert.ok(segs.length >= 125, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E159 入编）：124→125
+  assert.ok(segs.length >= 126, `链段数下界（实为 ${segs.length}）`);   // 🔴 后继化（E159 入编）：124→125   // 🔴 后继化（E160 入编）：125→126
   const i157 = segs.findIndex((x) => x.includes('audit-e157-compliance-guardrails'));
   const iCap = segs.findIndex((x) => x.includes('audit-e40-compat-synastry-tensor-fusion'));
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);

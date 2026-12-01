@@ -166,6 +166,37 @@ export function buildSandboxCompleteRequest(plan, chartSig, comboSig) {
   return { path: SANDBOX_COMPLETE_PATH, method: 'POST', body };
 }
 
+/**
+ * 🤝 E160-刀二（真页 D 段血训）：沙盒付讫请求回传场景 —— 收银台 url 随沙盘会话携带 scene
+ *   （buildSandboxSession 透传），旧 doPay 只取 chart_sig/combo_sig ⇒ webhook 落成情爱裸签名
+ *   ⇒ 商道/挚友付讫后「签名#场景」永不命中（刷新即回付费墙）。
+ *   · sandboxSceneFromSearch：从 /sandbox-pay 查询串取场景（白名单外 ⇒ ''）。
+ *   · withSandboxCompleteScene：纯函数，商道/挚友 ⇒ 挂 body.scene；情爱/缺省 ⇒ 原请求原样返回（旧形态零变）。
+ */
+export function sandboxSceneFromSearch(search) {
+  try {
+    const raw = (typeof search === 'string' && search.startsWith('?')) ? search.slice(1) : String(search || '');
+    const s = new URLSearchParams(raw).get('scene') || '';
+    return (s === 'business' || s === 'friendship') ? s : '';
+  } catch (_) { return ''; }
+}
+export function withSandboxCompleteScene(req, scene) {
+  if (!req || (scene !== 'business' && scene !== 'friendship')) return req;
+  return Object.assign({}, req, { body: Object.assign({}, req.body, { scene }) });
+}
+/**
+ * 🤝 E160-刀二（真页 D 段血训）：从 /sandbox-pay 查询串直取 chart_sig（沙盘会话随 path 透传的规范化签名）。
+ *   旧链 wealthChartSigFromSearch 只认 birth 全参（报告页上下文），沙盘 URL 只带 chart_sig ⇒ 塔罗/财富
+ *   once 付讫名单从不落盘 ⇒ 付完即 402/NO_ENTITLEMENT。形状初筛（服务端 normalizeWealthChartSig 终裁）。
+ */
+export function sandboxChartSigFromSearch(search) {
+  try {
+    const raw = (typeof search === 'string' && search.startsWith('?')) ? search.slice(1) : String(search || '');
+    const sig = (new URLSearchParams(raw).get('chart_sig') || '').trim();
+    return (/^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|-?\d+(\.\d+)?\|-?\d+(\.\d+)?\|[\w+\-/]+$/.test(sig) && sig.length <= 200) ? sig : '';
+  } catch (_) { return ''; }
+}
+
 export function buildSandboxRedeemRequest(code) {
   return { path: SANDBOX_REDEEM_PATH, method: 'POST', body: { code: normalizeVoucherInput(code) } };
 }

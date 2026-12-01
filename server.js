@@ -492,6 +492,8 @@ import { assessYearlyReportIntegrity } from './lib/yearly_integrity.mjs';  // �
 //   本模块零依赖、零密钥；server.js 只做薄胶水（路由注册），出参装配一律委托给它。
 import { embodiedReservedExtras } from './embodied/core/embodied_gateway.js';
 import { buildSceneOverlay, washSceneReport, normalizeOverlayScene, sanitizeDisplayName, nameLockViolations, resolveSceneNames } from './lib/resonance/resonancePrompt.mjs';
+// 🤝 E160-刀四：单次深报易经板块场景锁（商道解读 / 挚友解读 六语；纯核在 lib/resonance，与前端字典逐字同源）
+import { sceneIchingLockLines } from './lib/resonance/resonancePrompt.mjs';
 import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/resonance/resonancePrompt.mjs';  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
 
 // ─────────────────────────────────────────────────────────
@@ -15130,38 +15132,6 @@ function _e148ResolveComboSig(body) {
   return compatComboSigOf(b.d1, b.d2, ta.birthTime, tb.birthTime,
     { lat: ta.lat, lon: ta.lon, tz: ta.tz }, { lat: tb.lat, lon: tb.lon, tz: tb.tz });
 }
-/** 老用户懒回填（E148-刀二·裁决令钦定）：名单空 + 位 true ⇒ 首访锚定当前组合
- *  read-merge-write（Prefer: return=representation）；写失败不阻断权益（best-effort，
- *  读取侧已确权 once 位），下次回访重试。返回合并后名单或 null。 */
-async function _e148BackfillCompatCombo(userId, plans, comboSig) {
-  const SB_URL = process.env.SUPABASE_URL;
-  const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
-  if (!SB_URL || !SB_KEY || !userId || !comboSig) return null;
-  try {
-    const list = (Array.isArray(plans && plans.compatibility_once_charts) ? plans.compatibility_once_charts : [])
-      .filter((s) => typeof s === 'string');
-    if (list.indexOf(comboSig) !== -1) return list;
-    list.push(comboSig);
-    const merged = Object.assign({}, plans || {}, {
-      compatibility_once_charts: list.slice(-COMPAT_COMBO_SIG_MAX),
-    });
-    const r = await safeFetch(`${SB_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(userId)}`, {
-      method: 'PATCH',
-      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-      body: JSON.stringify({ paid_plans: merged, updated_at: new Date().toISOString() }),
-    });
-    if (!r.ok) {
-      console.warn('[E148] compat combo backfill patch failed status=' + r.status);
-      return null;
-    }
-    console.log('[E148] compat once combo backfilled user=' + String(userId).slice(0, 8) + ' combo=' + comboSig.slice(0, 40));
-    return merged.compatibility_once_charts;
-  } catch (e) {
-    console.warn('[E148] compat combo backfill error:', (e && e.message) || e);
-    return null;
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // 🃏 E148-刀三（主公军令 2026-11-19 · 裁决令）：$1.99 今日塔罗 tarot_daily_once
 //   权益形制（E131 对称＋会员日限消歧——「日限按组合计」）：
@@ -15190,13 +15160,47 @@ function compatSceneListed(plans, listKey, scene) {
   const p = plans || {};
   const list = Array.isArray(p[listKey]) ? p[listKey] : [];
   const sc = compatSceneOf(scene);
-  if (sc === 'romance') return list.indexOf('romance') !== -1 || list.length === 0;
+  // 🤝 E160-刀二（主公军令 2026-11-29）：严格匹配场景——废除「名单空 ⇒ 情爱」兜底。
+  //   E159 旧口径令旧账号布尔位（无场景）静默放行情爱月/年报，而单次仍付费墙 ⇒ 三档脏态。
   return list.indexOf(sc) !== -1;
 }
 function compatSceneListPush(list, scene) {
   const out = (Array.isArray(list) ? list : []).filter((s) => typeof s === 'string');
   if (out.indexOf(compatSceneOf(scene)) === -1) out.push(compatSceneOf(scene));
   return out.slice(-3);
+}
+// ═══════════════════════════════════════════════════════════════════════════
+// 🤝 E160-刀三（主公军令 2026-11-29）：已付费定稿报告永久缓存（取消 24h TTL）
+//   · $4.99 单次深报（reportType=compatibility，三场景）读取**不带时间下界** ⇒ 隔天/周/月 100% 逐字秒回、
+//     零 AI 调用（HIT 在 callAI 之前 return）；仅未付费免费预览/按日更新档位维持 24h 窗。
+//   · 纯函数、now 可注入（铁律 19：断言禁消费真实时钟）。月/年报走 Gate41 compatibility_results 永久复读、
+//     财富深报走本人报告周期分层——两者本就永久，不在本函数射程。
+//   🔴 e160CacheSince 返回 null ⇒ 无 created_at 下界（永久）；返回 ISO ⇒ 仅取该时刻之后。
+// ═══════════════════════════════════════════════════════════════════════════
+function e160CacheSince(reportType, now) {
+  if (String(reportType || '').toLowerCase() === 'compatibility') return null;
+  const n = now instanceof Date ? now.getTime() : (now == null ? Date.now() : new Date(now).getTime());
+  return new Date(n - 24 * 3600 * 1000).toISOString();
+}
+/** ai_insights_cache 读 URL：since 为空 ⇒ 无时间下界＋取最新一条（旧重复键取最新稿） */
+function e160CacheReadUrl(sbUrl, cacheKey, since) {
+  const base = `${sbUrl}/rest/v1/ai_insights_cache?cache_key=eq.${encodeURIComponent(cacheKey)}`;
+  return since ? `${base}&created_at=gte.${since}&select=insight` : `${base}&order=created_at.desc&limit=1&select=insight`;
+}
+// 🤝 E160-刀四（主公军令 2026-11-29）：$4.99 单次深报（三场景）出生时空 DATA LOCK —— 与月/年报同规格。
+//   · syn.birthTruthLine（buildCompatSynastryTruth 产出的 [BIRTH TIME-SPACE TRUTH A/B] 逐人真值行：城市/经纬度/时区/时辰
+//     ＋未填时辰显式降级声明）⇒ 逐字注入；引擎不可用 / 双方时空全缺 ⇒ 显式「未知」声明。
+//   · 🔴 绝不回退曼谷、绝不捏造上升宫位：缺值一律 UNKNOWN，与月/年报 lockLines 同源同形。
+//   · 纯函数、零外部依赖（VM 抽取式消费者可直接 new Function 装配）。
+function e160BirthTruthBlock(syn) {
+  const line = syn && typeof syn.birthTruthLine === 'string' ? syn.birthTruthLine.trim() : '';
+  if (line) return `[DATA LOCK — birth time-space truth; treat as ground truth, cite nothing beyond it]\n${line}`;
+  return '[DATA LOCK — birth time-space truth; treat as ground truth, cite nothing beyond it]\n'
+    + '[BIRTH TIME-SPACE TRUTH A/B] birth time, city, coordinates and time zone: UNKNOWN (not provided). '
+    + 'You MUST NOT invent or assume a birthplace, city, latitude, longitude, time zone, birth time, Ascendant or any house placement, '
+    + 'and MUST NOT substitute a default reference place or time zone. '
+    + 'If birth facts matter, state openly in one plain sentence that the birth time or place was not provided. '
+    + '| NEVER invent, rename, translate, or substitute a birthplace, coordinate, time zone, or birth time.';
 }
 const TAROT_DAILY_GLOBAL_CAP = 10;
 const TAROT_MEMBER_DAILY_COMBOS = { all_pass_yearly: 3, all_pass_monthly: 2, star_monthly_vip: 2 };
@@ -15772,20 +15776,14 @@ async function resolveReportEntitlement(req, domain, reportType) {
     // 💳 E148-刀二（主公军令 2026-11-19）：合婚 once 按盘隔离（E131 对称形制）——
     //   账号级 compatibility_once 位只对「付讫时落库的双盘组合签名」
     //   （compatibility_once_charts 名单）放行；全通（年卡/月订）不受影响。
-    //   老用户（位 true 且名单空）首次回访懒回填锚定当前组合（read-merge-write
-    //   best-effort）；名单非空且无此组合 ⇒ 402 回付费墙（换盘重购合法新单）。
+    // 🤝 E160-刀二（主公军令 2026-11-29）：严格匹配「双盘签名＋场景」——废除老账号「位 true 名单空 ⇒ 懒回填放行」
+    //   （E148-刀二 旧契约）：名单无此组合 ⇒ 402 回付费墙（换盘/旧档重购合法新单，见 create-checkout rebuy）。
     if (reportType === 'once' && method === 'compatibility_once') {
       const _e148Combo = _e148ResolveComboSig(req.body || {});
       const _e148List = Array.isArray(plans.compatibility_once_charts) ? plans.compatibility_once_charts : [];
       if (!_e148Combo || _e148List.indexOf(compatKeyFor(_e148Combo, _e159Scene)) === -1) {
-        if (_e148Combo && _e159Scene === 'romance' && _e148List.length === 0) {
-          const _e148Backfilled = await _e148BackfillCompatCombo(userId, plans, _e148Combo);
-          if (_e148Backfilled) plans.compatibility_once_charts = _e148Backfilled;
-          // 回填尽力而为（含写失败）均放行——读取侧 once 位已确权（老用户契约不动）
-        } else {
-          console.log('[E148] compat once combo NOT listed => NO_ENTITLEMENT (rebuy as new pair)');
-          return { ok: false, method: null, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate };
-        }
+        console.log('[E148] compat once combo NOT listed => NO_ENTITLEMENT (rebuy as new pair)');
+        return { ok: false, method: null, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate };
       }
     }
     if (method) return { ok: true, method, userId, plans, userBirthDate };
@@ -16124,17 +16122,15 @@ app.post('/api/create-checkout', async (req, res) => {
       const _e131OnceRebuy = plan === 'wealth_once' && chartSig
         && !wealthOnceChartListed(paidPlans, chartSig)
         && !wealthAllPassActive(paidPlans, new Date());
-      // 💳 E148-刀二：合婚 once 换盘重购——名单非空且新组合不在名单 ⇒ 合法新单
-      //   （名单空＝老用户未锚定 ⇒ already_paid 挡死，先走权益闸门懒回填路径）
+      // 💳 E148-刀二：合婚 once 换盘重购——新组合不在名单 ⇒ 合法新单
+      // 🤝 E160-刀二：废除「名单空＝老用户未锚定 ⇒ already_paid 挡死」（懒回填已随刀二退役，保留会死锁）；
+      //   名单空即无任何组合被锚定 ⇒ 任意组合皆为合法新单。
       const _e148CompatOnceRebuy = plan === 'compatibility_once' && comboSig
-        && (Array.isArray(paidPlans.compatibility_once_charts) ? paidPlans.compatibility_once_charts.length : 0) > 0
         && !compatOnceComboListed(paidPlans, comboSig, _e159Scene)
         && !wealthAllPassActive(paidPlans, new Date());
-      // 💳 E148-刀三（主公军令 2026-11-19）：今日塔罗 once 换盘重购——名单非空且
-      //   新盘不在名单 ⇒ 合法新单（E131/E148-刀二 同律；名单空＝位 true 老形态 ⇒
-      //   already_paid 挡死，不误放行）
+      // 💳 E148-刀三（主公军令 2026-11-19）：今日塔罗 once 换盘重购——新盘不在名单 ⇒ 合法新单
+      // 🤝 E160-刀二：同上，名单空亦放行（旧「名单空＝位 true 老形态挡死」退役）
       const _e148TarotOnceRebuy = plan === 'tarot_daily_once' && chartSig
-        && (Array.isArray(paidPlans.tarot_daily_once_charts) ? paidPlans.tarot_daily_once_charts.length : 0) > 0
         && !tarotDailyOnceChartListed(paidPlans, chartSig, _e159Scene)
         && !wealthAllPassActive(paidPlans, new Date());
       // 🤝 E159-刀一：场景月报/年报换场景重购＝合法新单（账号级布尔位对其他场景不构成 already_paid）
@@ -16294,14 +16290,17 @@ app.post('/api/tarot/daily', async (req, res) => {
     if (!draw) return res.status(400).json({ error: 'INVALID_CHART' });
 
     // ⑥ 内容：进程内当日缓存优先（复读零 LLM 零计数）；缓存失守 ⇒ 重生成（不重复计数）
-    const cacheKey = dayKey + '|' + chartSig + '|' + lang + (tarotScene === 'romance' ? '' : '|' + tarotScene);
+    //   🤝 E160-刀二：缓存键四维＝当日日期＋双人（本人盘签名＋对方生日 p=）＋场景＋语种 —— 今日塔罗为独立解读，
+    //   与 $4.99 单次深报（Gate41/e157v3 永久缓存）零耦合：付讫只呈牌，绝不重拉/覆盖深报。
+    const _e160PartnerBd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.partner_birth_date || '')) ? String(b.partner_birth_date) : '';
+    const cacheKey = dayKey + '|' + chartSig + '|' + lang + (tarotScene === 'romance' ? '' : '|' + tarotScene) + (_e160PartnerBd && _e160PartnerBd !== chartSig.split('|')[0] ? '|p=' + _e160PartnerBd : '');
     let out = _e148TarotDailyCache.get(cacheKey) || null;
     let servedFromCache = !!out;
     if (!out) {
       const namesMod = await _e148TarotNamesCore();
       const nameL = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, lang) : null;
       const nameZh = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, 'zh') : null;
-      const reading = await _e148TarotDailyReading(draw, bd, lang, tarotScene);
+      const reading = await _e148TarotDailyReading(draw, bd, lang, tarotScene, _e160PartnerBd);
       out = {
         card: { id: draw.id, name: nameL, nameZh, reversed: draw.reversed },
         reading,
@@ -16345,7 +16344,7 @@ app.post('/api/tarot/daily', async (req, res) => {
  * 即便本端点非对话舱，文案仍守 E130 克制令）。失败 ⇒ 六语确定性兜底行（零 LLM 依赖
  * 也不断交付）。牌名走 tarotNames.mjs 单源查表（禁臆造其他牌名——E109 血训）。
  */
-async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = 'romance') {
+async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = 'romance', partnerBirthDate = '') {
   const namesMod = await _e148TarotNamesCore();
   const nameL = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, lang) : null;
   const nameZh = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, 'zh') : null;
@@ -16377,7 +16376,11 @@ async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = 'roman
       }
     } catch (e) { console.warn('[E158] tarot scene meaning unavailable:', (e && e.message) || e); }
   }
-  const userText = `Today's tarot card for a person born on ${birthDate}: "${nameForPrompt}" (${draw.reversed ? 'Reversed' : 'Upright'}). ${langLine}${_e158SceneLine}`;
+  // 🤝 E160-刀二：双人维度——对方生日在场 ⇒ 读牌写给「这两人」，而非只写给本人
+  const _e160PairLine = partnerBirthDate && partnerBirthDate !== birthDate
+    ? ' This card is drawn for TWO people as a pair: the reader (born on ' + birthDate + ') and the other person (born on ' + partnerBirthDate + '). Write it as one shared reading for both of them (address them as "you both" or the natural equivalent in the output language), about their shared day in the context defined above — never as a reading for the reader alone.'
+    : '';
+  const userText = `Today's tarot card for a person born on ${birthDate}: "${nameForPrompt}" (${draw.reversed ? 'Reversed' : 'Upright'}). ${langLine}${_e158SceneLine}${_e160PairLine}`;
   try {
     const out = await callAI(systemText, userText, process.env, { maxTokens: 700, reportType: 'tarot_daily' });
     if (out && String(out).trim()) return String(out).trim();
@@ -18345,14 +18348,15 @@ app.use('/api/ai-advisor', async (req, res) => {
       const _e156B = sanitizeDisplayName(req.body && req.body.nameB);
       const _e156Lang = String(lang || 'zh').toLowerCase().split('-')[0];
       const _e156NameH = (a, b) => { let h = 5381; const t = `${a}\u0000${b}`; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-      const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}|e157v3_${_e156Scene}_${_e156NameH(_e156A, _e156B)}`;
-      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}`;
+      // 🤝 E160-刀三：已付费定稿报告永久缓存——读取不带时间下界（24h TTL 退役；now 可注入纯函数 e160CacheSince）
+      const since = e160CacheSince(reportType, Date.now());
       const SB_URL_E156 = process.env.SUPABASE_URL;
       const SB_KEY_E156 = process.env.SUPABASE_SERVICE_KEY;
       if (SB_URL_E156 && SB_KEY_E156) {
         try {
           const cacheRes = await safeFetch(
-            `${SB_URL_E156}/rest/v1/ai_insights_cache?cache_key=eq.${encodeURIComponent(cacheKey)}&created_at=gte.${since}&select=insight`,
+            e160CacheReadUrl(SB_URL_E156, cacheKey, since),
             { headers: { 'apikey': SB_KEY_E156, 'Authorization': `Bearer ${SB_KEY_E156}` } }
           );
           const cachedRows = await cacheRes.json();
@@ -18377,6 +18381,9 @@ app.use('/api/ai-advisor', async (req, res) => {
       const _e156Hard = Array.isArray(req.body && req.body.challengingAspects) ? req.body.challengingAspects.filter((x) => typeof x === 'string').slice(0, 12) : [];
       const _e156RN = resolveSceneNames(_e156Lang, req.body && req.body.nameA, req.body && req.body.nameB); // 未填称呼 ⇒ 缺省（与叠加层同源）
       const _e156LangName = { zh: 'Simplified Chinese (简体中文)', en: 'English', fr: 'French', es: 'Spanish', th: 'Thai', vi: 'Vietnamese' }[_e156Lang] || 'English';
+      // 🤝 E160-刀四：出生时空 DATA LOCK（与月/年报同规格）＋易经板块场景锁（商道解读 / 挚友解读 六语）
+      const _e160BirthBlock = e160BirthTruthBlock(_e156Syn);
+      const _e160IchLock = sceneIchingLockLines(_e156Scene, _e156Lang);
       const _e156User = [
         '[DATA LOCK — treat as ground truth; cite nothing beyond it]',
         `Reader (address as "you"): ${_e156RN.nameA}. Other person (third person, by name): ${_e156RN.nameB}.`,
@@ -18385,6 +18392,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         `Bazi reading: ${_e156Clip(req.body && req.body.bazi, 1500)}`,
         `Zodiac reading: ${_e156Clip(req.body && req.body.zodiac, 1500)}`,
         `I Ching reading: ${_e156Clip(req.body && req.body.iching, 1500)}`,
+        ..._e160IchLock,
         `Harmonious aspects: ${_e156Lucky.length ? _e156Lucky.join('; ') : '(none listed)'}`,
         `Challenging aspects: ${_e156Hard.length ? _e156Hard.join('; ') : '(none listed)'}`,
         _e156Tarot
@@ -18395,6 +18403,7 @@ app.use('/api/ai-advisor', async (req, res) => {
           ? `Tarot meaning for THIS scene (authoritative; never reframe it as a romance reading): ${_e156Clip(_e156Tarot.meaning, 900)}`
           : '',
         _e156SynBlock ? `Synastry tensor (Swiss Ephemeris):\n${_e156SynBlock}` : 'Synastry tensor: unavailable — do NOT cite any planetary aspect, sign, Ascendant or house.',
+        _e160BirthBlock,
         _e156Degraded
           ? 'DEGRADATION NOTICE: at least one birth time is unknown, so the Ascendant and houses are UNKNOWN and the Moon is a date-level estimate. You MUST state this openly in one plain sentence and MUST NOT mention an Ascendant or any house placement.'
           : 'Both birth times are known: Ascendant/houses may be referenced ONLY if present in the synastry tensor above.',
@@ -18452,15 +18461,18 @@ app.use('/api/ai-advisor', async (req, res) => {
     const _e158Typed = [_e158A, _e158B].filter(Boolean);
     const _e158NameH = (a, b) => { let h = 5381; const t = `${a}\u0000${b}`; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
     const _e158Salt = _e158Typed.length ? `|e158_${_e158NameH(_e158A, _e158B)}` : '';
-    const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}${_e158Salt}`;
-    const since = new Date(Date.now() - 24*3600*1000).toISOString();
+    // 🤝 E160-刀三/刀四：缓存键换版 |e160（情爱深报 Prompt 新增时空 DATA LOCK ⇒ 旧缓存永久失效，绝不回吐旧稿）
+    const _e160Ver = reportType === 'compatibility' ? '|e160' : '';
+    const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}${_e158Salt}${_e160Ver}`;
+    // 🤝 E160-刀三：已付费定稿报告永久缓存——compatibility 档不带时间下界；其余档位维持 24h 窗
+    const since = e160CacheSince(reportType, Date.now());
 
     const SB_URL = process.env.SUPABASE_URL;
     const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 
     // ── 检查缓存(直接用 REST API)──
     const cacheRes = await safeFetch(
-      `${SB_URL}/rest/v1/ai_insights_cache?cache_key=eq.${encodeURIComponent(cacheKey)}&created_at=gte.${since}&select=insight`,
+      e160CacheReadUrl(SB_URL, cacheKey, since),
       { headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` } }
     );
     const cached = await cacheRes.json();
@@ -18507,6 +18519,14 @@ app.use('/api/ai-advisor', async (req, res) => {
       ? `${prompt}\n\n[NAME LOCK — MANDATORY] Weave each of these names naturally into the insight at least once, exactly as written — character-for-character; never transliterated, translated, respelled or shortened: ${_e158Typed.join(' ; ')}. The first name is the reader; the second (if present) is their partner. Address the reader as "you" and refer to the partner by name.`
       : prompt;
     const _e158NameMiss = (t) => _e158Typed.filter((n) => !String(t || '').includes(n));
+    // 🤝 E160-刀四（主公军令 2026-11-29）：情爱深报出生时空 DATA LOCK —— 与月/年报同规格（城市/经纬度/时区/时辰
+    //    ＋未填时辰显式降级；严禁回退曼谷/捏造上升宫位）。
+    //    🔴 位于缓存 HIT return 之后（HIT＝零引擎调用）；时空全缺 / 引擎失败 ⇒ e160BirthTruthBlock 显式「未知」声明。
+    let _e160Syn = null;
+    if (reportType === 'compatibility') {
+      try { _e160Syn = await buildCompatSynastryTruth(req.body || {}, d1, d2); } catch (e) { _e160Syn = { available: false, reason: 'astro_error' }; }
+    }
+    const _e160Prompt = reportType === 'compatibility' ? `${e158Prompt}\n\n${e160BirthTruthBlock(_e160Syn)}` : e158Prompt;
 
 
     // ── DeepSeek 直连,失败自动切 Gemini 免费层 ──
@@ -18520,7 +18540,8 @@ app.use('/api/ai-advisor', async (req, res) => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${deepseekKey}` },
           // ✦ E158-刀六：🔴 后继化——旧 user 消息字面（content 取 prompt）改吃 e158Prompt（无称呼时二者逐字节相等）
-          body: JSON.stringify({ model: 'deepseek-flash', thinking: { type: 'disabled' }, messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: e158Prompt }], max_tokens: 800, temperature: 0.35 }),
+          // 🤝 E160-刀四：🔴 后继化——e158Prompt ⇒ _e160Prompt（＝e158Prompt ＋ 出生时空 DATA LOCK）
+          body: JSON.stringify({ model: 'deepseek-flash', thinking: { type: 'disabled' }, messages: [{ role: 'system', content: LEGAL_COMPLIANCE_GUARDRAILS }, { role: 'user', content: _e160Prompt }], max_tokens: 800, temperature: 0.35 }),
         });
         if (aiRes.ok) {
           const aiData = await aiRes.json();
@@ -18542,7 +18563,7 @@ app.use('/api/ai-advisor', async (req, res) => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: e158Prompt }] }],
+              contents: [{ parts: [{ text: _e160Prompt }] }],
               systemInstruction: { parts: [{ text: LEGAL_COMPLIANCE_GUARDRAILS + '\n\n' + '你是一个财富月报生成器。绝对禁止输出任何英文指令、自我纠错记录、思考过程或指令摘要。你的输出必须直接以报告正文开头，第一个字符必须是「✦」。禁止输出任何类似"No English"、"Self-Correction"、instruction summary 等元文本。' }] },
               generationConfig: { maxOutputTokens: 800, temperature: 0.3 },
             }),
@@ -18564,7 +18585,7 @@ app.use('/api/ai-advisor', async (req, res) => {
     if (_e158Typed.length && _e158NameMiss(insight).length) {
       console.warn('[E158] romance name lock violated on first draft — retrying once:', _e158NameMiss(insight).join(' / '));
       try {
-        const _e158Retry = String(await callAI(LEGAL_COMPLIANCE_GUARDRAILS, `${e158Prompt}\n\n[NAME LOCK VIOLATION — FIX] A previous draft altered the names. Every occurrence of the names must be copied character-for-character from the lines above; no transliteration, no translation, no respelling. Rewrite the full insight now.`, process.env, { maxTokens: 800, reportType: 'once' }) || '').trim();
+        const _e158Retry = String(await callAI(LEGAL_COMPLIANCE_GUARDRAILS, `${_e160Prompt}\n\n[NAME LOCK VIOLATION — FIX] A previous draft altered the names. Every occurrence of the names must be copied character-for-character from the lines above; no transliteration, no translation, no respelling. Rewrite the full insight now.`, process.env, { maxTokens: 800, reportType: 'once' }) || '').trim();
         if (_e158Retry.length >= 60 && _e158Retry.length >= insight.length * 0.6 && _e158NameMiss(_e158Retry).length < _e158NameMiss(insight).length) insight = _e158Retry;
       } catch (e) { console.warn('[E158] romance name lock retry skipped:', e.message); }
       if (_e158NameMiss(insight).length) console.warn('[E158] romance name lock still violated after retry:', _e158NameMiss(insight).join(' / '));

@@ -1701,6 +1701,7 @@ function deriveHexagram(p1: BirthInfo, p2: BirthInfo): {
   hex: HexagramData;
   changingLine: number | null; // 1-6, null=无动爻
   transformedHex: HexagramData | null; // 变卦
+  transformedNum: number | null; // 🤝 E160-刀一：变卦序号（分卦场景解读取词）
 } {
   const sumYear = p1.year + p2.year;
   const sumMonth = p1.month + p2.month;
@@ -1724,14 +1725,16 @@ function deriveHexagram(p1: BirthInfo, p2: BirthInfo): {
   // 变卦：翻转动爻的阴阳得到新卦
   // 简化处理：用相邻卦作为变卦
   let transformedHex: HexagramData | null = null;
+  let transformedNum: number | null = null; // 🤝 E160-刀一：变卦序号（分卦场景解读取词用；情爱路径不消费）
   if (changingLine !== null) {
     const transformedIdx = (hexIndex + changingLine) % 64 + 1;
     if (transformedIdx !== hexIndex) {
       transformedHex = HEXAGRAMS[transformedIdx];
+      transformedNum = transformedIdx;
     }
   }
 
-  return { hexNum: hexIndex, hex, changingLine, transformedHex };
+  return { hexNum: hexIndex, hex, changingLine, transformedHex, transformedNum };
 }
 
 // ── 核心计算 ──
@@ -1741,7 +1744,7 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   const _sc = normalizeCompatScene(scene);
   const S = _sc !== 'romance' ? sceneText(_sc, lang) : null;
   const meta: string[] = [];
-  const { hexNum, hex, changingLine, transformedHex } = deriveHexagram(p1, p2);
+  const { hexNum, hex, changingLine, transformedHex, transformedNum } = deriveHexagram(p1, p2);
 
   // ── Meta 标签注入（供 AI prompt 使用）──
   meta.push(`HEXAGRAM_${hexNum}`);
@@ -1787,7 +1790,8 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   const tName = getHexField(hex, 'name', lang);
   const tNature = getHexField(hex, 'nature', lang);
   const tJudgment = getHexField(hex, 'judgment', lang);
-  const tRelation = S ? S.ich.reading(hex.category) : getHexField(hex, 'relationshipMeaning', lang);
+  // 🤝 E160-刀一：商道/挚友走 64 卦分卦解读（本卦＋变卦各自取词）；情爱＝既有 relationshipMeaning 逐字节不变
+  const tRelation = S ? S.ich.hexReading(hexNum, hex.category) : getHexField(hex, 'relationshipMeaning', lang);
 
   // ── 基础分数 ──
   const [minScore, maxScore] = hex.scoreRange;
@@ -1801,7 +1805,7 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   if (transformedHex && transformedHex !== hex) {
     const tCategory = transformedHex.category;
     const tNameTr = getHexField(transformedHex, 'name', lang);
-    const tRelTr = S ? S.ich.reading(transformedHex.category) : getHexField(transformedHex, 'relationshipMeaning', lang);
+    const tRelTr = S ? S.ich.hexReading(transformedNum == null ? 0 : transformedNum, transformedHex.category) : getHexField(transformedHex, 'relationshipMeaning', lang);
     if (tCategory === '大吉' || tCategory === '吉') {
       score += 3;
       const T_DESC_HI: Record<string,string> = {
@@ -1939,6 +1943,21 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   };
 }
 // ── 单人本命卦（供财富/事业模块复用）──
+
+/** 🤝 E160-刀一（闸门用）：某语种全部经典卦名/卦德/卦辞字面。经典原文属排盘真理不随场景改写，
+ *  六语穿帮黑名单扫描前须先剔除这些字面，再判商道/挚友解读正文是否零情爱遗留词。 */
+export function listHexClassicStrings(lang: AlgLang = 'zh'): string[] {
+  const out: string[] = [];
+  for (const k of Object.keys(HEXAGRAMS)) {
+    const h = HEXAGRAMS[+k];
+    if (!h) continue;
+    for (const f of ['name', 'nature', 'judgment'] as const) {
+      const v = getHexField(h, f, lang);
+      if (v) out.push(v);
+    }
+  }
+  return out.sort((a, b) => b.length - a.length);
+}
 
 export interface IndividualIChingProfile {
   hexNum: number;
