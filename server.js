@@ -494,7 +494,8 @@ import { embodiedReservedExtras } from './embodied/core/embodied_gateway.js';
 import { buildSceneOverlay, washSceneReport, normalizeOverlayScene, sanitizeDisplayName, nameLockViolations, resolveSceneNames } from './lib/resonance/resonancePrompt.mjs';
 // 🤝 E160-刀四：单次深报易经板块场景锁（商道解读 / 挚友解读 六语；纯核在 lib/resonance，与前端字典逐字同源）
 import { sceneIchingLockLines } from './lib/resonance/resonancePrompt.mjs';
-import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/resonance/resonancePrompt.mjs';  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
+import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/resonance/resonancePrompt.mjs';
+import { buildRomanceOnceOverlay, romanceSectionMissing, romanceForbiddenHits, romanceWash, ROMANCE_ONCE_CACHE_VER, ROMANCE_ONCE_MIN_LEN } from './lib/resonance/romanceOnceI18n.mjs';  // 💞 E161.5-刀二/三/四：情爱四章节深报（六语标题真源＋去凶锁＋缓存升版）  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
 
 // ─────────────────────────────────────────────────────────
 // 🛠️ V332-fix: StringDecoder 字节级安全分块
@@ -18484,7 +18485,138 @@ app.use('/api/ai-advisor', async (req, res) => {
       return res.json({ insight: _e156Text, cached: false });
     }
 
+    // 💞 E161.5-刀二/三（主公军令 2026-12-02）：情爱 $4.99 单次深报升格「四章节轻奢长文」——废除旧 4 句短稿。
+    //   与商道/挚友同一入口、同一权益位、同一 callAI 单通道（DeepSeek 主＋Gemini 兜底，maxTokens 4000）；
+    //   四章逐一对齐情爱付费墙 4 大卖点（lib/resonance/romanceOnceI18n.mjs 六语标题锁死＝server Prompt 与 web 渲染同源）。
+    //   硬锁并存：E160 出生时空 DATA LOCK ＋ E156/E158 称呼逐字原样锁（未逐字命中 ⇒ 带违规点名重试恰一次）＋ E157 合规护栏
+    //   ＋ 去凶/反宿命论禁词锁 ＋ 6 语单语纯净锁（缺章亦触发重试恰一次）。
+    //   🔴 刀三：缓存键升版 ROMANCE_ONCE_CACHE_VER（|e160|e1615v2）⇒ 历史 4 句旧缓存永久作废；定稿仍走 E160 永久缓存
+    //   （e160CacheSince('compatibility') ⇒ null ⇒ 无时间下界，隔天重载逐字秒回、AI 调用 0）；商道/挚友/财富/月年报键零触碰。
+    //   🔴 商道/挚友由上方 E156 分支先行 return；下方「旧逻辑」自此仅剩非 compatibility 的历史兜底形态（字面封仓不动）。
+    if (reportType === 'compatibility') {
+      const _e1615Lang = String(lang || 'zh').toLowerCase().split('-')[0];
+      const _e1615A = sanitizeDisplayName(req.body && req.body.nameA);
+      const _e1615B = sanitizeDisplayName(req.body && req.body.nameB);
+      const _e1615Typed = !!(_e1615A && _e1615B);
+      const _e1615NameH = (a, b) => { let h = 5381; const t = `${a}\u0000${b}`; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+      const _e1615Salt = (_e1615A || _e1615B) ? `|e158_${_e1615NameH(_e1615A, _e1615B)}` : '';
+      const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}${_e1615Salt}${ROMANCE_ONCE_CACHE_VER}`;
+      // 🤝 E160-刀三：已付费定稿报告永久缓存——读取不带时间下界（24h TTL 退役；now 可注入纯函数 e160CacheSince）
+      const since = e160CacheSince(reportType, Date.now());
+      const SB_URL_E1615 = process.env.SUPABASE_URL;
+      const SB_KEY_E1615 = process.env.SUPABASE_SERVICE_KEY;
+      if (SB_URL_E1615 && SB_KEY_E1615) {
+        try {
+          const cacheRes = await safeFetch(
+            e160CacheReadUrl(SB_URL_E1615, cacheKey, since),
+            { headers: { 'apikey': SB_KEY_E1615, 'Authorization': `Bearer ${SB_KEY_E1615}` } }
+          );
+          const cachedRows = await cacheRes.json();
+          // 🔴 复读守卫：仅全文（≥200 字符）才复用；旧短壳/空串一律 MISS 重新生成
+          if (Array.isArray(cachedRows) && cachedRows[0] && typeof cachedRows[0].insight === 'string' && cachedRows[0].insight.trim().length >= ROMANCE_ONCE_MIN_LEN) {
+            return res.json({ insight: cachedRows[0].insight, cached: true });
+          }
+        } catch (e) { console.warn('[E161.5] cache read skipped:', e.message); }
+      }
+      // 🤝 E161-刀三：同键并发单飞——在途同键请求等待首发结果逐字复用；本请求成为首发则登记在途
+      { const _t = await e161OnceFlightWait(cacheKey); if (_t && _t.length >= ROMANCE_ONCE_MIN_LEN) return res.json({ insight: _t, cached: true }); }
+      _e161Flight = e161OnceFlightJoin(cacheKey);
+      // 🔴 真值块：双盘相位张量（有出生时辰/坐标才算；否则显式降级，绝不伪造上升/宫位）
+      let _e1615Syn = null;
+      try { _e1615Syn = await buildCompatSynastryTruth(req.body || {}, d1, d2); } catch (e) { _e1615Syn = { available: false, reason: 'astro_error' }; }
+      const _e1615SynBlock = (_e1615Syn && _e1615Syn.available) ? renderSynastryBlock(_e1615Syn, _e1615Lang) : '';
+      const _e1615Degraded = !(_e1615Syn && _e1615Syn.available && _e1615Syn.precision === 'timed');
+      const _e1615Clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+      const _e1615StrList = (k, max) => (Array.isArray(req.body && req.body[k]) ? req.body[k] : []).filter((x) => typeof x === 'string').slice(0, max).map((x) => _e1615Clip(x, 160));
+      const _e1615MetaLine = (label, k) => { const v = _e1615StrList(k, 24); return v.length ? `${label}: ${v.join(' | ')}` : `${label}: (not provided)`; };
+      const _e1615Tarot = (req.body && req.body.tarot && typeof req.body.tarot.name === 'string') ? req.body.tarot : null;
+      const _e1615Lucky = _e1615StrList('luckyAspects', 12);
+      const _e1615Hard = _e1615StrList('challengingAspects', 12);
+      const _e1615RN = resolveSceneNames(_e1615Lang, _e1615A, _e1615B); // 未填称呼 ⇒ 缺省（与叠加层同源）
+      const _e1615LangName = { zh: 'Simplified Chinese (简体中文)', en: 'English', fr: 'French', es: 'Spanish', th: 'Thai', vi: 'Vietnamese' }[_e1615Lang] || 'English';
+      // 🤝 E160-刀四：出生时空 DATA LOCK（与月/年报同规格；未填时辰 ⇒ 显式「未知」声明，严禁回退曼谷/捏造上升宫位）
+      const _e1615BirthBlock = e160BirthTruthBlock(_e1615Syn);
+      // 第三章时间轴：真实时钟起算的 6 个自然月（只给月份序，不做任何预测性断言）
+      const _e1615Now = new Date();
+      const _e1615Months = Array.from({ length: 6 }, (_, i) => { const d = new Date(_e1615Now.getFullYear(), _e1615Now.getMonth() + i, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+      const _e1615User = [
+        '[DATA LOCK — treat as ground truth; cite nothing beyond it]',
+        `Reader (address as "you"): ${_e1615RN.nameA}. Partner (third person, by name): ${_e1615RN.nameB}.`,
+        `Birth dates: reader=${_e1615Clip(d1, 10)}, partner=${_e1615Clip(d2, 10)}. Today: ${_e1615Now.toISOString().slice(0, 10)}.`,
+        `Overall score: ${Number.isFinite(Number(req.body && req.body.overall)) ? Math.round(Number(req.body.overall)) : '?'} / 100.`,
+        `Four dimension scores (love / communication / chemistry / stability): ${['love', 'communication', 'chemistry', 'stability'].map((k) => (req.body && req.body.dims && Number.isFinite(Number(req.body.dims[k])) ? Math.round(Number(req.body.dims[k])) : '?')).join(', ')}.`,
+        `Bazi reading: ${_e1615Clip(req.body && req.body.bazi, 1500)}`,
+        _e1615MetaLine('Bazi pillars', 'baziMeta'),
+        `Zodiac reading: ${_e1615Clip(req.body && req.body.zodiac, 1500)}`,
+        _e1615MetaLine('Zodiac placements', 'zodiacMeta'),
+        `I Ching reading (original hexagram / changing line / transformed hexagram — authoritative): ${_e1615Clip(req.body && req.body.iching, 1500)}`,
+        _e1615MetaLine('I Ching meta', 'ichingMeta'),
+        `Harmonious aspects: ${_e1615Lucky.length ? _e1615Lucky.join('; ') : '(none listed)'}`,
+        `Challenging aspects: ${_e1615Hard.length ? _e1615Hard.join('; ') : '(none listed)'}`,
+        _e1615Tarot
+          ? `Tarot card drawn for this reading: ${_e1615Clip(_e1615Tarot.name, 40)} — orientation: ${_e1615Clip(_e1615Tarot.orientation, 24)}. Name it with its orientation and never contradict it.`
+          : 'Tarot: (no card — do not invent one; skip the tarot echo in chapter four)',
+        (_e1615Tarot && typeof _e1615Tarot.meaning === 'string' && _e1615Tarot.meaning.trim().length >= 20)
+          ? `Tarot meaning (authoritative): ${_e1615Clip(_e1615Tarot.meaning, 900)}`
+          : '',
+        `Chapter three time axis — the next six calendar months starting from this month: ${_e1615Months.join(', ')}.`,
+        _e1615SynBlock ? `Synastry tensor (Swiss Ephemeris):\n${_e1615SynBlock}` : 'Synastry tensor: unavailable — do NOT cite any planetary aspect, sign, Ascendant or house.',
+        _e1615BirthBlock,
+        _e1615Degraded
+          ? 'DEGRADATION NOTICE: at least one birth time is unknown, so the Ascendant and houses are UNKNOWN and the Moon is a date-level estimate. You MUST state this openly in one plain sentence and MUST NOT mention an Ascendant or a house placement.'
+          : 'Both birth times are known: Ascendant/houses may be referenced ONLY if present in the synastry tensor above.',
+        `Now write the four-chapter deep report in ${_e1615LangName}, following the FOUR-CHAPTER CONTRACT exactly.`,
+      ].filter(Boolean).join('\n');
+      const _e1615System = `${LEGAL_COMPLIANCE_GUARDRAILS}\n\n${buildRomanceOnceOverlay(_e1615Lang, { nameA: _e1615RN.nameA, nameB: _e1615RN.nameB, named: _e1615Typed })}`;
+      let _e1615Text = '';
+      try {
+        _e1615Text = String(await callAI(_e1615System, _e1615User, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
+      } catch (e) {
+        console.error('[E161.5] romance deep report failed:', e.message);
+        _e161Flight.fail(e);
+        return res.status(500).json({ error: 'AI generation failed: ' + e.message });
+      }
+      // 确定性去凶清洗（幂等；零命中逐字节不变）
+      _e1615Text = romanceWash(_e1615Text, _e1615Lang);
+      // 🤝 E161.5：称呼逐字原样锁（沿用 E156 规则）＋ 缺章锁 ＋ 去凶锁 —— 任一违例 ⇒ 带违规点名重试恰一次；重试稿须更优才替换
+      const _e1615Issues = (t) => [
+        ...(_e1615Typed ? nameLockViolations(t, _e1615A, _e1615B) : []),
+        ...romanceSectionMissing(t, _e1615Lang).map((i) => 'missing-section-' + (i + 1)),
+        ...romanceForbiddenHits(t, _e1615Lang),
+      ];
+      if (_e1615Text.length >= ROMANCE_ONCE_MIN_LEN && _e1615Issues(_e1615Text).length) {
+        console.warn('[E161.5] romance lock violated on first draft — retrying once:', _e1615Issues(_e1615Text).join(' / '));
+        try {
+          const _e1615Retry = String(await callAI(_e1615System, `${_e1615User}\n\n[LOCK VIOLATION — FIX] A previous draft breached the contract: ${_e1615Issues(_e1615Text).join(' ; ')}. Rewrite the full four-chapter report now: all four 【title】 lines exactly as specified, every name copied character-for-character from the lines above (no transliteration, no translation, no respelling, no honorific), and no forbidden word.`, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
+          const _e1615RetryW = romanceWash(_e1615Retry, _e1615Lang);
+          if (_e1615RetryW.length >= ROMANCE_ONCE_MIN_LEN && _e1615Issues(_e1615RetryW).length < _e1615Issues(_e1615Text).length) _e1615Text = _e1615RetryW;
+        } catch (e) { console.warn('[E161.5] romance lock retry skipped:', e.message); }
+        if (_e1615Issues(_e1615Text).length) console.warn('[E161.5] romance lock still violated after retry:', _e1615Issues(_e1615Text).join(' / '));
+      }
+      if (_e1615Text.length < ROMANCE_ONCE_MIN_LEN) {
+        // 🔴 失败即失败（零伪造）：空文/截断壳 ⇒ 500，前端走 E161 failed 态温和提示＋重试键
+        console.error('[E161.5] romance deep report too short / empty — fail closed');
+        _e161Flight.fail(new Error('empty_report'));
+        return res.status(500).json({ error: 'AI generation failed: empty report' });
+      }
+      // ⚖️ E157：产出侧合规扫描（只侦测不改写——人身指控 / 定论式预测 / 无牌指令命中即落日志供审计；报告照常交付）
+      { const _e157Hits = detectComplianceViolations(_e1615Text); if (_e157Hits.length) console.warn('[E157] romance compliance scan hits:', _e157Hits.map((h) => `${h.kind}:${h.hit}`).join(' | ')); }
+      if (SB_URL_E1615 && SB_KEY_E1615) {
+        try {
+          // ✦ E159-刀三：缓存写改 upsert＋显式刷新 created_at（纯插入遇已存在键静默失败 ⇒ 永不再命中）
+          await safeFetch(`${SB_URL_E1615}/rest/v1/ai_insights_cache`, {
+            method: 'POST',
+            headers: { 'apikey': SB_KEY_E1615, 'Authorization': `Bearer ${SB_KEY_E1615}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify({ cache_key: cacheKey, insight: _e1615Text, prompt_version: `v2.0.0-e1615_romance-${_e1615Lang}`, created_at: new Date().toISOString() }),
+          });
+        } catch (e) { console.warn('[E161.5] cache write skipped:', e.message); }
+      }
+      _e161Flight.done(_e1615Text); // 🤝 E161-刀三：成稿已落库 ⇒ 广播等待方逐字复用
+      return res.json({ insight: _e1615Text, cached: false });
+    }
+
     // ── 普通合盘洞察(旧逻辑)──
+    // 🔴 E161.5：情爱 compatibility 档已由上方四章节管线接管并 return；本段自此仅服务非 compatibility 的历史兜底形态（字面封仓，E157/E158/E160 锚点零扰动）
     // ✦ E158-刀六（主公军令 2026-11-26）：情爱深度报告称呼代入——用户亲填称呼 ⇒ 缓存键掺称呼哈希盐
     //    （与无称呼旧缓存隔离）；未填 ⇒ 后缀为空、缓存键与请求形态逐字节不变。
     const _e158A = (reportType === 'compatibility') ? sanitizeDisplayName(req.body && req.body.nameA) : '';

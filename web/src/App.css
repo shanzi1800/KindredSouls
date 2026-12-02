@@ -2820,3 +2820,20 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 @media (max-width: 480px) {
   .ks-e159-nickname-input::placeholder { font-size: 11.5px; }
 }
+
+/* 🤝 E161.5-刀四（主公军令 2026-12-02）：情爱四章节深报章节标题行（六语字典识别 ⇒ h4）——暗金小标题 */
+.ks-romance-sec {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--ks-text-gold, #F5D08A);
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding-left: 10px;
+  border-left: 2px solid rgba(212, 175, 55, 0.55);
+}
+.insight-result .ks-romance-sec:first-child { margin-top: 0; }
+/* 泰语（lang=th）：深报与坐标卡全局强制挂载（军令刀四：overflow-wrap: anywhere; line-height: 1.55） */
+html[lang="th"] .insight-result, html[lang="th"] .insight-result * { line-height: 1.55; overflow-wrap: anywhere; } /* 坐标卡自带 .ks-hcard[lang="th"] 同规格规则 */

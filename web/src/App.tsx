@@ -96,7 +96,9 @@ import TarotDailyCard from './components/TarotDailyCard';
 //    星芒微光 SVG 神秘学矢量（双星交汇星环 / 先天星盘金库），真源 EsotericIcons.tsx。
 import { IconTwinStars, IconNatalVault, IconStarYou, IconMoonTA } from './components/EsotericIcons';
 // @ts-ignore —— sandboxCheckout.mjs 为纯 JS 逻辑核（形状由 Gate 45-B 闸门守备）
-import { dispatchCheckoutRoute, openSandboxCashier, SANDBOX_PAY_PATH } from './lib/sandboxCheckout.mjs';
+import { dispatchCheckoutRoute, openSandboxCashier, subscribeSandboxCashier, SANDBOX_PAY_PATH } from './lib/sandboxCheckout.mjs';
+// 🤝 E161.5-刀四：情爱深报四章节标题六语真源（与 server Prompt 同源；渲染时按字典识别章节标题行）
+import { romanceSectionIndex } from '../../lib/resonance/romanceOnceI18n.mjs';
 // 🧪 E138-TESTER-VIP-FULL-FUNNEL-SANDBOX（主公军令 2026-11-13）：双测试总监沙盒演练——
 //   身份探测（服务端白名单判定，名单零下发）＋「🔄 重置沙盒演练」白名单专属微控件。
 //   romance 付费墙保留闸门＝E85-① 既有 per-session 契约（sessionUnlocked，新测算必现墙）。
@@ -260,9 +262,10 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
     c2: { lat: number; lon: number; tz: string } | null;
   } = { d1: '', d2: '', t1: '', t2: '', c1: null, c2: null };
   // 🤝 E159-刀一：购买请求随单上送场景（仅商道/挚友挂键 ⇒ 情爱/旧请求形态零变）
+  // 🤝 E161.5-刀一（主公军令 2026-12-02）：情爱首付结账入参亦显式上送 scene=romance（三场景 100% 对称；服务端 compatSceneOf 归一 ⇒ 落盘形态零变）
   const _e159BodyScene = (): Record<string, string> => {
     const s = readPurchaseScene(sessionStorage);
-    return s === 'business' || s === 'friendship' ? { scene: s } : {};
+    return s ? { scene: s } : {};
   };
   const handlePurchaseWithToken = async (token: string, plan: string) => {
     try {
@@ -1004,6 +1007,17 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //    （'compatibility_once' | 'compatibility_monthly_report' | 'compatibility_yearly_report'）；
   //    false ⇒ 无任何档位处于唤起中（PaywallCard 三按钮零连带加载态）。
   const [activePurchasePlan, setActivePurchasePlan] = useState<string | false>(false);
+  // 🤝 E161.5-刀一（主公军令 2026-12-02）：沙盒取消/关闭付费 ⇒ 支付锁立即复位（根治按钮卡死在 ⏳ ... 与全页冻结）。
+  //   旧链：handlePurchase 置 loading=true＋档位锁 ⇒ 收银台「关闭」只卸载弹窗、锁态永不清零。
+  //   修法：订阅收银台开合总线——任意关闭路径（关闭键 / Esc / 遮罩点击）⇒ loading 与档位锁同步清零；
+  //   外部支付页按浏览器返回（pageshow 且 bfcache 恢复）同样复位。
+  const e1615ResetPurchaseLock = () => { setLoading(false); setActivePurchasePlan(false); };
+  React.useEffect(() => {
+    const unsub = subscribeSandboxCashier((v: unknown) => { if (v === null) e1615ResetPurchaseLock(); });
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) e1615ResetPurchaseLock(); };
+    window.addEventListener('pageshow', onShow);
+    return () => { unsub(); window.removeEventListener('pageshow', onShow); };
+  }, []);
   // 🔴 E88-②（主公军令 2026-10-26）：报告长卷「打字机」渐进渲染——
   //    SSE 协议不动（阶段帧+终帧整文契约封仓），前端以段落为粒度逐段揭示，
   //    观感＝流式打字机长卷展开。Infinity ⇒ 全量直显（失败文案/冷启动旧文）。
@@ -2294,6 +2308,20 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           }}>
           {insight.split('\n\n').map((para, i) => {
             const trimmed = para.trim();
+            // 🤝 E161.5-刀四：情爱深报四章节标题行（六语字典逐字识别；容错「第一章 ·」序号前缀）⇒ 章节标题样式
+            //   容错：模型偶发标题后单换行（与正文同段）⇒ 首行为章节标题即拆出独立 h4，余文按原分级排版
+            const _e1615Lines = para.split('\n');
+            const _e1615Head = romanceSectionIndex(trimmed, lang);
+            const _e1615Sec = _e1615Head >= 0 ? _e1615Head : (_e1615Lines.length > 1 ? romanceSectionIndex(_e1615Lines[0], lang) : -1);
+            if (_e1615Sec >= 0) {
+              const _e1615Body = _e1615Head >= 0 ? '' : _e1615Lines.slice(1).join('\n').trim();
+              return (
+                <React.Fragment key={i}>
+                  <h4 className="ks-romance-sec" data-testid={'e1615-romance-sec-' + (_e1615Sec + 1)}>{(_e1615Head >= 0 ? trimmed : _e1615Lines[0]).trim()}</h4>
+                  {_e1615Body ? <p>{_e1615Body}</p> : null}
+                </React.Fragment>
+              );
+            }
             if (/^【.+】$/.test(trimmed) || /^【/.test(trimmed)) {
               return <p key={i} className="ks-insight-quote">{para}</p>;
             }
@@ -2621,6 +2649,9 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
     if (fromUrl && fromUrl !== e156BaseScene) e159PersistScene(fromUrl);
     return fromUrl || e156BaseScene;
   });
+  // 🤝 E161.5-刀一（主公军令 2026-12-02）：URL ?scene= 三场景对称——/result 首挂载即补写当前场景
+  //   （情爱为缺省场景时旧链不写参数 ⇒ 首付回跳地址栏无 scene；现与 business / friendship 100% 对称）
+  React.useEffect(() => { e161SyncSceneUrl(liveScene); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // 🤝 E159-刀二：场景切换 ⇒ 三模块解读按当前场景重算（排盘真理不变；初值场景与测算时一致 ⇒ 零重算）
   const e159Result = React.useMemo(() => {
     // 🤝 E160-刀一（主公截图 1 根因）：引擎正文按「测算/重算时的场景戳 _engineScene」对账，而非当前场景 _scene。
@@ -2647,6 +2678,13 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
 
   // ── Collapsible state for mobile ──
   const [showDetails, setShowDetails] = useState(false);
+  // 🤝 E161.5-刀一（主公军令 2026-12-02）：切换坐标 ⇒ 「查看完整分析」抽屉回初始收起态（下方三张折叠卡随 key 重挂载 ⇒ open 归零）
+  const e1615SceneRef = React.useRef(liveScene);
+  React.useEffect(() => {
+    if (e1615SceneRef.current === liveScene) return;
+    e1615SceneRef.current = liveScene;
+    setShowDetails(false);
+  }, [liveScene]);
 
   // Auto-trigger AI insight after Stripe payment success
   // ✦ E87-③（主公军令 2026-10-25）：付讫信号分诊——ks_paid_report_type 在场 ⇒ 月报/
@@ -2694,7 +2732,7 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
           <div style={{ marginTop: '16px' }}>
             <div className="engine-cards">
               {engineList.map(item => (
-                <EngineCard item={item} key={item.key} />
+                <EngineCard item={item} key={item.key + '|e1615|' + liveScene} />   // 🤝 E161.5-刀一：key 掺场景 ⇒ 切坐标即重挂载，展开态归零
               ))}
             </div>
 

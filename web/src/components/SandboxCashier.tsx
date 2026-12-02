@@ -166,6 +166,8 @@ const SandboxCashier: React.FC<{ lang?: string }> = ({ lang }) => {
       data-sandbox-plan={req.plan}
       role="dialog"
       aria-modal="true"
+      // 🤝 E161.5-刀一（主公军令 2026-12-02）：点击弹窗外部遮罩＝关闭（与关闭键 / Esc 同走 doClose ⇒ onClose 复位支付锁）；付款/兑券在途不可关
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) doClose(); }}
       style={{
         position: 'fixed', inset: 0, zIndex: 10000,
         background: 'rgba(6,7,16,0.82)',
@@ -289,6 +291,7 @@ const SandboxCashier: React.FC<{ lang?: string }> = ({ lang }) => {
         }}>
           <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', ...SAFE_TEXT }}>{term('SandboxOrigin')}</span>
           <button
+            data-testid="sandbox-close-btn"
             onClick={doClose}
             style={{
               padding: '6px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.18)',

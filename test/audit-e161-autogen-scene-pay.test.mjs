@@ -163,8 +163,8 @@ test('E161-3 刀三 · 前端复合键单飞锁＋定稿归档；后端同键在
   join('k3');
   assert.equal(await wait('k3', 30), null, '首发悬挂须超时放行');
   // 后端两条 once 路径均接单飞
-  assert.equal(count(SERVER, 'e161OnceFlightJoin('), 2 + 1, '单飞 join 调用须两处（商道/挚友＋情爱）');
-  assert.equal(count(SERVER, 'await e161OnceFlightWait('), 2, '单飞 wait 调用须两处');
+  assert.equal(count(SERVER, 'e161OnceFlightJoin('), 3 + 1, '单飞 join 调用须三处（商道/挚友＋情爱四章节＋旧情爱兜底）');   // 🔴 后继化（E161.5）：情爱四章节管线接入单飞 +1
+  assert.equal(count(SERVER, 'await e161OnceFlightWait('), 3, '单飞 wait 调用须三处');   // 🔴 后继化（E161.5）：情爱四章节管线接入单飞 +1
   assert.ok(SERVER.includes('if (_e161Flight) _e161Flight.done(insight);'), '情爱成稿未广播');
   assert.ok(SERVER.includes('_e161Flight.done(_e156Text);'), '商道/挚友成稿未广播');
   assert.ok(count(SERVER, '_e161Flight.fail(') >= 4, '失败分支放行不足（情爱×2＋商道/挚友×2＋catch）');
@@ -219,11 +219,11 @@ const p2Iso = p1Iso;
 /* ═══════ 五 · 门禁与入编 ═══════ */
 test('E161-5 闸门接线：test:astro 含本闸门（127 段）＋入编位（e160 后、e40 前）＋真页验收脚本在场', () => {
   const segs = PKG.split('"test:astro":')[1].split('"test:')[0].split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 127, `军规链段数须为 127（E161 入编后 126→127；实为 ${segs.length}）`);
+  assert.equal(segs.length, 128, `军规链段数须为 127（E161 入编后 126→127；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
   const i = segs.findIndex((s) => s.includes('audit-e161-'));
   assert.ok(i > 0, '本闸门未入编');
   assert.ok(segs[i - 1].includes('audit-e160-'), '本闸门须插在 e160 之后');
-  assert.ok(segs[i + 1].includes('audit-e40-'), '本闸门须插在 e40 之前');
+  assert.ok(segs[i + 1].includes('audit-e1615-') && segs[i + 2].includes('audit-e40-'), '本闸门须插在 e40 之前（E161.5 入编后继化：紧邻后继为 e1615，再后为 e40）');   // 🔴 后继化（E161.5 入编）
   assert.equal(segs[i].includes('audit-e161-autogen-scene-pay.test.mjs'), true);
   assert.ok(read('scripts/e161-verify.mjs').includes('E161'), '真页验收脚本缺失');
 });

@@ -272,9 +272,9 @@ test('E147-锁7 链位：e147 紧居 e146 后、e40-compat 前；全链 115 段�
   assert.ok(i147 === i146 + 1, 'e147 须紧居 e146 之后（版本序铁律）');
   assert.ok(i40 > i147, 'e40-compat 须恒居 node 链尾（e147 不得插其后）');
   // 总段计数（含 python 尾）＝115（E147 插链后继化）
-  assert.equal(chain.length, 127, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161 入编）：126→127
+  assert.equal(chain.length, 128, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
   const nodeOnly = chain.filter((s) => !/python/.test(s));
-  assert.equal(nodeOnly.length, 126, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161 入编）：125→126
+  assert.equal(nodeOnly.length, 127, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→127
   assert.ok(/python/.test(chain[chain.length - 1]), 'python 段须恒为总链尾');
   assert.equal(i40, segs.length - 1, 'e40 须恒 node 链尾');
 });
