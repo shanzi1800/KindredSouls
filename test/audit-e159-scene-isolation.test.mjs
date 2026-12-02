@@ -400,7 +400,8 @@ test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达
     'try { writeSceneArchive(sessionStorage, a); } catch',
     'if (!reportLoading && e159KindUnlocked(kind)) { generateReport(kind); return true; }',
     "resT(lang, 'btn_unlocked_view')",
-    "resT(lang, 'iching_heading_' + normalizeCardScene(liveScene))",
+    // 🔴 后继化 E161-刀四（主公军令 2026-12-02）：详盘外层标题恢复「易经智慧」（t('result.engines.iching')），场景词仅留内层【…】
+    "label: t('result.engines.iching'), e: engines.iching",
     'const res = calculateCompatibility(d1, d2, lang, normalizeCardScene(meta && meta.scene));',
     'try { rememberPurchaseScene(sessionStorage, e156Scene); } catch',
   ];
@@ -419,7 +420,7 @@ test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达
 });
 
 test('E159-13 付讫落「购买场景」：三处 mark 均以购买场景为准（绝不落当前场景）', () => {
-  assert.equal(count(APP, 'markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) ||'), 4, '付讫/回场解锁须 4 处均按购买场景');
+  assert.equal(count(APP, 'markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) ||'), 5, '付讫/回场解锁须 5 处均按购买场景');   // 🔴 后继化（E161 刀一）：新增回场恢复路径 +1
 });
 
 test('E159-14 placeholder 防裁切：昵称框类名 + 12px/11.5px 字号 + 精简措辞', () => {
@@ -461,9 +462,10 @@ test('E159-15 刀六：六语字典逐字增补（易经三场景标题 / 直达
   }
 });
 
-test('E159-16 封存守卫：下一役标识 e161/E161 落盘前不得出现（🔴 后继化 E160 已立项：e160→e161；E161 落盘时再改为 e162）', () => {
+test('E159-16 封存守卫：下一役标识 e162/E162 落盘前不得出现（🔴 后继化 E161 已立项：e161→e162；E162 落盘时再改为 e163）', () => {
   // 🔴 后继化（E160，2026-11-29）：E160 已立项执行，封存窗顺延至 e161/E161
-  for (const bad of ['e161', 'E161']) {
+  // 🔴 后继化（E161）：E161 已立项执行，封存窗顺延至 e162/E162
+  for (const bad of ['e162', 'E162']) {
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }

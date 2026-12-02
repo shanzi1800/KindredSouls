@@ -134,7 +134,7 @@ test('E90-④-1 闸门接线：test:astro 含本闸门（69 段）＋入编位�
   const chain = PKG.scripts['test:astro'] || '';
   assert.ok(chain.includes('audit-e90-paywall-typing-metal.test.mjs'), '本闸门未接线 test:astro');
   const parts = chain.split('&&').map((s) => s.trim());
-  assert.equal(parts.length, 126, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🛡️ E103/E104 后继化：77→79   // 🔴 后继化（E158 入编）：123→124   // 🔴 后继化（E159 入编）：124→125   // 🔴 后继化（E160 入编）：125→126
+  assert.equal(parts.length, 127, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E161 入编）：126→127
   const iE90 = parts.findIndex((p) => p.includes('audit-e90-paywall-typing-metal'));
   const iE89 = parts.findIndex((p) => p.includes('audit-e89-compat-gen-fix'));
   const iE40 = parts.findIndex((p) => p.includes('audit-e40-compat-synastry-tensor-fusion'));

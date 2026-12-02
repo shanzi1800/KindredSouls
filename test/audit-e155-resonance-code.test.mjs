@@ -207,7 +207,7 @@ test('E156-7 /result 黄金漏斗零破坏＋三处场景换词＋解锁后原�
     assert.ok(APP.includes(keep), `黄金漏斗既有件缺失：${keep}`);
   }
   assert.ok(APP.includes('<DimensionBars dims={dimensions} lang={lang} scene={liveScene} />'), '四维随场景换词');
-  assert.ok(APP.includes('const [liveScene, setLiveScene] = useState<string>(e156BaseScene);'), '解锁后可切换的活动场景');
+  assert.ok(APP.includes('const [liveScene, setLiveScene] = useState<string>(() => {') && APP.includes('return fromUrl || e156BaseScene;'), '解锁后可切换的活动场景');   // 🔴 后继化（E161 刀一）：初值改「URL ?scene= 第一真理 ⇒ 回落 e156BaseScene」
   assert.ok(APP.includes('scene={liveScene}'), '洞察块吃活动场景');
   assert.ok(APP.includes('onSceneChange={setLiveScene}'), '切换回调');
   assert.ok(APP.includes('testId="e156-pills-result"'), '解锁后切换胶囊');

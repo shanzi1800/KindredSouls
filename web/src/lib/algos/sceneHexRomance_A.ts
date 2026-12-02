@@ -1,0 +1,138 @@
+// 🤝 E161-刀四（主公军令 2026-12-02）：情爱 64 卦「高定校准语系」六语词典 · 第 1–16 卦
+//   · 取代旧 relationshipMeaning 的「凶。/大凶。」与恐吓字眼（背叛/欺骗/痛苦/两败俱伤…）——挑战卦一律改写为
+//     「校准语系」：如实指出课题，给方向与温度，与 ◇中 / 60 分的卦象等级同调（绝不唱高调、绝不恐吓）。
+//   · 等级开场词（六语同构）：上上之象 / 吉象 / 中和之象 / 需静养之象 / 待变之象。
+//   · 权威手写六语（zh/en/fr/es/th/vi），严禁机翻；标点用弯引号 ’ 以免与 TS 单引号冲突。
+
+import type { SceneHexRow } from './sceneHexRomance';
+
+export const HEX_SCENE_ROMANCE_A: Record<number, SceneHexRow> = {
+  1: { // 乾
+    zh: '上上之象。两团明亮有力的能量相遇，彼此欣赏、互相激励；只要为对方留一点柔软的余地，这份热情便能长燃不熄。',
+    en: 'A supreme sign. Two bright, strong energies meet and bring out the best in each other; leave a little softness for one another and this passion keeps burning.',
+    fr: 'Signe suprême. Deux énergies lumineuses et fortes se rencontrent et se subliment ; ménagez un peu de douceur à l’autre et cette flamme dure.',
+    es: 'Signo supremo. Dos energías luminosas y fuertes se encuentran y se realzan; dejen un espacio de ternura y esta pasión perdura.',
+    th: 'ลางดีที่สุด พลังงามสองดวงที่สว่างและเข้มแข็งมาพบกัน ต่างชื่นชมและผลักดันกันและกัน หากเผื่อความอ่อนโยนให้กัน ไฟนี้จะลุกนานไม่ดับ',
+    vi: 'Điềm tối thượng. Hai nguồn năng lượng rạng rỡ và mạnh mẽ gặp nhau, tôn nhau lên; chừa chút dịu dàng cho nhau, ngọn lửa này sẽ cháy bền.',
+  },
+  2: { // 坤
+    zh: '上上之象。一方以厚德承载，一方以温柔回应，关系像大地一样安稳包容；不计较谁付出多，反而让爱自然开花结果。',
+    en: 'A supreme sign. One gives with quiet generosity, the other answers with tenderness — a bond as steady and accepting as the earth; love blossoms when no one keeps score.',
+    fr: 'Signe suprême. L’un donne avec générosité discrète, l’autre répond avec tendresse — un lien aussi stable et accueillant que la terre ; l’amour fleurit quand personne ne compte.',
+    es: 'Signo supremo. Uno da con generosidad serena, el otro responde con ternura: un vínculo tan estable y acogedor como la tierra; el amor florece cuando nadie lleva la cuenta.',
+    th: 'ลางดีที่สุด ฝ่ายหนึ่งให้ด้วยใจกว้าง อีกฝ่ายตอบด้วยความอ่อนโยน ความสัมพันธ์มั่นคงรับใส่กันดั่งแผ่นดิน ไม่นับว่าใครให้มากกว่า ความรักจึงเบ่งบานเอง',
+    vi: 'Điềm tối thượng. Một người cho đi bằng sự bao dung thầm lặng, người kia đáp lại bằng dịu dàng — sợi liên kết vững chãi và bao dung như đất trời; yêu thương nở hoa khi chẳng ai tính thiệt hơn.',
+  },
+  3: { // 屯
+    zh: '中和之象。万物初生，关系仍在破土的阶段，节奏时快时慢很正常；多一点耐心，少一点催促，根基会一天比一天稳。',
+    en: 'A balanced sign. All things are just sprouting — the bond is still breaking ground, and an uneven rhythm is natural; more patience, less hurry, and the roots steady day by day.',
+    fr: 'Signe équilibré. Tout germe à peine — le lien est encore en train de percer le sol, et un rythme irrégulier est naturel ; plus de patience, moins de hâte, et les racines s’affermissent.',
+    es: 'Signo equilibrado. Todo apenas brota: el vínculo sigue abriéndose camino y un ritmo irregular es natural; más paciencia, menos prisa, y las raíces se afirman día a día.',
+    th: 'ลางสมดุล ทุกสิ่งเพิ่งแตกหน่อ ความสัมพันธ์ยังอยู่ในขั้นปลูกฝัง จังหวะเร็วบ้างช้าบ้างเป็นเรื่องปกติ ใจเย็นขึ้นอีกนิด อย่าใจร้อน รากจะมั่นขึ้นทุกวัน',
+    vi: 'Điềm trung hòa. Vạn vật vừa nảy mầm — mối liên kết còn đang bén rễ, nhịp nhanh chậm chốn lệch là chuyện thường; thêm chút kiên nhẫn, bớt thúc giục, nền móng sẽ vững thêm mỗi ngày.',
+  },
+  4: { // 蒙
+    zh: '中和之象。彼此还在认识对方的阶段，误读与迷茫在所难免；把疑问说出来，而不是藏在心里猜，坦诚是最好的解药。',
+    en: 'A balanced sign. You are still learning each other, and misreadings are only natural; voice the questions instead of guessing in silence — candour is the kindest remedy.',
+    fr: 'Signe équilibré. Vous apprenez encore à vous connaître, et les malentendus sont naturels ; dites vos questions plutôt que de deviner en silence — la franchise est le remède le plus doux.',
+    es: 'Signo equilibrado. Todavía se están conociendo y los malentendidos son naturales; digan sus preguntas en lugar de adivinar en silencio: la sinceridad es el remedio más amable.',
+    th: 'ลางสมดุล ทั้งสองยังอยู่ในช่วงทำความรู้จักกัน เข้าใจผิดหรืองงเล็กน้อยเป็นเรื่องปกติ ถามให้รู้เรื่องดีกว่าเก็บไปคิดเอง ความตรงไปตรงมาคือยาที่ดีที่สุด',
+    vi: 'Điềm trung hòa. Hai người vẫn đang tìm hiểu nhau, hiểu lầm là điều khó tránh; hãy hỏi thẳng thay vì đoán mò trong im lặng — thẳng thắn là liều thuốc dịu dàng nhất.',
+  },
+  5: { // 需
+    zh: '吉象。好饭不怕晚，这段缘分需要一点时间的酝酿；不急于定义关系，先享受彼此陪伴的过程，答案会自然浮现。',
+    en: 'An auspicious sign. Good things take time — this bond needs a little ripening; no rush to define it, enjoy the company first and the answer will surface on its own.',
+    fr: 'Signe auspice. Les bonnes choses prennent temps — ce lien a besoin de mûrir ; inutile de le définir trop vite, savourez d’abord la présence de l’autre et la réponse viendra seule.',
+    es: 'Signo auspicioso. Lo bueno toma tiempo: este vínculo necesita madurar un poco; no hay prisa por definirlo, disfruten primero de la compañía y la respuesta aflorará sola.',
+    th: 'ลางดี สิ่งดี ๆ ใช้เวลา ความสัมพันธ์นี้ต้องการเวลาหมัก ไม่ต้องรีบนิยาม เพลิดเพลินกับการมีกันและกันก่อน คำตอบจะปรากฏเอง',
+    vi: 'Điềm cát. Điều tốt cần thời gian — sợi duyên này cần ủ một chút; đừng vội định nghĩa, hãy tận hưởng sự đồng hành trước, câu trả lời sẽ tự hiện ra.',
+  },
+  6: { // 讼
+    zh: '需静养之象。两人都聪明且有主见，容易各执一词；争赢一场辩论不如赢得一段关系，先听完对方的话，再表达自己。',
+    en: 'A sign to nurture. You are both sharp-minded and headstrong, and may each insist on your own view; winning an argument is worth less than winning the relationship — listen fully first, then speak.',
+    fr: 'Signe à nourrir. Vous êtes tous deux lucides et obstinés, et chacun peut camper sur sa position ; gagner une dispute vaut moins que gagner la relation — écoutez jusqu’au bout, puis parlez.',
+    es: 'Signo para cuidar. Ambos son lúcidos y testarudos, y pueden aferrarse a su postura; ganar una discusión vale menos que ganar la relación: escuchen hasta el final y luego hablen.',
+    th: 'ลางต้องเอาใจใส่ ทั้งสองฉลาดและมีความคิดของตัวเอง มักยึดความเห็นตัวเอง ชนะการเถียงไม่เท่ากับได้ความสัมพันธ์ ฟังให้ครบก่อนแล้วค่อยพูด',
+    vi: 'Điềm cần vun đắp. Hai người đều sắc bén và kiên định, dễ mỗi người một ý; thắng một cuộc tranh cãi chẳng bằng giữ được mối quan hệ — hãy nghe hết rồi hãy nói.',
+  },
+  7: { // 师
+    zh: '中和之象。关系里有一方习惯带领、一方习惯跟随，关键在于带领者是否以德服人；多商量、少命令，跟随者才会心甘情愿。',
+    en: 'A balanced sign. One tends to lead and one to follow; what matters is whether the leader leads by example — discuss more, command less, and the other follows gladly.',
+    fr: 'Signe équilibré. L’un a tendance à mener, l’autre à suivre ; l’essentiel est que celui qui mène le fasse par l’exemple — consultez plus, commandez moins, et l’autre suivra de bon cœur.',
+    es: 'Signo equilibrado. Uno tiende a dirigir y el otro a acompañar; lo importante es que quien dirige lo haga con el ejemplo: consulten más, manden menos, y el otro seguirá de buena gana.',
+    th: 'ลางสมดุล คนหนึ่งนำ อีกคนตาม สำคัญอยู่ที่ว่าคนนำนำด้วยตัวอย่างหรือไม่ ปรึกษากันมากกว่าสั่ง อีกฝ่ายจึงจะตามด้วยใจ',
+    vi: 'Điềm trung hòa. Một người thiên về dẫn dắt, người kia thiên về theo sau; điều quan trọng là người dẫn dắt lấy tấm gương mà thương — trao đổi nhiều hơn, ra lệnh ít đi, người kia sẽ tự nguyện theo.',
+  },
+  8: { // 比
+    zh: '吉象。彼此靠近、彼此依靠，是那种「一见面就觉得亲」的缘分；把心门再打开一点，亲密感会更深一层。',
+    en: 'An auspicious sign. You draw close and lean on each other — the kind of bond that feels familiar from the first meeting; open the door a little wider and the closeness deepens.',
+    fr: 'Signe auspice. Vous vous rapprochez et vous vous appuyez l’un sur l’autre — ce lien qui semble familier dès la première rencontre ; ouvrez la porte un peu plus grand et la complicité s’approfondit.',
+    es: 'Signo auspicioso. Se acercan y se apoyan el uno en el otro: ese vínculo que resulta familiar desde el primer encuentro; abran un poco más la puerta y la cercanía se profundiza.',
+    th: 'ลางดี ทั้งสองเข้าใกล้และพึ่งพากัน เป็นบุญที่รู้สึกคุ้นตั้งแต่แรกพบ เปิดใจกว้างขึ้นอีกนิด ความใกล้ชิดจะลึกขึ้นอีกชั้น',
+    vi: 'Điềm cát. Hai người xích lại và tựa vào nhau — thứ duyên khiến người ta thấy thân quen từ lần đầu; mở lòng thêm một chút, sự thân mật sẽ sâu thêm một tầng.',
+  },
+  9: { // 小畜
+    zh: '中和之象。感情在缓慢累积，日常琐碎偶尔会磨出小火花；别被小摩擦遮住视线，回头看，你们已经走了很远。',
+    en: 'A balanced sign. Affection gathers slowly and everyday trivia may spark small friction; don’t let it blur the view — look back and see how far you have already come.',
+    fr: 'Signe équilibré. L’affection s’accumule lentement et les petits tracas du quotidien peuvent créer des étincelles ; ne les laissez pas brouiller la vue — regardez en arrière : vous avez déjà fait du chemin.',
+    es: 'Signo equilibrado. El cariño se acumula despacio y los pequeños detalles del día a día pueden chispear; no dejen que eso nuble la vista: miren atrás y verán lo lejos que han llegado.',
+    th: 'ลางสมดุล ความรู้สึกค่อย ๆ สะสม เรื่องเล็ก ๆ ในชีวิตประจำวันอาจถูเป็นประกายเล็ก ๆ อย่าให้มันบังสายตา หันกลับมาดู ทั้งสองเดินมาไกลแล้ว',
+    vi: 'Điềm trung hòa. Tình cảm tích lũy chậm rãi, chuyện vặt thường ngày thỉnh thoảng lẹt đẹt; đừng để điều đó che mắt — nhìn lại mà xem, hai người đã đi được xa rồi.',
+  },
+  10: { // 履
+    zh: '吉象。如同踩着虎尾行走，相处需要一点分寸感与礼数；保持真诚而谨慎，反而能走出一段值得信任的关系。',
+    en: 'An auspicious sign. Like treading on a tiger’s tail — the bond calls for a little tact and courtesy; stay sincere yet careful, and you will walk into a relationship worth trusting.',
+    fr: 'Signe auspice. Comme marcher sur la queue du tigre — ce lien demande un peu de tact et de courtoisie ; restez sincères et attentifs, et vous arriverez à une relation digne de confiance.',
+    es: 'Signo auspicioso. Como pisar la cola del tigre: el vínculo pide algo de tacto y cortesía; manténganse sinceros y cuidadosos, y llegarán a una relación digna de confianza.',
+    th: 'ลางดี ดั่งเดินบนหางเสือ การอยู่ด้วยกันต้องมีความรู้กาลเทศะและความสุภาพ รักษาความจริงใจและความระมัดระวัง จะได้ความสัมพันธ์ที่ไว้ใจกันได้',
+    vi: 'Điềm cát. Như bước trên đuôi hổ — ở bên nhau cần chút tinh tế và lễ nghĩa; giữ chân thành mà cẩn trọng, hai người sẽ đi đến một mối quan hệ đáng tin.',
+  },
+  11: { // 泰
+    zh: '上上之象。天地交泰、心意相通，这是最利于感情流通的卦象；多说真心话，多一起做事，好事会接连而来。',
+    en: 'A supreme sign. Heaven and earth commune and hearts understand each other — the most favourable flow for love; speak your true feelings and build things together, and good things follow.',
+    fr: 'Signe suprême. Le ciel et la terre communient et les cœurs se comprennent — la circulation la plus favorable pour l’amour ; dites vos vrais sentiments, construisez ensemble, et le bonheur s’enchaîne.',
+    es: 'Signo supremo. El cielo y la tierra se comunican y los corazones se entienden: la corriente más favorable para el amor; digan sus verdaderos sentimientos y construyan juntos, y lo bueno llegará en cadena.',
+    th: 'ลางดีที่สุด ฟ้าดินประสานกัน ใจต่อใจเข้าใจกัน เป็นลางที่เอื้อความรักที่สุด พูดความใจจริงและทำสิ่งต่าง ๆ ด้วยกัน เรื่องดี ๆ จะมาติด ๆ กัน',
+    vi: 'Điềm tối thượng. Trời đất giao hòa, hai lòng thông cảm — dòng chảy thuận lợi nhất cho tình yêu; nói thật lòng và cùng nhau xây đắp, điều tốt sẽ nối tiếp.',
+  },
+  12: { // 否
+    zh: '需静养之象。此刻气息不通，像隔着一层薄雾看对方；不必用力敲門，先照顾好自己的状态，雾散之时自然重逢。',
+    en: 'A sign to nurture. The current is blocked for now, as if seeing each other through a thin mist; no need to knock harder — tend to your own state first, and you meet again when the mist lifts.',
+    fr: 'Signe à nourrir. Le flux est bloqué pour l’instant, comme si vous regardiez l’autre à travers une brume légère ; inutile de frapper plus fort — occupez-vous d’abord de vous-même, et vous vous retrouvez quand la brume se lève.',
+    es: 'Signo para cuidar. La corriente está bloqueada por ahora, como si se vieran a través de una niebla fina; no hace falta golpear más fuerte: cuídense primero de su propio estado, y se reencontrarán cuando la niebla se disipe.',
+    th: 'ลางต้องเอาใจใส่ ขณะนี้ลมหายใจไม่ประสาน เหมือนมองกันผ่านหมอกบาง ๆ ไม่ต้องเคาะประตูแรง ดูแลใจตัวเองก่อน เมื่อหมอกจางลงก็จะได้พบกันอีก',
+    vi: 'Điềm cần vun đắp. Dòng khí lúc này chưa thông, như nhìn nhau qua màn sương mỏng; chẳng cần gõ cửa mạnh hơn — chăm lo trạng thái của mình trước, khi sương tan hai người sẽ tự gặp lại.',
+  },
+  13: { // 同人
+    zh: '吉象。志同道合，既是恋人也是知己；一起走进彼此的圈子，让朋友与家人见证，这份感情会更稳固。',
+    en: 'An auspicious sign. Kindred spirits — lovers and confidants at once; step into each other’s circles and let friends and family witness, and the bond grows firmer.',
+    fr: 'Signe auspice. Âmes sœurs — amants et confidents à la fois ; entrez dans les cercles de l’autre et laissez amis et famille être témoins, le lien se fortifie.',
+    es: 'Signo auspicioso. Espíritus afines: amantes y confidentes a la vez; entren en los círculos del otro y dejen que amigos y familia sean testigos, y el vínculo se fortalece.',
+    th: 'ลางดี ใจตรงกัน เป็นทั้งคนรักและเพื่อนสนิท เข้าไปอยู่ในวงการของกันและกัน ให้เพื่อนและครอบครัวเป็นสักขีพยาน ความรู้สึกจะมั่นคงยิ่งขึ้น',
+    vi: 'Điềm cát. Tâm đầu ý hợp — vừa là người yêu vừa là tri kỷ; bước vào vòng bạn bè của nhau, để bạn bè người thân chứng kiến, tình cảm sẽ vững vàng hơn.',
+  },
+  14: { // 大有
+    zh: '上上之象。丰盛明亮，彼此都给对方带来正能量；此时很适合一起规划未来，把心中的蓝图一点点落地。',
+    en: 'A supreme sign. Abundance and brightness — you each bring the other positive energy; a fine moment to plan a future together and lay out the blueprint step by step.',
+    fr: 'Signe suprême. Abondance et lumière — vous apportez chacun à l’autre une énergie positive ; un beau moment pour planifier l’avenir ensemble et poser le projet pierre par pierre.',
+    es: 'Signo supremo. Abundancia y luz: cada uno aporta al otro energía positiva; un buen momento para planificar el futuro juntos y materializar el proyecto paso a paso.',
+    th: 'ลางดีที่สุด เปี่ยมความสุขและสว่างไสว ต่างนำพลังบวกมาให้กัน เป็นช่วงที่เหมาะจะวางแผนอนาคตด้วยกัน ค่อย ๆ ทำภาพในใจให้เป็นจริง',
+    vi: 'Điềm tối thượng. Phong đủ và rạng rỡ — hai người mang cho nhau năng lượng tích cực; đây là lúc đẹp để cùng vẽ tương lai và từng bước hiện thực hóa giấc mơ.',
+  },
+  15: { // 谦
+    zh: '吉象。谦和是这段关系最动人的底色，彼此懂得退让与尊重；不争高低的两个人，反而走得最远。',
+    en: 'An auspicious sign. Modesty is the most moving undertone of this bond — you know how to yield and respect each other; two people who never compete go the farthest.',
+    fr: 'Signe auspice. La modestie est la nuance la plus touchante de ce lien — vous savez céder et vous respecter ; deux personnes qui ne rivalisent pas vont le plus loin.',
+    es: 'Signo auspicioso. La modestia es el trasfondo más conmovedor de este vínculo: saben ceder y respetarse; dos personas que no compiten llegan más lejos.',
+    th: 'ลางดี ความอ่อนน้อมถ่อมตัวเป็นสีพื้นที่งดงามที่สุดของความสัมพันธ์นี้ ต่างรู้จักผ่อนและเคารพกัน คนที่ไม่แข่งกันสูงต่ำกลับเดินไปได้ไกลที่สุด',
+    vi: 'Điềm cát. Sự khiêm nhường là sắc thái đẹp nhất của mối quan hệ này — hai người biết nhường và tôn trọng nhau; hai người không tranh hơn thua lại đi được xa nhất.',
+  },
+  16: { // 豫
+    zh: '吉象。相处愉快、充满情调，像一首轻快的歌；享受当下的欢乐，也记得为现实的小事留一点心思。',
+    en: 'An auspicious sign. Delightful and full of charm, like a light-hearted song; enjoy the present joy, and keep a little thought for the practical things too.',
+    fr: 'Signe auspice. Complicité joyeuse et pleine de charme, comme une chanson légère ; savourez la joie du présent et gardez une petite pensée pour les choses concrètes.',
+    es: 'Signo auspicioso. Convivencia alegre y llena de encanto, como una canción ligera; disfruten la alegría del presente y reserven un poco de atención para los asuntos prácticos.',
+    th: 'ลางดี อยู่ด้วยกันอย่างมีความสุข เต็มไปด้วยความรื่นรมย์ดั่งเพลงเบา ๆ เพลิดเพลินความสุขในปัจจุบัน แต่อย่าลืมใส่ใจเรื่องประจำวันเล็ก ๆ น้อย ๆ ด้วย',
+    vi: 'Điềm cát. Thời gian bên nhau vui vẻ và lãng mạn, như một bài hát nhẹ nhàng; hãy tận hưởng niềm vui hiện tại, và dành một chút tâm tư cho những chuyện thực tế.',
+  },
+};

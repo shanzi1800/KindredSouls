@@ -272,7 +272,7 @@ test('E157-5 三处 compliance_disclaimer_short 常驻（输入页主按钮下 /
 });
 
 /* ═══════ 六 · 零越界：付费流 / 定价 / E158 封存 ═══════ */
-test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；支付回跳自动生成封存未执行（E158 已用于全站视觉精修 ⇒ 封存顺延 E159）；零独立对话窗', async () => {
+test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独立对话窗（🔴 后继化 E161：支付回跳零点击自动生成已奉军令解封执行 ⇒ 封存守卫顺延 e162）', async () => {
   const SB = await mod('web/src/lib/sandboxCheckout.mjs');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_once, '$4.99', '沙盒一次解锁 $4.99 不变：' + JSON.stringify(SB.SANDBOX_PLAN_PRICE));
   // 🔴 后继化（E158-刀五）：月/年报命名三场景走字典；价格永驻
@@ -283,7 +283,8 @@ test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；支付�
   const h = between(SERVER, "app.use('/api/ai-advisor', async (req, res) => {", '// ── Serve static frontend (dist/) ──');
   assert.ok(SERVER.includes("success_url: successUrl || defaultSuccess,"), 'create-checkout 成功回跳复原（E159 未动）');
   // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
-  for (const bad of ["'/resonance'", '/invite/', 'e161', 'E161']) {
+  // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
+  for (const bad of ["'/resonance'", '/invite/', 'e162', 'E162']) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }

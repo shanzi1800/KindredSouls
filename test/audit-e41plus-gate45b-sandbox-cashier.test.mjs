@@ -363,7 +363,8 @@ test('E1 收银台组件契约：testid 常量真值 + 逐个挂载 + 订阅总�
 test('E2 【截断铁律】App 支付 helper 走纯核分流，且 sandbox 分支体内零跳转', () => {
   const i = APP_SRC.indexOf('const handlePurchaseWithToken');
   assert.ok(i !== -1, '未找到 handlePurchaseWithToken');
-  const seg = APP_SRC.slice(i, i + 2400);
+  // 🔴 后继化（E161 刀一，2026-12-02）：支付 helper 内新增回跳场景落盘 ⇒ 锚窗 2400→3200（sandbox 分支现距 2435）
+  const seg = APP_SRC.slice(i, i + 3200);
   assert.ok(seg.includes('dispatchCheckoutRoute('), '支付 helper 未走纯核分流');
   assert.ok(seg.includes('window.location.origin'), '未把当前源交给同源核对（绝对沙盘 URL 将无从判真伪）');
   assert.ok(seg.includes("route.kind === 'redirect'"), '缺 redirect 分支');

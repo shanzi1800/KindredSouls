@@ -4,6 +4,7 @@ import ICHING_JUDGMENT_VI_OVERRIDE from './iching-judgment-vi-override';
 import ICHING_JUDGMENT_TH_OVERRIDE from './iching-judgment-th-override';
 // 🤝 E159-刀二：场景词典（商道/挚友解读；情爱不走）
 import { normalizeCompatScene, sceneText } from './sceneI18n';
+import { romanceHexReading, romanceHexLineReading } from './sceneHexRomance'; // 🤝 E161-刀四：情爱 64 卦校准语系（去凶柔化＋爻位升格）
 
 // 卦分类多语言映射（字典方案）
 type LangKey = 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
@@ -1790,8 +1791,9 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   const tName = getHexField(hex, 'name', lang);
   const tNature = getHexField(hex, 'nature', lang);
   const tJudgment = getHexField(hex, 'judgment', lang);
-  // 🤝 E160-刀一：商道/挚友走 64 卦分卦解读（本卦＋变卦各自取词）；情爱＝既有 relationshipMeaning 逐字节不变
-  const tRelation = S ? S.ich.hexReading(hexNum, hex.category) : getHexField(hex, 'relationshipMeaning', lang);
+  // 🤝 E160-刀一：商道/挚友走 64 卦分卦解读（本卦＋变卦各自取词）
+  // 🤝 E161-刀四（主公军令 2026-12-02）：情爱改走 64 卦「高定校准语系」（去「凶。」与恐吓字眼，六语同调）；缺卦兜底旧 relationshipMeaning
+  const tRelation = S ? S.ich.hexReading(hexNum, hex.category) : (romanceHexReading(hexNum, lang) || getHexField(hex, 'relationshipMeaning', lang));
 
   // ── 基础分数 ──
   const [minScore, maxScore] = hex.scoreRange;
@@ -1805,7 +1807,7 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   if (transformedHex && transformedHex !== hex) {
     const tCategory = transformedHex.category;
     const tNameTr = getHexField(transformedHex, 'name', lang);
-    const tRelTr = S ? S.ich.hexReading(transformedNum == null ? 0 : transformedNum, transformedHex.category) : getHexField(transformedHex, 'relationshipMeaning', lang);
+    const tRelTr = S ? S.ich.hexReading(transformedNum == null ? 0 : transformedNum, transformedHex.category) : (romanceHexReading(transformedNum == null ? 0 : transformedNum, lang) || getHexField(transformedHex, 'relationshipMeaning', lang));
     if (tCategory === '大吉' || tCategory === '吉') {
       score += 3;
       const T_DESC_HI: Record<string,string> = {
@@ -1926,7 +1928,8 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
     tRelation,
     ``,
     D_LABEL.lineAnalysis[lang] || D_LABEL.lineAnalysis['en'],
-    changingLine ? (S ? S.ich.changing(changingLine) : (D_LABEL.changing[lang] || D_LABEL.changing['en'])) : (S ? S.ich.stable : (D_LABEL.stable[lang] || D_LABEL.stable['en'])),
+    // 🤝 E161-刀四：情爱爻位指引升格（中位得正／转折点／尊位定调…，与商道/挚友同深度）；缺条兜底旧模板句
+    changingLine ? (S ? S.ich.changing(changingLine) : (romanceHexLineReading(changingLine, lang) || D_LABEL.changing[lang] || D_LABEL.changing['en'])) : (S ? S.ich.stable : (D_LABEL.stable[lang] || D_LABEL.stable['en'])),
     tTransform,
     ``,
     score >= 80 ? (D_LABEL.scoreHi[lang] || D_LABEL.scoreHi['en']) : score >= 65 ? (D_LABEL.scoreMid[lang] || D_LABEL.scoreMid['en']) : (D_LABEL.scoreLo[lang] || D_LABEL.scoreLo['en']),

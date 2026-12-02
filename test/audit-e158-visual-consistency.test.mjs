@@ -396,16 +396,17 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
 });
 
 /* ═══════ 八 · 零越界 ═══════ */
-test('E158-9 零越界：沙盒态与定价不动；E159 支付回跳自动生成封存未执行；零新页面/零独立对话窗；E157 护栏与称呼原样锁在位', () => {
+test('E158-9 零越界：沙盒态与定价不动；零新页面/零独立对话窗；E157 护栏与称呼原样锁在位（🔴 后继化 E161：支付回跳零点击自动生成已奉军令解封执行 ⇒ 封存守卫顺延 e162）', () => {
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_once, '$4.99', '$4.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_monthly_report, '$2.99', '月报 $2.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_yearly_report, '$29.99', '年报 $29.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.tarot_daily_once, '$1.99', '今日塔罗 $1.99 不变');
   // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
-  for (const bad of ['e161', 'E161', "'/resonance'", '/invite/', "window.open("]) {
+  // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
+  for (const bad of ['e162', 'E162', "'/resonance'", '/invite/', "window.open("]) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
   }
-  for (const bad of ['e161', 'E161', "'/resonance'", '/invite/']) {
+  for (const bad of ['e162', 'E162', "'/resonance'", '/invite/']) {
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }
   // 既有管线不动（钉死字面抽检）

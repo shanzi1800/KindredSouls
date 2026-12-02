@@ -23,6 +23,8 @@ import E158Fold from './components/E158Fold';
 import { buildSceneCardPayload, normalizeCardScene, sanitizeCardName } from './lib/happinessCardPayload.mjs';
 // @ts-ignore —— resonanceI18n.mjs 为六语字典单源（E155 立 / E156 扩）
 import { resT, resAlmanacBtn, resReportTitle, splitConsentNote, splitReopenLabel } from './lib/resonanceI18n.mjs';
+// 🤝 E161-刀五（主公军令 2026-12-02）：零点击自动生成 加载/重试/失败 六语字典（内联模块零键数扰动）
+import { autoGenT } from './lib/autoGenI18n.mjs';
 import { TimeInput } from './components/TimeInput';
 import { slotNext } from './components/TimeInput';
 import { CitySearchInput } from './components/CitySearchInput';
@@ -284,6 +286,9 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
       //    消灭「付完 $4.99 还要再点一次『生成 AI 洞察』按钮」的商业漏斗断点。
       const route = dispatchCheckoutRoute(data, { origin: window.location.origin, onGranted: () => {
         sessionStorage.setItem('ks_payment_success', '1');
+        // 🤝 E161-刀一（主公军令 2026-12-02）：登录态沙盒付讫 ⇒ 回场前预落「本次购买场景」会话解锁
+        //   （E159 旧链只有 paid 旁路/匿名链预落 ⇒ 回场首帧必闪付费墙；与 E160 名单落盘「签名#场景」同口径）
+        try { if (plan === 'compatibility_once') markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
         // 🔴 E87-③（主公军令 2026-10-25）：月报/年报付讫 ⇒ 落报告路由标记——冷启动
         //    自动分诊到对应报告生成（不再误触 once 洞察自动链）。
         try {
@@ -913,8 +918,30 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   }), [lang, e156Scene, e156NameA, e156NameB, d1, d2, overall, dims]);
   // 🤝 E156：解锁后原地切换场景 ⇒ 清旧报告并按新场景重生（同一权益位，不二次收费）
   const e156SceneRef = React.useRef(e156Scene);
+  // 🤝 E161-刀一：场景版本号（单调递增）——异步恢复链（checkPaidStatus 等）回包落定前核对，版本不符即丢弃
+  const e161SceneVerRef = React.useRef(0);
   // 🤝 E159-刀一：场景切换轮归档让位标志（见下方 E158 归档 effect）
   const e159SwitchGuardRef = React.useRef(false);
+  // 🤝 E161-刀三（主公军令 2026-12-02）：已付费定稿深报本地归档回填（零请求秒开）——
+  //   塔罗牌面确定性重算（与 triggerInsight 同源同牌）；「最近解锁报告」凭证同步（E112 对话舱首语链不丢）。
+  const e161RestoreOnce = (): boolean => {
+    const a = e161ReadOnce(e161OnceKey(d1, d2, t1, t2, lang, e156Scene));
+    if (!a || !a.t) return false;
+    const tarot = getTarot(d1, d2, lang, 'insight', e156Scene);
+    const isReversed = ['Ngược','Reversed','กลับด้าน','Inversé','Inversée','Invertido','Invertida'].some(s => tarot.orientation.includes(s));
+    setInsight(a.t);
+    setTarotLine(a.l || tarot.meaning);
+    setTarotCard({ id: tarot.id, name: tarot.name, emoji: tarot.emoji, isReversed, orientation: tarot.orientation });
+    try {
+      markRecentReport(window.localStorage, {
+        category: 'love', tier: 'core',
+        title: lang === 'zh' ? '姻缘核心合盘报告' : 'Compatibility Core Report',
+        keyAspects: { tarotId: tarot.id, tarotReversed: isReversed, overall },
+        unlockedAt: Date.now(),
+      });
+    } catch { /* 无痕模式静默降级 */ }
+    return true;
+  };
   React.useEffect(() => {
     if (e156SceneRef.current === e156Scene) return;
     e156SceneRef.current = e156Scene;
@@ -923,6 +950,10 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     //   未解锁 ⇒ 落该场景专属付费墙（今日塔罗随墙锁定）；已解锁 ⇒ 只还原该场景自己的报告与折叠态并重生洞察。
     //   当前场景随 ks_result 持久化（刷新/回场落回同一场景）。
     e159PersistScene(e156Scene);
+    // 🤝 E161-刀一（主公军令 2026-12-02）：场景切换原子化——同步刷 URL ?scene=（回跳/刷新第一真理）
+    //   并递增场景版本号 ⇒ 早于本次点击的在途权益/恢复回包一律作废（慢网下重置后抢点不再被旧回包覆盖）。
+    e161SyncSceneUrl(e156Scene);
+    e161SceneVerRef.current += 1;
     e159SwitchGuardRef.current = true; // 归档 effect 本轮让位：绝不把旧场景长卷写进新场景槽位
     const _slot = readSceneArchive(sessionStorage, e156Scene) as { monthly?: string; yearly?: string; last?: string } | null;
     const _kind: 'monthly' | 'yearly' = _slot && _slot.last === 'yearly' ? 'yearly' : 'monthly';
@@ -931,8 +962,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     setE158Archived({ monthly: !!(_slot && _slot.monthly), yearly: !!(_slot && _slot.yearly) });
     if (_text) { setE158ReportKind(_kind); setReportText(_text); setRevealedParas(Number.POSITIVE_INFINITY); }
     else setReportText(null);
+    setE161ReportFailed(null);
     setE158Active('once');
-    if (sessionSceneUnlocked(sessionStorage, e156Scene)) { setShowPaywall(false); triggerInsight(); }
+    if (sessionSceneUnlocked(sessionStorage, e156Scene)) { setShowPaywall(false); if (!e161RestoreOnce()) triggerInsight(); } // 🤝 E161-刀三：已解锁场景优先本地归档回填（零请求）
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e156Scene]);
   const [tarotLine, setTarotLine] = useState<string | null>(null);
@@ -955,17 +987,19 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   });
   // 🤝 E159-刀一（主公军令 2026-11-27）：解锁态按「当前场景」判定——一次付费只解锁当时购买的那个场景；
   //   情爱沿用 E85-① 键（存量契约逐字节兼容），商道/挚友走场景数组键（compatSceneEntitlement.mjs）。
+  // 🤝 E161-刀一（主公实测 P0 根因，2026-12-02）：解锁态改为「每轮渲染直读存储」。
+  //   E159 旧写法 useMemo 依赖 [sessionUnlockedTick, e156Scene]：情爱已解锁 ⇒ 旧键 '1' ⇒ tick 初值恒 true；
+  //   切商道付讫回场首帧算出 false（商道尚未入名单），付讫效应写名单后 setSessionUnlocked(true) 值不变
+  //   ⇒ memo 永不重算 ⇒ 付费墙常驻（「付两次才解锁」）。直读零 memo ⇒ 名单一写即生效。
   void sessionUnlockedTick;
-  const sessionUnlocked = React.useMemo(
-    () => sessionSceneUnlocked(sessionStorage, e156Scene),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessionUnlockedTick, e156Scene],
-  );
+  const sessionUnlocked = (() => { void sessionUnlockedTick; try { return sessionSceneUnlocked(sessionStorage, e156Scene); } catch { return false; } })();
   // 🧪 E138（主公军令 2026-11-13）：测试总监态（服务端 tester-status 真值；普通用户恒 false
   //    ⇒ 重置微控件零渲染零泄漏）。
   const [testerMode, setTesterMode] = useState(false);
   const [reportLoading, setReportLoading] = useState<string | false>(false);
   const [reportText, setReportText] = useState<string | null>(null);
+  // 🤝 E161-刀五（主公军令 2026-12-02）：月报/年报 failed 态（仅接口非 2xx / 断网 / 超时落定）⇒ 温和提示＋重试键；成功/新开跑/切场景即清
+  const [e161ReportFailed, setE161ReportFailed] = useState<'monthly' | 'yearly' | null>(null);
   // 🔴 E90-①（主公军令 2026-10-25）：付费墙按钮加载态隔离——被点击的档位 plan
   //    （'compatibility_once' | 'compatibility_monthly_report' | 'compatibility_yearly_report'）；
   //    false ⇒ 无任何档位处于唤起中（PaywallCard 三按钮零连带加载态）。
@@ -1142,6 +1176,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   // 🎯 军师方案：防止重复触发 checkout 的 ref
   const hasTriggeredCheckout = useRef(false);
   const insightLockRef = useRef(false);
+  // 🤝 E161-刀三：单飞锁复合键（在途报告身份）＋同键重复触发计数（闸门/验收观测用）
+  const e161InflightRef = useRef('');
+  const e161DupCountRef = useRef(0);
 
   // 🚀 Watch pendingInsightTrigger from parent (App) and auto-trigger
   // 🔴 E85-①（主公军令 2026-10-24）：pendingInsightTrigger ＝ 当次支付真实返回 ⇒ 此刻才解锁
@@ -1484,11 +1521,15 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     }
   };
 
+  // 🤝 E161-刀一（主公军令 2026-12-02）：恢复链版本号防覆盖——记下发起时的场景版本，回包落定前核对；
+  //   用户已抢点切换场景 ⇒ 陈旧回包一律丢弃，并按「最新场景」重查（ref 指向最新闭包）。
+  const e161CheckPaidRef = useRef<((t?: string) => Promise<void>) | null>(null);
   const checkPaidStatus = async (_token?: string) => {
     // 🛡️ 竞态守卫：主动防御已触发 checkout 时，跳过付费状态检查
     if (hasTriggeredCheckout.current) {
       return;
     }
+    const _e161Ver = e161SceneVerRef.current;
     const supabaseUrl = SUPABASE_REST_URL;
     const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
     try {
@@ -1496,6 +1537,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
       const authRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
         headers: { 'Authorization': `Bearer ${_token || ''}`, 'apikey': supabaseAnonKey }
       });
+      if (_e161Ver !== e161SceneVerRef.current) return e161CheckPaidRef.current ? e161CheckPaidRef.current(_token) : undefined;
       if (!authRes.ok) {
         console.warn('[KindredSouls Debug] checkPaidStatus auth failed:', authRes.status);
         setPaidStatus(null);
@@ -1521,6 +1563,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
         return;
       }
       const dbData = await dbRes.json();
+      if (_e161Ver !== e161SceneVerRef.current) return e161CheckPaidRef.current ? e161CheckPaidRef.current(_token) : undefined; // 🤝 E161-刀一：丢弃陈旧回包，按最新场景重查
       const rawPlans = dbData?.[0]?.paid_plans;
       const now = Date.now();
 
@@ -1607,6 +1650,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
       setShowPaywall(false);
     }
   };
+  e161CheckPaidRef.current = checkPaidStatus; // 🤝 E161-刀一：最新闭包（版本不符重查用）
   // ── Save result via REST API（只在有 token 时调用）──
   const triggerSaveResult = async () => {
     const saved = localStorage.getItem('ks_result');
@@ -1720,10 +1764,15 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     });
   };
   const triggerInsight = async (token?: string) => {
+    // 🤝 E161-刀三（主公军令 2026-12-02）：前端单飞锁按复合业务键（场景＋盘位＋时辰＋语种＋once）计数——
+    //   同一未成稿报告在途请求严格等于 1（StrictMode 双挂载 / 回跳重渲染 / 快速切场景皆被拦）。
+    const _e161Key = e161OnceKey(d1, d2, t1, t2, lang, e156Scene) + '|once';
     if (insightLockRef.current) {
+      e161DupCountRef.current += e161InflightRef.current === _e161Key ? 1 : 0;
       return;
     }
     insightLockRef.current = true;
+    e161InflightRef.current = _e161Key;
     setLoading(true);
     setError(null);
     try {
@@ -1764,6 +1813,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
       const data = await res.json();
       if (data.insight) {
         setInsight(data.insight);
+        // 🤝 E161-刀三：定稿即归档（刷新零请求秒开；键＝盘位＋时辰＋语种＋场景）
+        e161WriteOnce(_e161Key.slice(0, -5), String(data.insight), String(data.tarotLine || tarot.meaning || ''));
         // Use the freshly computed tarot, not the API response (API echoes it back too)
         setTarotLine(data.tarotLine || tarot.meaning);
         const isReversed = ['Ngược','Reversed','กลับด้าน','Inversé','Inversée','Invertido','Invertida'].some(s => tarot.orientation.includes(s));
@@ -1802,6 +1853,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     } finally {
       setLoading(false);
       insightLockRef.current = false;
+      e161InflightRef.current = ''; // 🤝 E161-刀三：单飞锁释放（失败态点重试 ⇒ 重新发起）
     }
   };
   // 🛍️ E39-C→🧹 E85（主公军令 2026-10-24）：两档报告生成（monthly 姻缘月报 / yearly 姻缘年报）。
@@ -1810,6 +1862,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     if (reportLoading) return;
     setReportLoading(type);
     setReportText(null);
+    setE161ReportFailed(null);
     e96StreamedRef.current = false;  // 🛡️ E96-②：增量帧标志复位（每次生成独立判定）
     // ✦ E158-刀七：新报告开跑 ⇒ 月/年报面板抢焦点（其余已解锁报告收起为折叠条；数据不卸载）
     setE158ReportKind(type);
@@ -1922,11 +1975,13 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           reportType: type,
         });
         setReportText(lang === 'zh' ? '生成报告失败，请重试。' : 'Failed to generate report. Please try again.');
+        setE161ReportFailed(type);
         setRevealedParas(Number.POSITIVE_INFINITY);
       }
     } catch (err) {
       console.error('[AIInsightBlock] generateReport error:', err);
       setReportText(lang === 'zh' ? '网络错误，请重试。' : 'Network error. Please try again.');
+      setE161ReportFailed(type);
       setRevealedParas(Number.POSITIVE_INFINITY);
     } finally {
       setReportLoading(false);
@@ -1958,9 +2013,23 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     if (pendingInsightTrigger || pendingReportTrigger) return;
     if (e159AutoRef.current === e156Scene) return;
     e159AutoRef.current = e156Scene;
+    if (e161RestoreOnce()) return; // 🤝 E161-刀二/刀三：已付费定稿 ⇒ 本地归档秒开（零请求），否则零点击自动生成
     triggerInsight();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionUnlocked, loading, insight, error, e156Scene, pendingInsightTrigger, pendingReportTrigger]);
+  // 🤝 E161-刀二（主公军令 2026-12-02）：已付费且尚未成稿 ⇒ 零点击自动发起生成，并平滑滚动至报告区加载态（暗奢过渡）。
+  //   单次深报 ⇒ .golden-transition；月报/年报 ⇒ 年鉴卡（长卷容器在首帧后才挂载）。同一场景版本仅滚一次（不抢焦点）。
+  const e161ScrollVerRef = useRef(0);
+  useEffect(() => {
+    if (!loading && !reportLoading) return;
+    try {
+      const el = (loading ? document.querySelector('.golden-transition') : document.querySelector('[data-testid="e158-almanac"]')) as HTMLElement | null;
+      if (el && e161ScrollVerRef.current !== e161SceneVerRef.current) {
+        e161ScrollVerRef.current = e161SceneVerRef.current;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch { /* 无 scrollIntoView 环境（旧内核）静默降级 */ }
+  }, [loading, reportLoading]);
   React.useEffect(() => {
     // 🤝 E159-刀一：刷新/付讫回场 ⇒ 商道/挚友场景槽位回填（情爱由上方 E158 旧键 effect 回填，零重复）
     if (e156Scene === 'romance') return;
@@ -2175,28 +2244,37 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
            重试按钮保留于骨架屏之后（网络失败等的合法重入口，E85-① 契约不动） */
         <SkeletonMountGuard />
       )}
-      {sessionUnlocked && !insight && !loading && !error && (
+      {/* 🤝 E161-刀五（主公军令 2026-12-02）：仅接口非 2xx / 断网 / 超时落 failed 态 ⇒ 隐藏加载态、温和提示＋兜底重试键
+          （重试重置单飞锁）。已付费未成稿的正常流由上方 E159 效应零点击自动生成，不再出现阻塞的「生成 AI 洞察」前置按钮。 */}
+      {sessionUnlocked && !insight && !loading && error && (
+        <div data-testid="e161-autogen-failed" role="status" lang={lang} style={{ padding: '14px 16px', borderRadius: '14px', border: '1px solid rgba(212,175,55,.35)', background: 'rgba(13,13,26,.55)', textAlign: 'center' }}>
+          <p style={{ margin: 0, color: '#E9D8A6', fontSize: '13px', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{autoGenT(lang, 'auto_gen_error_hint')}</p>
+          <p data-testid="e161-autogen-error-detail" style={{ margin: '6px 0 0', color: '#ff6b6b', fontSize: '12px', opacity: .85, overflowWrap: 'anywhere' }}>{error}</p>
+        </div>
+      )}
+      {sessionUnlocked && !insight && !loading && error && (
         <button
-          onClick={() => triggerInsight()}
+          data-testid="e161-autogen-retry"
+          onClick={() => { insightLockRef.current = false; e161InflightRef.current = ''; triggerInsight(); }}
           style={{
-            width: '100%', padding: '14px 24px', borderRadius: '12px', border: 'none',
+            width: '100%', marginTop: '12px', padding: '14px 24px', borderRadius: '12px', border: 'none',
             background: 'linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)',
             color: '#fff', fontSize: '15px', fontWeight: 700, cursor: 'pointer',
-            transition: 'all 0.3s ease', boxShadow: '0 4px 20px rgba(212,175,55,0.3)',
+            transition: 'all 0.3s ease', boxShadow: '0 4px 20px rgba(212,175,55,0.3)', overflowWrap: 'anywhere',
           }}
         >
-          ✨ {TXT.genBtn[lang] || TXT.genBtn.en}
+          ✨ {autoGenT(lang, 'auto_gen_retry_btn')}
         </button>
       )}
       {loading && (
-        <div className="golden-transition">
+        <div className="golden-transition" data-testid="e161-autogen-loading">
           <div className="golden-orb" />
-          <div className="golden-title">{lang === 'zh' ? '🔮 正在生成你的灵魂洞察' : lang === 'en' ? '🔮 Generating Your Soul Insight' : lang === 'es' ? '🔮 Generando Tu Perspectiva Alma' : lang === 'fr' ? '🔮 Génération de Votre Perspective Âme' : lang === 'th' ? '🔮 กำลังสร้างความเข้าใจจิตวิญญาณของคุณ' : '🔮 Đang tạo Luận giải Linh hồn'}</div>
+          <div className="golden-title">{autoGenT(lang, 'auto_gen_resonance')}</div>
           <div className="golden-dots"><span /><span /><span /></div>
           <div className="golden-subtitle">{lang === 'zh' ? 'AI 正在深度解读你们的星盘…' : lang === 'en' ? 'AI is reading your cosmic connection…' : lang === 'es' ? 'AI está leyendo su conexión cósmica…' : lang === 'fr' ? "L'IA lit votre connexion cosmique…" : lang === 'th' ? 'AI กำลังอ่านการเชื่อมต่อทางจักรวาลของคุณ…' : 'AI đang giải mã kết nối vũ trụ của bạn…'}</div>
         </div>
       )}
-      {error && <p style={{ color: '#ff6b6b', marginTop: '8px' }}>{error}</p>}
+      {/* 🤝 E161-刀五：failed 态提示＋重试键在上方（e161-autogen-failed / e161-autogen-retry，含真因明细）；旧裸红字行退役 */}
       {insight && (
         /* ✦ E84（主公军令 2026-10-22）：AI 洞察高定排版——分级段落＋金句高亮框：
            【】开头段＝金句铭牌（金框高亮），其余段落香槟白左对齐、行距 1.75 呼吸感。 */
@@ -2356,7 +2434,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                 </button>
               )}
               <div data-testid="e158-fold-report" style={e158Panel === e158ReportKind ? undefined : { display: 'none' }}>
-              {reportText && (
+              {reportText && !e161ReportFailed && (
                 /* 🔴 E88-②（主公军令 2026-10-26）：黑金长卷渲染容器——
                    · 章节头（第X章/Chapter N 六语形态）＝金标题铭牌（.ks-report-chapter）；
                    · 正文段＝香槟白（.ks-report-para）；
@@ -2391,6 +2469,21 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                       {'\u200B\u200C\u200D'}
                     </div>
                   )}
+                </div>
+              )}
+              {/* 🤝 E161-刀五：月报/年报 failed 态 ⇒ 隐藏加载态、温和提示＋重试键（重试＝重新走同档生成，权益已落定零重复计费） */}
+              {e161ReportFailed && (
+                <div data-testid="e161-report-failed" role="status" lang={lang} style={{ padding: '14px 14px', borderRadius: '14px', border: '1px solid rgba(212,175,55,.35)', background: 'rgba(13,13,26,.55)', textAlign: 'center' }}>
+                  <p style={{ margin: 0, color: '#E9D8A6', fontSize: '13px', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{autoGenT(lang, 'auto_gen_error_hint')}</p>
+                  <button
+                    type="button"
+                    data-testid="e161-report-retry"
+                    onClick={() => generateReport(e161ReportFailed)}
+                    disabled={!!reportLoading}
+                    style={{ marginTop: '12px', width: '100%', padding: '12px 20px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer', opacity: reportLoading ? .6 : 1, overflowWrap: 'anywhere' }}
+                  >
+                    ✨ {autoGenT(lang, 'auto_gen_retry_btn')}
+                  </button>
                 </div>
               )}
               </div>
@@ -2469,13 +2562,65 @@ function e159PersistScene(scene: string) {
     }
   } catch { /* 坏档/无痕 ⇒ 静默 */ }
 }
+/** 🤝 E161-刀一（主公军令 2026-12-02）：场景同步落 URL（/result?scene=…）——支付回跳/刷新以 URL 为第一真理 */
+function e161SyncSceneUrl(scene: string) {
+  try {
+    if (!/^\/result\/?$/.test(window.location.pathname)) return;
+    const u = new URL(window.location.href);
+    u.searchParams.set('scene', normalizePairScene(scene));
+    const qs = u.searchParams.toString();
+    window.history.replaceState({}, '', u.pathname + (qs ? '?' + qs : '') + u.hash);
+  } catch { /* 无痕/异常 ⇒ 静默（存储态仍为真源） */ }
+}
+/** 🤝 E161-刀一：回跳 URL 携带的场景（白名单外/缺省 ⇒ null ⇒ 回落存储态） */
+function e161SceneFromUrl(): string | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('scene');
+    return v === 'business' || v === 'friendship' || v === 'romance' ? v : null;
+  } catch { return null; }
+}
+/* ── 🤝 E161-刀三（主公军令 2026-12-02）：$4.99 单次深报客户端归档 ──
+ *   已付费定稿报告按「盘位＋时辰＋语种＋场景」复合键落 sessionStorage ⇒ 刷新/回场逐字秒开、
+ *   /api/ai-advisor 请求 0 次（服务端 E160 永久缓存仍是真源，本归档仅省去一次往返）。
+ *   清理边界：仅「重置沙盒演练」与新测算清档；回跳触发只清临时回跳参数，绝不触碰 ks_result 与场景。 */
+const E161_ONCE_ARCHIVE_KEY = 'ks_e161_once_archive';
+const E161_ONCE_ARCHIVE_MAX = 12;
+function e161OnceKey(d1: string, d2: string, t1?: string, t2?: string, lang?: string, scene?: string): string {
+  return [d1 || '', d2 || '', t1 || '', t2 || '', lang || 'en', normalizeCardScene(scene)].join('|');
+}
+function e161WriteOnce(key: string, text: string, line: string) {
+  try {
+    if (!key || !text) return;
+    let map: Record<string, { t: string; l: string; at: number }> = {};
+    try { const raw = JSON.parse(sessionStorage.getItem(E161_ONCE_ARCHIVE_KEY) || '{}'); if (raw && typeof raw === 'object') map = raw; } catch { /* 坏档重建 */ }
+    map[key] = { t: text, l: line || '', at: Date.now() };
+    const keys = Object.keys(map);
+    if (keys.length > E161_ONCE_ARCHIVE_MAX) {
+      keys.sort((a, b) => (map[a].at || 0) - (map[b].at || 0)).slice(0, keys.length - E161_ONCE_ARCHIVE_MAX).forEach((k) => { delete map[k]; });
+    }
+    sessionStorage.setItem(E161_ONCE_ARCHIVE_KEY, JSON.stringify(map));
+  } catch { /* 配额/无痕 ⇒ 静默降级（回退服务端缓存） */ }
+}
+function e161ReadOnce(key: string): { t: string; l: string } | null {
+  try {
+    const map = JSON.parse(sessionStorage.getItem(E161_ONCE_ARCHIVE_KEY) || '{}');
+    const e = map && map[key];
+    return e && typeof e.t === 'string' && e.t.length > 200 ? { t: e.t, l: typeof e.l === 'string' ? e.l : '' } : null;
+  } catch { return null; }
+}
 
 /* ── Result Page ── */
 function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPendingInsightTrigger, pendingReportTrigger = null, setPendingReportTrigger, onLogout }: { result: CompatibilityResult; onBack: () => void; lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'; pendingInsightTrigger?: boolean; setPendingInsightTrigger?: (v: boolean) => void; pendingReportTrigger?: 'monthly' | 'yearly' | null; setPendingReportTrigger?: (v: 'monthly' | 'yearly' | null) => void; onLogout?: () => void }) {
   const { t } = useTranslation();
   // 🤝 E156：关系坐标场景（输入页胶囊随结果下传；解锁后可原地切换 ⇒ 四维/付费墙/报告同频换词）
   const e156BaseScene = e156SceneOf(result as unknown as { _scene?: string });
-  const [liveScene, setLiveScene] = useState<string>(e156BaseScene);
+  // 🤝 E161-刀一（主公军令 2026-12-02）：回跳 URL ?scene= 为第一真理（支付回跳携带的场景 ⇒ 权益落盘与视图同源）；
+  //   无 URL 参数 ⇒ 回落存储态（E159 契约零变）。URL 与存储不一致 ⇒ 存储对齐 URL（权益/报告/塔罗判定同口径）。
+  const [liveScene, setLiveScene] = useState<string>(() => {
+    const fromUrl = e161SceneFromUrl();
+    if (fromUrl && fromUrl !== e156BaseScene) e159PersistScene(fromUrl);
+    return fromUrl || e156BaseScene;
+  });
   // 🤝 E159-刀二：场景切换 ⇒ 三模块解读按当前场景重算（排盘真理不变；初值场景与测算时一致 ⇒ 零重算）
   const e159Result = React.useMemo(() => {
     // 🤝 E160-刀一（主公截图 1 根因）：引擎正文按「测算/重算时的场景戳 _engineScene」对账，而非当前场景 _scene。
@@ -2497,7 +2642,7 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
   const engineList = [
     { key: 'bazi', label: t('result.engines.bazi'), e: engines.bazi },
     { key: 'zodiac', label: t('result.engines.zodiac'), e: engines.zodiac },
-    { key: 'iching', label: resT(lang, 'iching_heading_' + normalizeCardScene(liveScene)), e: engines.iching }, // ✦ E159-刀六：易经标题按场景分流（姻缘/商道/挚友解读）
+    { key: 'iching', label: t('result.engines.iching'), e: engines.iching }, // ✦ E161-刀四（主公军令 2026-12-02）：详盘外层标题恢复「易经智慧」六语（内层【姻缘解读/商道解读/挚友解读】保留，不再重复）
   ];
 
   // ── Collapsible state for mobile ──
@@ -2930,7 +3075,8 @@ const _e159PlainRestore = _e159OnResultRoute && !isOAuthCallback && !justLoggedI
     // 🔴 E85-①（主公军令 2026-10-24）：$4.99 按次消费品——每次新测算（开始测算/重新测算）
     //    强制重置当次会话解锁状态为 unpaid ⇒ /result 必现付费墙，账号级旧权益不得跨次白送。
     try { sessionStorage.removeItem('ks_compat_session_unlocked'); } catch { /* noop */ }
-    // 🤝 E159-刀一：场景解锁键/购买场景键/场景归档槽位一并清（三场景付费墙全数恢复）
+    // 🤝 E161-刀三：已付费定稿本地归档一并清（新测算＝全新盘位；付费墙必现语义零变）
+    try { sessionStorage.removeItem('ks_e161_once_archive'); } catch { /* noop */ }
     try { clearSessionScenes(sessionStorage); } catch { /* noop */ }
     for (const _s of COMPAT_SCENES) { try { sessionStorage.removeItem(sceneArchiveKey(_s)); } catch { /* noop */ } }
     // Ensure we have a user_id

@@ -15187,6 +15187,30 @@ function e160CacheReadUrl(sbUrl, cacheKey, since) {
   const base = `${sbUrl}/rest/v1/ai_insights_cache?cache_key=eq.${encodeURIComponent(cacheKey)}`;
   return since ? `${base}&created_at=gte.${since}&select=insight` : `${base}&order=created_at.desc&limit=1&select=insight`;
 }
+// 🤝 E161-刀三（主公军令 2026-12-02）：$4.99 深报同键并发单飞——同一缓存键在途只生成一次（进程内 Map）。
+//   · 发起方：缓存 MISS 后 join（首发登记）；成稿 upsert 后 done(全文) 广播；任何失败分支 fail() 放行等待方自行生成。
+//   · 等待方：先 wait（命中在途 ⇒ 等待首发结果逐字复用，cached:true）；首发失败/超时 ⇒ 返回 null 由本请求照常生成。
+//   · 永不悬挂：等待带 150s 超时；promise 创建即挂 noop catch（未等待时拒绝不触发 unhandledRejection）。
+const _e161OnceInflight = new Map();
+function e161OnceFlightJoin(cacheKey) {
+  let _done, _fail;
+  const p = new Promise((a, b) => { _done = a; _fail = b; });
+  p.catch(() => {});
+  _e161OnceInflight.set(cacheKey, p);
+  p.finally(() => { if (_e161OnceInflight.get(cacheKey) === p) _e161OnceInflight.delete(cacheKey); }).catch(() => {});
+  return {
+    done: (t) => { try { _done(t); } catch { /* noop */ } },
+    fail: (e) => { try { _fail(e || new Error('e161_once_failed')); } catch { /* noop */ } },
+  };
+}
+async function e161OnceFlightWait(cacheKey, ms) {
+  const p = _e161OnceInflight.get(cacheKey);
+  if (!p) return null;
+  try {
+    const t = await Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('e161_flight_timeout')), ms || 150000))]);
+    return typeof t === 'string' ? t : null;
+  } catch { return null; }
+}
 // 🤝 E160-刀四（主公军令 2026-11-29）：$4.99 单次深报（三场景）出生时空 DATA LOCK —— 与月/年报同规格。
 //   · syn.birthTruthLine（buildCompatSynastryTruth 产出的 [BIRTH TIME-SPACE TRUTH A/B] 逐人真值行：城市/经纬度/时区/时辰
 //     ＋未填时辰显式降级声明）⇒ 逐字注入；引擎不可用 / 双方时空全缺 ⇒ 显式「未知」声明。
@@ -17999,6 +18023,7 @@ app.get('/api/test-gemini', e30AdminGuard, async (req, res) => {
 
 // ── /api/ai-advisor (REST API版,无Supabase客户端依赖) ──
 app.use('/api/ai-advisor', async (req, res) => {
+  let _e161Flight = null; // 🤝 E161-刀三：情爱 once 单飞登记（catch 分支可放行等待方）
   try {
     const { d1, d2, lang = 'zh', reportType = 'compatibility' } = req.body || {};
     // 🤝 E156（主公军令 2026-11-25）：场景白名单＋称呼白名单清洗（非法 ⇒ 情爱/空；绝不回显原始入参）
@@ -18366,6 +18391,9 @@ app.use('/api/ai-advisor', async (req, res) => {
           }
         } catch (e) { console.warn('[E156] cache read skipped:', e.message); }
       }
+      // 🤝 E161-刀三：同键并发单飞（商道/挚友）——在途同键请求等待首发结果逐字复用；本请求成为首发则登记在途
+      { const _t = await e161OnceFlightWait(cacheKey); if (_t && _t.length >= 200) return res.json({ insight: _t, cached: true }); }
+      _e161Flight = e161OnceFlightJoin(cacheKey);
       // 🔴 真值块：双盘相位张量（有出生时辰/坐标才算；否则显式降级，绝不伪造上升/宫位）
       let _e156Syn = null;
       try { _e156Syn = await buildCompatSynastryTruth(req.body || {}, d1, d2); } catch (e) { _e156Syn = { available: false, reason: 'astro_error' }; }
@@ -18414,6 +18442,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         _e156Text = await callAI(`${_e156Overlay}`, _e156User, process.env, { maxTokens: 4000, reportType: 'once' });
       } catch (e) {
         console.error('[E156] scene report generation failed:', e.message);
+        _e161Flight.fail(e);
         return res.status(500).json({ error: 'AI generation failed: ' + e.message });
       }
       _e156Text = String(_e156Text || '').trim();
@@ -18432,6 +18461,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       if (_e156Text.length < 200) {
         // 🔴 失败即失败（零伪造）：空文/截断壳 ⇒ 500，前端走既有失败提示
         console.error('[E156] scene report too short / empty — fail closed');
+        _e161Flight.fail(new Error('empty_report'));
         return res.status(500).json({ error: 'AI generation failed: empty report' });
       }
       const _e156Washed = washSceneReport(_e156Text, lang, _e156Typed ? [_e156A, _e156B] : []);
@@ -18450,6 +18480,7 @@ app.use('/api/ai-advisor', async (req, res) => {
           });
         } catch (e) { console.warn('[E156] cache write skipped:', e.message); }
       }
+      _e161Flight.done(_e156Text); // 🤝 E161-刀三：成稿已落库 ⇒ 广播等待方逐字复用
       return res.json({ insight: _e156Text, cached: false });
     }
 
@@ -18478,6 +18509,12 @@ app.use('/api/ai-advisor', async (req, res) => {
     const cached = await cacheRes.json();
     if (cached?.[0]?.insight) {
       return res.json({ insight: cached[0].insight, cached: true });
+    }
+    // 🤝 E161-刀三（主公军令 2026-12-02）：情爱 $4.99 深报同键并发单飞（月/年报不在此射程）；失败分支见下方 fail() 放行
+    if (reportType === 'compatibility') {
+      const _t = await e161OnceFlightWait(cacheKey);
+      if (_t && _t.length >= 200) return res.json({ insight: _t, cached: true });
+      _e161Flight = e161OnceFlightJoin(cacheKey);
     }
 
     const LANG_NAME = {zh:'中文',en:'English',es:'Español',fr:'Français',th:'ภาษาไทย',vi:'Tiếng Việt'};
@@ -18578,7 +18615,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       }
     }
 
-    if (!insight) return res.status(500).json({ error: 'All AI providers failed' });
+    if (!insight) { if (_e161Flight) _e161Flight.fail(new Error('all_providers_failed')); return res.status(500).json({ error: 'All AI providers failed' }); }
 
     // ✦ E158-刀六：称呼原样锁——亲填称呼未逐字出现（被音译/意译/改写）⇒ 带违规点名重试恰一次（callAI 单通道）；
     //    重试稿须更优才替换；仍不达标如实告警后照常交付（绝不因称呼丢整篇付费报告）。
@@ -18606,10 +18643,11 @@ app.use('/api/ai-advisor', async (req, res) => {
         body: JSON.stringify({ cache_key: cacheKey, insight, prompt_version: `v1.0.0-${reportType || 'single'}-${lang}`, created_at: new Date().toISOString() })
       }
     );
-
+    if (_e161Flight) _e161Flight.done(insight); // 🤝 E161-刀三：成稿已落库 ⇒ 广播等待方逐字复用
     res.json({ insight, cached: false });
   } catch (err) {
     console.error('[ai-advisor]', err.message);
+    if (_e161Flight) _e161Flight.fail(err); // 🤝 E161-刀三：异常放行等待方（绝不悬挂）
     res.status(500).json({ error: err.message });
   }
 });

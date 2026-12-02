@@ -18,6 +18,7 @@
  * fr/es 标价小数逗号（E103-③ 铁律沿袭）。
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载文案（军令逐字六语）
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131/e148 闸门守备）
 import { wealthChartSigOf } from '../lib/wealthChartSig.mjs';
 
@@ -72,10 +73,7 @@ const L_ERR: Record<Lang, string> = {
 const L_RETRY: Record<Lang, string> = {
   zh: '重试', en: 'Retry', fr: 'Réessayer', es: 'Reintentar', th: 'ลองใหม่', vi: 'Thử lại',
 };
-const L_LOADING: Record<Lang, string> = {
-  zh: '正在抽取今日牌…', en: 'Drawing today’s card…', fr: 'Tirage de la carte du jour…',
-  es: 'Sacando la carta de hoy…', th: 'กำลังเปิดไพ่วันนี้…', vi: 'Đang rút lá bài hôm nay…',
-};
+// ✦ E161-刀五：probe 加载文案改走 autoGenI18n（auto_gen_tarot）——旧 L_LOADING 六语字典退役（零双源）
 /** 正逆位六语标签（与服务端真值回执配对展示） */
 const L_ORIENT: Record<Lang, [string, string]> = {
   zh: ['正位', '逆位'], en: ['Upright', 'Reversed'], fr: ['À l’endroit', 'Inversé'],
@@ -177,7 +175,8 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
       </div>
 
       {phase === 'probe' && (
-        <div style={{ fontSize: '12px', color: '#9a9ab8' }}>{L_LOADING[lang] || L_LOADING.en}</div>
+        // 🤝 E161-刀二/刀五：付讫回跳后零点击自动翻牌的加载态文案（auto_gen_tarot 军令词条；泰语 overflow-wrap 全局规则覆盖）
+        <div data-testid="e161-tarot-loading" lang={lang} style={{ fontSize: '12px', color: '#9a9ab8', overflowWrap: 'anywhere', lineHeight: 1.55 }}>{autoGenT(lang, 'auto_gen_tarot')}</div>
       )}
 
       {phase === 'locked' && (

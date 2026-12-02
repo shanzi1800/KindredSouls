@@ -33,6 +33,7 @@ import HappinessCard from '../components/HappinessCard';
 // ⚖️ E157：合规定位声明六语字典（页尾常驻小字）
 // @ts-ignore —— 纯 JS 六语字典单源
 import { resT } from '../lib/resonanceI18n.mjs';
+import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载/重试/失败文案（军令逐字六语）
 // @ts-ignore —— 纯 JS 装配核
 import { buildWealthCardPayload, sunSignOfDate } from '../lib/happinessCardPayload.mjs';
 import FamiliarPicker, { FAMILIAR_LS_KEY } from '../components/FamiliarPicker'; // 🐾 E34-B5
@@ -1226,6 +1227,8 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const abortRef = useRef<AbortController | null>(null); // 🔒 中止悬挂流,防止反复 remount 叠加多份报告
   const mySubRef = useRef<((t: string) => void) | null>(null); // 🔒 V220b: 本实例的订阅者,cleanup 时从 gen.subs 移除,防止 stale 闭包重复写入
   const [wealthReportText, setWealthReportText] = useState<string>('');
+  // 🤝 E161-刀五（主公军令 2026-12-02）：财富三档 failed 态（仅接口非 2xx / 断网 / 超时落定）⇒ 温和提示＋重试键；开跑/[DONE] 即清
+  const [e161WealthFailed, setE161WealthFailed] = useState<'' | 'monthly' | 'yearly' | 'once'>('');
   const [visibleWeeks, setVisibleWeeks] = useState<number>(1); // 当前可见的卡片数
 
   // 🛠️ V40: 移除所有旧的17卡片蓄水ref,改用单一sacredText状态
@@ -2273,6 +2276,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
     //   `reportLoading === 'wealth_once'` 由此点亮；流帧到 100 字后双保险接管）
     setReportLoading(type === 'monthly' ? 'wealth_monthly' : (type === 'once' ? 'wealth_once' : 'wealth_yearly'));
     setWealthReport('');
+    setE161WealthFailed('');
     setStreamedOnce(false);
     setHlNotice(''); // 🛡️ E17/R11j ⑤: 每轮开始清空高纬告知，避免跨盘串味
     // 🛠️ V40: 每次年报/月报开始前清空打字机容器
@@ -2397,6 +2401,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                 : 'Report generation failed, please try again'
             );
           }
+          setE161WealthFailed(type); // 🤝 E161-刀五：failed 态（提示＋重试键；加载态隐藏）
           // 错误路径必须清掉单例锁,否则后续重试会被 _reportGen 死锁拦住
           _reportGen.delete(_memKey);
           _fullMap.delete(_memKey);
@@ -2455,6 +2460,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                 _reportMemCache.set(_memKey, _final);
                 // V248: 同步清 reportLoading，破坏渲染条件
                 setReportLoading('');
+                setE161WealthFailed(''); // 🤝 E161-刀五：成稿即清 failed 态
                 // V248: 同步 setSacredText，让 React 批量处理时sacredText 和 monthlyCardsReady 同时就绪
                 if (canvasOwnerRef.current === type) setSacredText(_final); // 🛡️ E24⑤/P0-2: 画布已易主则弃写终稿
                 setStreamedOnce(true);
@@ -2739,6 +2745,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           userMsg = `${t('wealthReport.generateFail')}: ${errMsg}`;
         }
         setWealthReport(userMsg);
+        setE161WealthFailed(type); // 🤝 E161-刀五
         return;
       }
       let data;
@@ -2752,6 +2759,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         setWealthReport(
           `${t('wealthReport.generateFail')} (${res.status}): ${data?.error || data?.message || 'Unknown error'}`
         );
+        setE161WealthFailed(type); // 🤝 E161-刀五
         return;
       }
       const rawText = data.report || data.insight || '';
@@ -2771,6 +2779,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     } catch (err) {
       console.error('[WealthReport] generateWealthReport error:', err);
       setWealthReport(currentLang === 'zh' ? '网络错误,请检查网络连接后重试。' : 'Network error, please try again.');
+      setE161WealthFailed(type); // 🤝 E161-刀五
     } // V243-fix: 不在这里清 reportLoading，改在 [DONE] 内延迟清
   };
 
@@ -3692,6 +3701,18 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           return null;
         })()}
 
+        {/* 🤝 E161-刀二/刀五（主公军令 2026-12-02）：已付费未成稿 ⇒ 零点击自动生成期间的暗奢加载文案（auto_gen_wealth；泰语 overflow-wrap 全局规则） */}
+        {reportLoading === 'wealth_once' && !(wealthReportText && wealthReportText.length > 100) && (
+          <p data-testid="e161-wealth-loading" lang={currentLang} role="status" style={{ textAlign: 'center', color: '#E9D8A6', fontSize: '13px', letterSpacing: '.04em', lineHeight: 1.55, overflowWrap: 'anywhere', margin: '12px 0 0' }}>
+            {autoGenT(currentLang, 'auto_gen_wealth')}
+          </p>
+        )}
+        {/* 🤝 E161-刀五：failed 态 ⇒ 温和提示（真因明细由下方既有 error 行呈现；重试键见下） */}
+        {isUnlocked && e161WealthFailed && (
+          <p data-testid="e161-wealth-failed" lang={currentLang} role="status" style={{ textAlign: 'center', color: '#E9D8A6', fontSize: '13px', lineHeight: 1.55, overflowWrap: 'anywhere', margin: '12px 0 0' }}>
+            {autoGenT(currentLang, 'auto_gen_error_hint')}
+          </p>
+        )}
         {/* 💎 先天财富DNA报告渲染 */}
         {(() => {
           if (reportLoading === 'wealth_once' || (wealthReportText && wealthReportText.length > 100)) {
@@ -3723,9 +3744,12 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
         {/* 🛠️ V48: 年报流式中/完成后隐藏生成AI洞察按钮,避免干扰阅读
             💎 E131-B：once 生成中同样隐藏（自动直出期间它不是主 CTA，仅无正文时作兜底重试） */}
-        {isUnlocked && !reportData?.insight && reportLoading !== 'wealth_yearly' && reportLoading !== 'wealth_monthly' && reportLoading !== 'wealth_once' && !yearlyCardsReady && !monthlyCardsReady && (
+        {/* 🤝 E161-刀二/刀五（主公军令 2026-12-02）：已付费且未成稿 ⇒ 自动生成（E131-B 效应），本按钮退役为 failed 态专用重试键
+            （仅接口非 2xx / 断网 / 超时落定才出现；重试＝重走同档生成，权益已落定零重复计费）。 */}
+        {isUnlocked && !!e161WealthFailed && !reportData?.insight && reportLoading !== 'wealth_yearly' && reportLoading !== 'wealth_monthly' && reportLoading !== 'wealth_once' && !yearlyCardsReady && !monthlyCardsReady && (
           <button
-            onClick={handleTriggerInsight}
+            data-testid="e161-wealth-retry"
+            onClick={() => generateWealthReport(e161WealthFailed === 'monthly' ? 'monthly' : e161WealthFailed === 'yearly' ? 'yearly' : 'once', true)}
             style={{
               width: '100%',
               padding: '14px 24px',
@@ -3737,9 +3761,10 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
               fontWeight: 700,
               cursor: 'pointer',
               marginTop: '20px',
+            overflowWrap: 'anywhere',
             }}
           >
-            ✨ {t('wealthReport.generateAI')}
+            ✨ {autoGenT(currentLang, 'auto_gen_retry_btn')}
           </button>
         )}
 
