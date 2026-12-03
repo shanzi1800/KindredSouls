@@ -251,7 +251,8 @@ test('E148-锁3j 前端面：TarotDailyCard 双挂载＋铸签镜像通道＋沙
   assert.ok(APP.includes('compatComboSigOf(_e148LastForm.d1, _e148LastForm.d2, _e148LastForm.t1, _e148LastForm.t2, _e148LastForm.c1, _e148LastForm.c2)'), 'App compat 购买分支铸签（双盘组合镜像）');
   // 签名单源铁律：Card 查看请求同一表达式族（镜像值即该卡 props 真源——防付讫后 402 死锁）
   assert.ok(CARD.includes("wealthChartSigOf(birthDate, birthTime || '12:00', lat, lon, tz)"), 'Card 查看同表达式（单源铁律）');
-  assert.ok(CARD.includes("onPurchase('tarot_daily_once')"), '买按钮接线 onPurchase');
+  // 🔴 后继化 E162-刀一：$1.99 塔罗单卖退役 ⇒ 会员锁（onPurchase 走全站月卡）
+  assert.ok(CARD.includes("onPurchase('kindred_pass_monthly')"), '买按钮接线 onPurchase');
   assert.ok(SANDBOX.includes("tarot_daily_once: '$1.99'"), '沙盒价 $1.99（冻结表）');
   assert.ok(SANDBOX.includes("tarot_daily_once: 'SandboxPlanTarotDaily'"), '沙盒词条键');
   assert.ok(DICT.includes('SandboxPlanTarotDaily'), 'terms dict 六语词条');
@@ -290,14 +291,14 @@ test('E148-锁4c E112 层内句清洗：「主人刚刚开启了」＋旧「解�
 test('E148-锁5 链位：e148 紧居 e147 后、e40-compat 前；全链 116＋node-only 115＋python 恒尾', () => {
   const chain = PKG.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 128, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(segs.length, 129, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E162 入编）：128→129
   const iE148 = segs.findIndex((s) => s.includes('audit-e148-tarot-daily-sanctuary'));
   const iE147 = segs.findIndex((s) => s.includes('audit-e147-seasonal-guard'));
   const iCompat = segs.findIndex((s) => s.includes('e40-compat'));
   const nodeOnly = segs.filter((s) => !/python/i.test(s));
   assert.ok(iE147 >= 0 && iE148 === iE147 + 1, `e148 紧居 e147 后（iE147=${iE147}, iE148=${iE148}）`);
   assert.ok(iE148 < iCompat, 'e148 居 e40-compat 前');
-  assert.equal(nodeOnly.length, 127, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→127
+  assert.equal(nodeOnly.length, 128, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129
   assert.ok(iCompat === segs.length - 2, `e40-compat 恒 len-2（iCompat=${iCompat}, len=${segs.length}）`);
   assert.ok(segs[segs.length - 1].includes('.py') || segs[segs.length - 1].includes('python'), 'python 恒链尾');
 });

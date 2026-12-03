@@ -80,7 +80,7 @@ test('A5 封仓要素守恒 + 验签 fail-closed 形态未退化', () => {
 
 test('A6 402 哨兵位点守恒（不得借本次修复松动权益闸门）', () => {
   const n402 = (SERVER.match(/ENTITLEMENT_REQUIRED/g) || []).length;
-  assert.equal(n402, 4, `402 哨兵位点应为 4 处，实得 ${n402}`);
+  assert.equal(n402, 11, `402 哨兵位点应为 11 处（E24⑥ 4 ＋ 🔴 后继化 E162 新增 7，均 fail-closed），实得 ${n402}`);
 });
 
 /* ═══════════ B 组：注入反漂移（复刻真实缺陷形态）═══════════ */

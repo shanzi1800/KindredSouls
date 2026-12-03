@@ -1,10 +1,14 @@
 import React from 'react';
+// @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
+import { e162SkuTitle, e162Perks } from '../lib/e162Sku.mjs';
 
 // ── Types ──
 // ⚖️ E132（主公军令 2026-11-10）：$9.99 全通月订**前端入口退役**（与双引擎星运特权卡
+// ✦ E162-刀一（主公军令 2026-12-03）：四档 SKU 重构——月卡 $19.99 / VIP $119.99（标题走 lib/i18n/e162I18n.mjs 六语字典；
+//    旧 $9.99 星卡 / $99.99 年卡价签与本文件 I18N monthly/yearly 死词条一并退场）
 //    同价重复，主公钦定去重保留双引擎）。E129/E130 后端结算能力与在期权益全量留存；
 //    「神圣归神圣，商业归商业」，交易动作全部在专门付费墙页面完成。
-export type WealthPlan = 'wealth_once' | 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly';
+export type WealthPlan = 'wealth_once' | 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly' | 'kindred_pass_monthly' | 'kindred_vip_annual';
 
 interface WealthPaywallProps {
   lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
@@ -20,10 +24,8 @@ const I18N = {
     preview: '🔮 财富格局初判：你的先天能量正处于「明珠蒙尘·蓄势待发」的搞钱质感。命中财星有根，但受流月磁场干扰，变现路径尚在酝酿。这份解码将为你撕开以下核心底牌：',
     once: '$4.99 USD 一次性解锁先天财富大盘',
     onceDesc: '终身可看 · 深度透析你的底层搞钱基因',
-    monthly: '$9.99 USD / 月 — 双引擎星运特权卡',
     // ⚖️ E131-C（主公军令 2026-11-09）：肃清已废除的「合婚特权」字眼——军令钦定新文案（六语同步，铁律 15）
     monthlyDesc: '解锁全部月度报告 · 姻缘与财富双模块 AI 深度洞察 · 锁定流月财运预警',
-    yearly: '$99.99 USD / 年',
     yearlyBadge: '省17%',
     vipLabel: '✨ 会员特享',
     // ⚖️ E131-C（主公军令 2026-11-09）：$99.99 年卡描述同步换血——军令钦定新文案（六语同步，铁律 15）
@@ -41,10 +43,8 @@ const I18N = {
     preview: '🔮 Wealth Blueprint Preview: Your innate energy is in a "Hidden Gem Ready to Shine" state. Your wealth star has deep roots, but monthly magnetic interference keeps the monetization path brewing. This decoding will reveal your core cards:',
     once: '$4.99 USD One-Time — Unlock Your Wealth Blueprint',
     onceDesc: 'Lifetime access · Deep dive into your financial DNA',
-    monthly: '$9.99 USD / month — Dual Engine Star VIP Card',
     // ⚖️ E131-C: purged deprecated "compatibility bonus" wording — six-language sync (Iron Rule 15)
     monthlyDesc: 'Unlock all monthly reports · AI deep insights for both love & wealth modules · Monthly fortune alerts',
-    yearly: '$99.99 USD / year',
     yearlyBadge: 'Save 17%',
     vipLabel: '✨ VIP Benefits',
     unlock: 'All yearly reports (love & wealth, monthly & yearly) · Dedicated familiar full-journey companionship',
@@ -61,10 +61,8 @@ const I18N = {
     preview: '🔮 Vista previa del plan de riqueza: Tu energía innata está en un estado de "Gema oculta lista para brillar". Tu estrella de riqueza tiene raíces profundas, pero la interferencia magnética mensual mantiene el camino de monetización en preparación. Esta decodificación revelará tus cartas clave:',
     once: '$4.99 USD Pago Único',
     onceDesc: 'Obtén tu informe completo',
-    monthly: '$9.99 USD / mes',
     // ⚖️ E131-C: purged deprecated "compatibilidad" wording — six-language sync (Iron Rule 15)
     monthlyDesc: 'Desbloquea todos los informes mensuales · Perspectivas AI profundas de los módulos de amor y riqueza · Alertas de fortuna mensuales',
-    yearly: '$99.99 USD / año',
     yearlyBadge: 'Ahorra 17%',
     vipLabel: '✨ Planes VIP',
     unlock: 'Desbloquea todos los informes del año (amor y riqueza, mensuales y anuales) · Compañía exclusiva de tu familiar en todo el trayecto',
@@ -81,10 +79,8 @@ const I18N = {
     preview: '🔮 Aperçu du plan de richesse: Votre énergie innée est dans un état "Pierre précieuse cachée prête à briller". Votre étoile de richesse a des racines profondes, mais l\'interférence magnétique mensuelle garde le chemin de monétisation en préparation. Ce décodage révélera vos cartes principales:',
     once: '$4.99 USD Paiement Unique',
     onceDesc: 'Obtenez votre rapport complet',
-    monthly: '$9.99 USD / mois',
     // ⚖️ E131-C: purged deprecated "compatibilité" wording — six-language sync (Iron Rule 15)
     monthlyDesc: 'Débloque tous les rapports mensuels · Analyses IA approfondies des modules amour et richesse · Alertes de fortune mensuelles',
-    yearly: '$99.99 USD / an',
     yearlyBadge: 'Économisez 17%',
     vipLabel: '✨ Forfaits VIP',
     unlock: 'Débloquez tous les rapports de l\'année (amour et richesse, mensuels et annuels) · Compagnie dédiée de votre familier sur tout le parcours',
@@ -101,10 +97,8 @@ const I18N = {
     preview: '🔮 ภาพรวมแผนทรัพย์สิน: พลังงานโดยกำเนิดของคุณอยู่ในสถานะ "อัญมณีที่ซ่อนอยู่พร้อมเปล่งประกาย" ดาวทรัพย์สินของคุณมีรากลึก แต่การรบกวนสนามแม่เหล็กรายเดือนทำให้เส้นทางการสร้างรายได้ยังคงเก็บงำ การถอดรหัสนี้จะเปิดเผยไพ่หลักของคุณ:',
     once: ' $4.99 USD จ่ายครั้งเดียว',
     onceDesc: 'รับรายงานฉบับเต็ม',
-    monthly: '$9.99 USD / เดือน',
     // ⚖️ E131-C: purged deprecated "ความเข้ากันได้" wording — six-language sync (Iron Rule 15)
     monthlyDesc: 'ปลดล็อกรายงานรายเดือนทั้งหมด · ข้อค้นพบ AI เชิงลึกทั้งโมดูลความรักและความมั่งคั่ง · การเตือนดวงการเงินรายเดือน',
-    yearly: '$99.99 USD / ปี',
     yearlyBadge: 'ประหยัด 17%',
     vipLabel: '✨ แผน VIP',
     unlock: 'ปลดล็อกรายงานทั้งปี (รวมรายเดือน/รายปีของทั้งโมดูลความรักและความมั่งคั่ง) · สิทธิพิเศษคู่หูของคุณอยู่กับคุณตลอดเส้นทาง',
@@ -121,10 +115,8 @@ const I18N = {
     preview: '🔮 Xem trước bản đồ tài lộc: Năng lượng bẩm sinh của bạn đang ở trạng thái "Viên ngọc ẩn giấu sẵn sàng tỏa sáng". Sao tài lộc của bạn có gốc rễ sâu, nhưng nhiễu động từ trường hàng tháng khiến đường dẫn kiếm tiền vẫn đang ủi. Bài giải mã này sẽ tiết lộ các lá bài cốt lõi của bạn:',
     once: '$4.99 USD Một Lần',
     onceDesc: 'Nhận báo cáo đầy đủ',
-    monthly: '$9.99 USD / tháng',
     // ⚖️ E131-C: purged deprecated "tương hợp" wording — six-language sync (Iron Rule 15)
     monthlyDesc: 'Mở khóa tất cả báo cáo hàng tháng · Phân tích AI chuyên sâu cả hai mô-đun tình duyên và tài lộc · Cảnh báo tài vận hàng tháng',
-    yearly: '$99.99 USD / năm',
     yearlyBadge: 'Tiết kiệm 17%',
     vipLabel: '✨ Gói VIP',
     unlock: 'Mở khóa toàn bộ báo cáo cả năm (bao gồm báo cáo tháng/năm của cả hai mô-đun tình duyên và tài lộc) · Đặc quyền linh thú đồng hành trọn hành trình',
@@ -260,7 +252,7 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
 
             {/* Monthly VIP */}
             <button
-              onClick={() => onPurchase('star_monthly_vip')}
+              onClick={() => onPurchase('kindred_pass_monthly')} // ✦ E162-刀一：全站月卡 $19.99
               disabled={loading}
               style={{
                 width: '100%',
@@ -287,8 +279,8 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
                 e.currentTarget.style.background = 'rgba(212, 175, 55, 0.08)';
               }}
             >
-              {loading ? '⏳ Processing...' : t.monthly}
-            <div style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0' }}>{t.monthlyDesc}</div>
+              <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{loading ? '⏳ Processing...' : (e162SkuTitle('kindred_pass_monthly', lang) || 'Kindred Pass Monthly · $19.99/mo')}</span>
+            <div className="ks-e162-copy" style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0', lineHeight: 1.5, overflowWrap: 'anywhere' }}>{e162Perks('kindred_pass_monthly', lang).join(' · ')}</div>
             </button>
 
             {/* ⚖️ E132（主公军令 2026-11-10）：$9.99 全通月订**前端入口退役** ——
@@ -298,7 +290,7 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
 
             {/* Yearly VIP (recommended) */}
             <button
-              onClick={() => onPurchase('all_pass_yearly')}
+              onClick={() => onPurchase('kindred_vip_annual')} // ✦ E162-刀一：VIP 年度全通 $119.99
               disabled={loading}
               style={{
                 width: '100%',
@@ -336,9 +328,9 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
                 fontWeight: 800,
                 padding: '2px 6px',
                 borderRadius: '6px',
-              }}>{t.yearlyBadge}</span>
-              {loading ? '⏳ Processing...' : t.yearly}
-            <div style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0' }}>{t.unlock}</div>
+              }}>✦ 50%</span>
+              <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{loading ? '⏳ Processing...' : (e162SkuTitle('kindred_vip_annual', lang) || 'VIP Annual All-Access · $119.99/yr')}</span>
+            <div className="ks-e162-copy" style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0', lineHeight: 1.5, overflowWrap: 'anywhere' }}>{e162Perks('kindred_vip_annual', lang).join(' · ')}</div>
             </button>
           </div>
 

@@ -1,5 +1,7 @@
 // @ts-ignore —— 六语字典单源（E156 场景卖点/按钮换词）
-import { resT, resReportBtn } from '../lib/resonanceI18n.mjs';
+import { resT } from '../lib/resonanceI18n.mjs';
+// @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
+import { e162SkuTitle, e162Perks } from '../lib/e162Sku.mjs';
 
 interface PaywallCardProps {
   lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
@@ -127,10 +129,14 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
   const e156Feat = e156Row(`feat_${e156Scene}`);
   const features = (e156Feat && e156Feat.length === 4) ? e156Feat : c.features;
   const e156IsScene = e156Scene !== 'romance';
-  // ✦ E158-刀五（主公军令 2026-11-26）：月/年报命名三场景一对一对齐（「姻缘月报/年报」「关系月报/年报」全站退役）
-  //    ⇒ 六语统一走字典 btn_{monthly|annual}_{scene} ＋ 价格后缀（fr/es 小数逗号）；价格永驻（E85-② 沿革）。
-  const monthlyBtn = resReportBtn(lang, e156Scene, 'monthly');
-  const yearlyBtn = resReportBtn(lang, e156Scene, 'yearly');
+  // ✦ E162-刀一（主公军令 2026-12-03）：四档轻奢定价——$4.99 单场景深报（第一顺位；购买键沿 compatibility_once 内部落库别名）
+  //    ＋ 并行 $9.99 同对三场景包 ＋ $19.99 全站月卡 ＋ $119.99 VIP 年度全通；旧 $2.99 月报 / $29.99 年报零售档退役。
+  //    月/年报不再单卖：月报归月卡、年报归 VIP（标题走 e162I18n 12 键字典，权益行走 E162_SKU_PERKS）。
+  const e162Tiers: { plan: string; sku: string; vip: boolean }[] = [
+    { plan: 'resonance_bundle_3', sku: 'resonance_bundle_3', vip: false },
+    { plan: 'kindred_pass_monthly', sku: 'kindred_pass_monthly', vip: false },
+    { plan: 'kindred_vip_annual', sku: 'kindred_vip_annual', vip: true },
+  ];
   // ✦ E158-刀四：限时加赠副标题按场景微调（商道/挚友不再写情感读心文案；情爱沿用既有词条逐字）
   const bonusDetail = e156IsScene ? resT(lang, `tarot_bonus_detail_${e156Scene}`) : c.bonusDetail;
 
@@ -287,71 +293,59 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         {(loading && activePlan === 'compatibility_once') ? '⏳ ...' : `✨ ${c.unlock}`}
       </button>
 
-      {/* 月报档 — 金色边框（E86-③：旧双引擎月卡档退役 → E85 姻缘月报 $2.99） */}
-      {/* 🔴 E90-①：月报档自己的加载态（旧：被全局 loading 连带禁用） */}
-      <button
-        onClick={() => onPurchase('compatibility_monthly_report')}
-        disabled={loading && activePlan === 'compatibility_monthly_report'}
-        style={{
-          width: '100%',
-          padding: '10px 20px',
-          /* 🔴 E103-③：月报 CTA 390px 防爆（同主按钮口径） */
-          minHeight: '48px',
-          textAlign: 'center',
-          whiteSpace: 'normal',
-          wordBreak: 'break-word',
-          lineHeight: 1.3,
-          borderRadius: '12px',
-          border: '1px solid rgba(212,175,55,0.4)',
-          background: (loading && activePlan === 'compatibility_monthly_report')
-            ? '#444'
-            : 'rgba(212,175,55,0.05)',
-          color: '#D4AF37',
-          fontSize: '13px',
-          fontWeight: 600,
-          cursor: (loading && activePlan === 'compatibility_monthly_report') ? 'not-allowed' : 'pointer',
-          transition: 'all 0.25s ease',
-          marginBottom: '12px',
-        }}
-      >
-        {(loading && activePlan === 'compatibility_monthly_report') ? '⏳ ...' : `📅 ${monthlyBtn}`}
-      </button>
+      {/* ✦ E162-刀一：并行三档（$9.99 三场景包 / $19.99 月卡 / $119.99 VIP）——每档独立加载态（E90-① 口径） */}
+      {e162Tiers.map((tier) => {
+        const busy = loading && activePlan === tier.plan;
+        const title = e162SkuTitle(tier.plan, lang) || tier.plan;
+        const perks = e162Perks(tier.sku, lang);
+        const vip = tier.vip;
+        return (
+          <button
+            key={tier.plan}
+            data-testid={`e162-tier-${tier.sku}`}
+            onClick={() => onPurchase(tier.plan)}
+            disabled={busy}
+            style={{
+              width: '100%',
+              padding: '10px 14px',
+              /* 🔴 E103-③：390px CTA 防爆（min-h 48px＋受控折行） */
+              minHeight: '48px',
+              textAlign: 'center',
+              whiteSpace: 'normal',
+              wordBreak: 'break-word',
+              lineHeight: 1.35,
+              borderRadius: vip ? '14px' : '12px',
+              border: vip ? '2px solid rgba(212,175,55,0.6)' : '1px solid rgba(212,175,55,0.4)',
+              background: busy
+                ? '#444'
+                : vip
+                  ? 'linear-gradient(135deg, #D4AF37 0%, #F0D060 50%, #D4AF37 100%)'
+                  : 'rgba(212,175,55,0.05)',
+              color: vip ? '#0D0D1A' : '#D4AF37',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: busy ? 'not-allowed' : 'pointer',
+              transition: 'all 0.25s ease',
+              marginBottom: '10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
+              alignItems: 'center',
+            }}
+          >
+            <span className="ks-e162-copy" style={{ fontSize: vip ? '15px' : '13px', fontWeight: 800, overflowWrap: 'anywhere' }}>
+              {busy ? '⏳ ...' : `${vip ? '👑' : '✦'} ${title}`}
+            </span>
+            {!busy && (
+              <span className="ks-e162-copy" style={{ fontSize: '10px', fontWeight: 500, opacity: 0.85, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                {perks.join(' · ')}
+              </span>
+            )}
+          </button>
+        );
+      })}
 
-      {/* 年报档 — 金色渐变（E86-③：旧全通年卡档退役 → E85 姻缘年报 $29.99） */}
-      {/* 🔴 E90-①：年报档自己的加载态（旧：被全局 loading 连带 ⏳＋灰底——主公截图①病灶） */}
-      <button
-        onClick={() => onPurchase('compatibility_yearly_report')}
-        disabled={loading && activePlan === 'compatibility_yearly_report'}
-        style={{
-          width: '100%',
-          padding: '12px 20px',
-          /* 🔴 E103-③：年报 CTA 390px 防爆（同主按钮口径） */
-          minHeight: '48px',
-          textAlign: 'center',
-          whiteSpace: 'normal',
-          wordBreak: 'break-word',
-          lineHeight: 1.3,
-          borderRadius: '14px',
-          border: '2px solid rgba(212,175,55,0.6)',
-          background: (loading && activePlan === 'compatibility_yearly_report')
-            ? '#444'
-            : 'linear-gradient(135deg, #D4AF37 0%, #F0D060 50%, #D4AF37 100%)',
-          color: '#0D0D1A',
-          fontSize: '15px',
-          fontWeight: 800,
-          cursor: (loading && activePlan === 'compatibility_yearly_report') ? 'not-allowed' : 'pointer',
-          marginBottom: '10px',
-          transition: 'all 0.25s ease',
-          boxShadow: (loading && activePlan === 'compatibility_yearly_report') ? 'none' : '0 4px 24px rgba(212,175,55,0.3)',
-          letterSpacing: '0.3px',
-        }}
-        onMouseEnter={e => { if (!(loading && activePlan === 'compatibility_yearly_report')) (e.target as HTMLButtonElement).style.transform = 'translateY(-1px)'; }}
-        onMouseLeave={e => { (e.target as HTMLButtonElement).style.transform = 'translateY(0)'; }}
-      >
-        {(loading && activePlan === 'compatibility_yearly_report') ? '⏳ ...' : `👑 ${yearlyBtn}`}
-      </button>
-
-      {/* 信任标识 — 提亮与bonusDetail同色 */}
+            {/* 信任标识 — 提亮与bonusDetail同色 */}
       <div style={{
         fontSize: '10px',
         color: 'rgba(255,255,255,0.6)',

@@ -41,7 +41,12 @@ function between(src, from, to) {
 
 const SANDBOX_SEG = between(SERVER, '// ── 🧪 Gate 45-A：沙盘支付端点', '// ── /api/create-checkout ──');
 const CO_SEG = window9000(SERVER, "app.post('/api/create-checkout'");
-const HOOK_SEG = window9000(SERVER, "app.post('/api/webhook'");
+// 🔴 后继化 E162-刀一/刀八：webhook 四档合并落库＋订阅事件分流拉长段距（实测 PATCH @9293）⇒ 9000 → 12000
+const HOOK_SEG = window12000(SERVER, "app.post('/api/webhook'");
+function window12000(src, anchor) {
+  const i = src.indexOf(anchor);
+  return i === -1 ? '' : src.slice(i, i + 12000);
+}
 
 const segs = String(PKG.scripts['test:astro']).split('&&').map((x) => x.trim()).filter(Boolean);
 const iCap = segs.findIndex((s) => s.includes('e40-compat'));
@@ -267,7 +272,7 @@ test('D6 封仓段字节级未改：webhook 三要素仍在、402 哨兵守恒',
   assert.match(HOOK_SEG, /if\s*\(\s*webhookSecret\s*\)/, 'fail-closed 验签形态丢失');
   assert.ok(!/webhookSecret\s*&&\s*stripeSig/.test(HOOK_SEG), 'fail-open 形态出现');
   const n402 = (SERVER.match(/ENTITLEMENT_REQUIRED/g) || []).length;
-  assert.equal(n402, 4, '402 哨兵位点被改动（应为 4 处，寸步未松）');
+  assert.equal(n402, 11, '402 哨兵位点被改动（应为 11 处：E24⑥ 4 ＋ 🔴 后继化 E162 新增 7——财富 replayOnly 402×2 / once 配额硬顶 402×2 / 流式护栏帧 replayOnly×2 / v2 replayOnly×1，全部 fail-closed 不松闸）');
 });
 
 /* ═══════════ E 前端分流契约（45-A 零前端改动，但须给 45-B 留确定接口）═══════════ */

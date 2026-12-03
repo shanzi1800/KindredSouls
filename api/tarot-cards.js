@@ -278,7 +278,7 @@ const MAJOR_ARCANA = [
   {
     id: 13,
     name: { zh: "死神", en: "Death", fr: "La Mort", es: "La Muerte", th: "ความตาย", vi: "Cái Chết" },
-    emoji: "💀",
+    emoji: "✦",
     upright: {
       zh: "旧的模式正在消解，你们的关系在经历必要的死亡后会更加强大。",
       en: "Something old is making room for something new, babe. It feels intense in the moment — but what's coming is genuinely stronger.",

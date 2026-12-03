@@ -102,24 +102,19 @@ test('E86-③-3 点击「立即解锁」即刻加载态（无 window.open）', (
   assert.ok(!app.includes('window.open('), 'window.open 残留违令（移动端拦截风险）');
 });
 
-test('E86-③-4 付费墙档位对齐 E85 军令（$2.99/$29.99；旧档退役）', () => {
+test('E86-③-4 付费墙档位对齐 E162 军令（四档 SKU：$4.99 单场景 ＋ $9.99 三场景包 ＋ $19.99 月卡 ＋ $119.99 VIP；旧零售退役）', () => {
   const pw = read('web/src/components/PaywallCard.tsx');
-  // 月报档：plan 映射 compatibility_monthly_report + 文案带 $2.99
-  assert.ok(pw.includes("onPurchase('compatibility_monthly_report')"), '月报档 plan 未映射 compatibility_monthly_report');
-  assert.ok(pw.includes("onPurchase('compatibility_yearly_report')"), '年报档 plan 未映射 compatibility_yearly_report');
-  assert.ok(pw.includes('monthlyBtn'), '月报档统一文案键缺失');
-  assert.ok(pw.includes('yearlyBtn'), '年报档统一文案键缺失');
-  // 六语金额全覆盖
-  // 🛡️ E103-③ 后继化（主公军令 2026-10-30 刀三数字本地化）：fr/es 档位标价小数逗号化
-  //   （$2.99 → $2,99、$29.99 → $29,99——军令钦定欧洲数字格式）；六语覆盖改「点号＋逗号」合计计权。
-  // 🔴 后继化（E158-刀五）：月/年报按钮六语文案迁入字典单源 ⇒ 金额覆盖＝付费墙＋字典合计计权
-  const pwAll = pw + read('web/src/lib/resonanceI18n.mjs');
-  const moneyCount = (pwAll.match(/\$2[.,]99/g) || []).length;
-  const yearCount = (pwAll.match(/\$29[.,]99/g) || []).length;
-  assert.ok(moneyCount >= 6, `六语月报 $2.99 未全覆盖（实得 ${moneyCount}）`);
-  assert.ok(yearCount >= 6, `六语年报 $29.99 未全覆盖（实得 ${yearCount}）`);
-  // 旧档文案/旧 plan 禁回流
-  for (const banned of ['star_monthly_vip', 'all_pass_yearly', '$9.99', '$99.99', 'yearlyPrice', 'subscription:']) {
+  // 🔴 后继化 E162-刀一：$2.99/$29.99 月年报零售退役 ⇒ 三档（三场景包/月卡/VIP）走 e162Tiers.map
+  assert.ok(pw.includes("{ plan: 'resonance_bundle_3', sku: 'resonance_bundle_3', vip: false },") && pw.includes("{ plan: 'kindred_pass_monthly', sku: 'kindred_pass_monthly', vip: false },") && pw.includes("{ plan: 'kindred_vip_annual', sku: 'kindred_vip_annual', vip: true },"), '付费墙三档 SKU 未映射');
+  assert.ok(pw.includes('onPurchase(tier.plan)') && pw.includes('e162SkuTitle(tier.plan, lang)'), '三档按钮走四档字典');
+  // 六语金额全覆盖（字典单源 lib/i18n/e162I18n.mjs；fr/es 逗号形态合计计权）
+  const pwAll = pw + read('lib/i18n/e162I18n.mjs');
+  const moneyCount = (pwAll.match(/\$19[.,]99/g) || []).length;
+  const yearCount = (pwAll.match(/\$119[.,]99/g) || []).length;
+  assert.ok(moneyCount >= 6, `六语月卡 $19.99 未全覆盖（实得 ${moneyCount}）`);
+  assert.ok(yearCount >= 6, `六语 VIP $119.99 未全覆盖（实得 ${yearCount}）`);
+  // 旧档文案/旧 plan 禁回流（$9.99 自 E162 起＝三场景包在售价，移出禁词）
+  for (const banned of ['star_monthly_vip', 'all_pass_yearly', '$99.99', 'compatibility_monthly_report', 'compatibility_yearly_report', 'yearlyPrice', 'subscription:']) {
     assert.ok(!pw.includes(banned), `付费墙旧档残留违令：${banned}`);
   }
 });

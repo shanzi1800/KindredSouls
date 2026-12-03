@@ -1,4 +1,4 @@
-// ═══ E140 闸门：FIX-HOMEPAGE-FAMILIAR-PERSISTENCE（主公军令 2026-11-15）═══
+//129═══ E140 闸门：FIX-HOMEPAGE-FAMILIAR-PERSISTENCE（主公军令 2026-11-15）═══
 // 病根（军令线上实测）：姻缘 /result 付 $4.99 解锁→认领灵宠→返回首页灵宠消失。
 //   真因＝跨线签名误杀——首页 FamiliarHomeCard 挂载拿**财富线留痕**
 //   （ks_last_wealth_report / ks_oauth_back_url）校验**姻缘线认领档**
@@ -230,8 +230,8 @@ test('E140-07 链位：e140 居 e139 后 e40-compat 前＋全链 108 段＋dist 
   const script = PKG.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 128, '全链总段须 114（E147 插链后继化；含 python 链尾）');   // 🔴 后继化（E161.5 入编）：127→128
-  assert.equal(segs.length, 127, 'node --test 段须 114（E147 插链后继化）');   // 🔴 后继化（E161.5 入编）：126→127
+  assert.equal(all.length, 129, '全链总段须 114（E147 插链后继化；含 python 链尾）');   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 128, 'node --test 段须 114（E147 插链后继化）');   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i139 = names.indexOf('audit-e139-astro-wealth-advisory');

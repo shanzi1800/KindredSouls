@@ -126,7 +126,8 @@ test('②-3 第 13 月禁令（窗口末月之后＝下一太阳返照年，唯�
   const sys3a = ZH_P.system.split('\n').find((l) => l.startsWith('3a. [QUARTER CALENDAR')) || '';
   assert.ok(sys3a.length > 0, '3a QUARTER CALENDAR 行缺失');
   // 窗第 13 月 = `${yr(12)}年${mon(12)}月`（相对现算）
-  assert.ok(sys3a.includes(`${yr(12)}年${mon(12)}月 already belongs to the NEXT solar-return year`), '第 13 月归属禁令缺失（下一年声明）');
+  // 🔴 后继化 E162-刀五：三场景年报 Prompt 去单盘「solar-return」语系 ⇒ NEXT annual cycle
+  assert.ok(sys3a.includes(`${yr(12)}年${mon(12)}月 already belongs to the NEXT annual cycle`), '第 13 月归属禁令缺失（下一年声明）');
   assert.ok(sys3a.includes('only once in Chapter 5 as a new-year handover blessing'), '第五章新岁交接唯一例外声明缺失');
   assert.ok(sys3a.includes('there is no 13th month'), '「无第 13 月」终结声明缺失');
 });
@@ -272,10 +273,10 @@ test('④-1 对话窗滚动槽与月报 .ks-report-scroll 形状颜色逐字一�
 
 test('⑤-1 军规链段数入编（E108 后继化：83 段／e108 居 e107 前、e40 前）', () => {
   const segs = PKG.scripts['test:astro'].split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 128, `军规链段数异常（实得 ${segs.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(segs.length, 129, `军规链段数异常（实得 ${segs.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129
   assert.ok(segs[segs.length - 1].includes('audit_v492_peak_window.py'), 'python 恒链尾被破');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat'), 'e40-compat 恒 len-2 被破');
-  assert.ok(segs[segs.length - 48].includes('audit-e108'), 'audit-e108 须居 len-43（E157 插链后继化）');   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
-  assert.ok(segs[segs.length - 49].includes('audit-e107'), 'audit-e107 须居 len-44（E157 插链后继化）');   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
-  assert.ok(segs[segs.length - 50].includes('audit-e106'), 'audit-e106 须居 len-45（E157 插链后继化）');   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
+  assert.ok(segs[segs.length - 49].includes('audit-e108'), 'audit-e108 须居 len-43（E157 插链后继化）');   // 🔴 后继化（E162 入编）：尾位再顺移 +1   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
+  assert.ok(segs[segs.length - 50].includes('audit-e107'), 'audit-e107 须居 len-44（E157 插链后继化）');   // 🔴 后继化（E162 入编）：尾位再顺移 +1   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
+  assert.ok(segs[segs.length - 51].includes('audit-e106'), 'audit-e106 须居 len-45（E157 插链后继化）');   // 🔴 后继化（E162 入编）：尾位再顺移 +1   // 🔴 后继化（E160 插链）：尾位再顺移 +1   // 🔴 后继化（E161.5 入编）：尾位再顺移 +1
 });

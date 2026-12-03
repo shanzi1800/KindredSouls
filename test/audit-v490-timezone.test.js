@@ -199,7 +199,8 @@ describe('V490 源码契约（server.js / v69_client.js / astro_matrix.py）', (
   });
 
   test('⑧ 缓存键版本 ≥505 且三处一致（毒缓存随版本作废）', () => {
-    const vers = [...serverCode.matchAll(/const\s+cacheKey\s*=\s*`wealth:v(\d+):/g)].map((m) => +m[1]);
+    // 🔴 后继化 E162-刀六：财富年报财年卷键 ⇒ const→let（二处）；赋值点数/版本一致性判据不变
+    const vers = [...serverCode.matchAll(/(?:const|let)\s+cacheKey\s*=\s*`wealth:v(\d+):/g)].map((m) => +m[1]);
     assert.ok(vers.length >= 3, `wealth 缓存键赋值点应 ≥3，实得 ${vers.length}`);
     const uniq = [...new Set(vers)];
     assert.strictEqual(uniq.length, 1, `缓存键版本不一致: ${uniq.join(', ')}`);
@@ -357,7 +358,7 @@ describe('V490 注入缺陷自测', () => {
 
   test('【注入自测】缓存键退回 v504 → 判据⑧ 必须红', () => {
     const degraded = serverCode.replace(/`wealth:v\d+:/, '`wealth:v504:');
-    const vers = [...degraded.matchAll(/const\s+cacheKey\s*=\s*`wealth:v(\d+):/g)].map((m) => +m[1]);
+    const vers = [...degraded.matchAll(/(?:const|let)\s+cacheKey\s*=\s*`wealth:v(\d+):/g)].map((m) => +m[1]);
     const uniq = [...new Set(vers)];
     assert.ok(uniq[0] < 505, `闸门失效: 低于基线的 v${uniq[0]} 未被识别`);
   });

@@ -33,6 +33,11 @@ export const PAYWALL_PRICE_CONTRACT = Object.freeze({
   wealth_core: 4.99,
   wealth_monthly: 2.99,
   wealth_yearly: 29.99,
+  // ✦ E162（主公军令 2026-12-03）：四档轻奢定价（真源 lib/commercial/e162Kernel.mjs E162_SKUS；此处为契约镜像）
+  single_report: 4.99,
+  resonance_bundle_3: 9.99,
+  kindred_pass_monthly: 19.99,
+  kindred_vip_annual: 119.99,
 });
 
 /** fr/es 小数逗号化（$2.99 → $2,99——E103-③ 军令铁律沿袭） */

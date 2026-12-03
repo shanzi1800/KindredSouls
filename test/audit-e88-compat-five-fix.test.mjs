@@ -87,7 +87,8 @@ test('E88-②-1 五章 prompt 构造器铸成（章节标题六语齐备）', ()
   // zh 五章标题逐字（军令五大章节）
   const zh = SERVER.indexOf('_E88_YEARLY_CHAPTERS');
   const seg = SERVER.slice(zh, zh + 2200);
-  for (const t of ['第一章 · 太阳返照盘', '第二章 · 未来12个月流年月度演变全景', '第三章 · 双人关系四大硬核维度推演', '第四章 · 全年三大命运十字路口', '第五章 · 易经流年大卦与年度开运调频指南']) {
+  // 🔴 后继化 E162-刀五：首章去「太阳返照盘」单盘语系 ⇒ 「年度双盘星轨总括」
+  for (const t of ['第一章 · 年度双盘星轨总括', '第二章 · 未来12个月流年月度演变全景', '第三章 · 双人关系四大硬核维度推演', '第四章 · 全年三大命运十字路口', '第五章 · 易经流年大卦与年度开运调频指南']) {
     assert.ok(seg.includes(t), `zh 章节标题缺失：${t}`);
   }
   // 六语齐备（langLock）
@@ -227,7 +228,7 @@ test('E88-⑤-1 闸门接线：test:astro 含本闸门（66 段）＋入编位�
   const chain = PKG.scripts['test:astro'] || '';
   assert.ok(chain.includes('audit-e88-compat-five-fix.test.mjs'), '本闸门未接线 test:astro');
   const parts = chain.split('&&').map((s) => s.trim());
-  assert.equal(parts.length, 128, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(parts.length, 129, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129
   const iE88 = parts.findIndex((p) => p.includes('audit-e88-compat-five-fix'));
   const iE40 = parts.findIndex((p) => p.includes('audit-e40-compat-synastry-tensor-fusion'));
   const iPy = parts.findIndex((p) => p.includes('python3'));

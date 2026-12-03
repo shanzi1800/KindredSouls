@@ -17,6 +17,7 @@ export function readPurchaseScene(store: KVLike | null | undefined): PairScene |
 export function sceneArchiveKey(scene: string): string;
 export function readSceneArchive(store: KVLike | null | undefined, scene: string): { scene?: string; monthly?: string; yearly?: string; last?: string } | null;
 export function writeSceneArchive(store: KVLike | null | undefined, a: { scene: string; monthly?: string; yearly?: string; last: string }): boolean;
+/** ⚠️ E162：仅探旧 all_pass_* 历史位在场；不再参与 accountSceneEntitled 判权 */
 export function allPassActive(plans: any, now?: Date | number): boolean;
 export function compatEntitlementKey(sig: string, scene: string): string;
 export function scenePlanListed(plans: any, listKey: string, scene: string): boolean;

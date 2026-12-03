@@ -31,7 +31,7 @@ const TarotIcon: React.FC<TarotIconProps> = ({
     10: '☸️',  // 命运之轮 Wheel of Fortune
     11: '⚖️',  // 正义 Justice
     12: '🙃',  // 倒吊人 The Hanged Man
-    13: '💀',  // 死神 Death
+    13: '✦',  // 🃏 E162-刀七：死神牌图标骷髅退役 → 暗金星标（全站轻奢审美统一）
     14: '🏺',  // 节制 Temperance
     15: '😈',  // 恶魔 The Devil
     16: '🏰',  // 高塔 The Tower

@@ -26,6 +26,9 @@ import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SERVER_SRC = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 const PAGE_SRC = fs.readFileSync(path.join(ROOT, 'web/src/pages/WealthReportPage.tsx'), 'utf8');
+// 🔴 后继化 E162-刀一：前后端判权均经四档 SKU 精准判权核（旧会员位不再放行）⇒ VM 抽取须注入内核
+const E162K = await import(path.join(ROOT, 'lib/commercial/e162Kernel.mjs').replace(/\\/g, '/').replace(/^([A-Za-z]):/, 'file:///$1:'));
+const FE_E162 = await import(new URL('../web/src/lib/e162Sku.mjs', import.meta.url).href);
 
 // ── 工具：按花括号配平抽取源码片段 ──
 function sliceBalanced(src, startIdx, openCh = '{', closeCh = '}') {
@@ -116,11 +119,18 @@ function extractFrontendEntitlement(src) {
   const body = sliceBalanced(src, arrow);
   assert.ok(body && body.startsWith('{'), '抽不出 wealthEntitledFor 函数体');
   const inner = body.slice(1, -1);
-  return new Function('type', 'paidPlans', 'freeAccess', inner);
+  return new Function('type', 'paidPlans', 'freeAccess', 'e162TierOf', inner);
 }
 
 const FNS = extractServerPureFns(SERVER_SRC);
-const feEntitled = extractFrontendEntitlement(PAGE_SRC);
+const feEntitled = (type, paidPlans, freeAccess) => extractFrontendEntitlement(PAGE_SRC)(type, paidPlans, freeAccess, FE_E162.e162TierOf);
+// 🔴 后继化 E162-刀一：后端 resolveWealthEntitlement 真实次序＝先过 e162ReportAccess（deny ⇒ false；replayOnly/会员 ⇒ 放行），再落旧 wealthEntitledByType
+const beEntitled = (type, plans, now) => {
+  const acc = E162K.e162ReportAccess({ module: 'wealth', kind: type, plans, now, chartSig: 'SIG' }); // once 行带 wealth_once_charts:['SIG']（E131 按盘隔离，前端只做粗粒度门控）
+  if (!acc.ok) return false;
+  if (acc.replayOnly || acc.method === 'kindred_pass_monthly' || acc.method === 'kindred_vip_annual') return true;
+  return !!FNS.wealthEntitledByType(plans, type, now);
+};
 
 const DAY = 24 * 3600 * 1000;
 const NOW = new Date('2026-10-07T02:00:00Z');
@@ -241,7 +251,7 @@ test('A5b compatibilityEntitledByType: 合婚域与财富域**完全对称**', (
 test('A6 前后端分档**同源一致性**：同一 paid_plans 矩阵两侧判定必须一致', () => {
   const matrix = [
     {},
-    { wealth_once: true },
+    { wealth_once: true, wealth_once_charts: ['SIG'] },
     { wealth_monthly_report: true },
     { wealth_yearly_report: true },
     { all_pass_yearly: true, all_pass_expires_at: FUTURE },
@@ -261,7 +271,7 @@ test('A6 前后端分档**同源一致性**：同一 paid_plans 矩阵两侧判�
   });
   for (const plans of m2) {
     for (const t of ['once', 'monthly', 'yearly']) {
-      const back = !!FNS.wealthEntitledByType(plans, t, new Date());
+      const back = beEntitled(t, plans, new Date());
       const front = !!feEntitled(t, plans, false);
       assert.equal(front, back, `分档漂移 @ type=${t} plans=${JSON.stringify(plans)}（前端=${front} 后端=${back}）`);
     }
@@ -391,11 +401,13 @@ function checkStructure(serverSrc, pageSrc) {
   // ── B1 webhook：读 metadata → 合并现有权益 → PATCH 优先 + INSERT 兜底 ──
   const hookIdx = serverSrc.indexOf("app.post('/api/webhook'");
   need(hookIdx !== -1, 'B1a: /api/webhook 路由缺失');
-  const hookSeg = hookIdx === -1 ? '' : serverSrc.slice(hookIdx, hookIdx + 9000);
+  // 🔴 后继化 E162-刀一/刀八：webhook 四档合并落库＋订阅事件分流拉长段距（实测 PATCH @9293）⇒ 9000 → 12000
+  const hookSeg = hookIdx === -1 ? '' : serverSrc.slice(hookIdx, hookIdx + 12000);
   need(hookSeg.includes('metadata.supabase_user_id') || hookSeg.includes('metadata && session.metadata.supabase_user_id'), 'B1b: webhook 未读取 metadata.supabase_user_id ⇒ 权益无从归属');
   need(/session\.metadata\s*&&\s*session\.metadata\.plan/.test(hookSeg) || hookSeg.includes('metadata.plan'), 'B1c: webhook 未读取 metadata.plan');
   need(hookSeg.includes('buildPlanPayload('), 'B1d: webhook 未调用 buildPlanPayload 构造权益片段');
   need(/Object\.assign\(\{\},\s*currentPlans/.test(hookSeg) || /\{\s*\.\.\.currentPlans/.test(hookSeg) || hookSeg.includes('...currentPlans'), 'B1e: webhook 未与现有权益合并（有覆盖无关字段风险）');
+  need(hookSeg.includes('e162MergeGrant(currentPlans, plan'), 'B1e-E162: 四档新 SKU 须经 e162MergeGrant 与现有权益合并');
   need(hookSeg.includes('paid_plans: updatedPlans'), 'B1f: webhook 未写入 paid_plans ⇒ 付了钱也不解锁');
   need(/method:\s*'PATCH'/.test(hookSeg), 'B1g: webhook 缺 PATCH 写入');
   need(/method:\s*'POST'/.test(hookSeg), 'B1h: webhook 缺 INSERT 兜底（行不存在时）');
@@ -516,7 +528,8 @@ function checkStructure(serverSrc, pageSrc) {
     //    （🔴 E103-③ 后继化：fr/es 排版 wash 层注入再拉长段距 ⇒ 12000 → 13000）。
     //    （🔴 E141 后继化：Gate41 前瞻窗盐掺入拉长段距（实测 13535）⇒ 13000 → 14000）。
     //    （🔴 E156 后继化：handler 入口场景叠加层/复读键派生拉长段距（实测 14341，闸门 1244 仍远早于 callAI）⇒ 14000 → 15000）。
-    const advSeg = serverSrc.slice(advIdx, advIdx + 15000);
+    //    （🔴 E162 后继化：封卷归档/续卷/配额闸/四档判权拉长段距（实测 17487，闸门 1382 仍远早于 callAI）⇒ 15000 → 20000）。
+    const advSeg = serverSrc.slice(advIdx, advIdx + 20000);
     need(advSeg.includes("resolveReportEntitlement(req, 'compatibility'"), 'B10b: 合婚端点缺 compatibility 域权益解析（匿名可烧 AI）');
     need(advSeg.includes('compatibilityPeriodLock('), 'B10c: 合婚端点缺周期死锁护栏');
     need(advSeg.includes('compatibilityDailyRateLimit('), 'B10d: 合婚端点缺每日熔断护栏');
@@ -578,7 +591,9 @@ test('C2 注入：webhook 去掉 paid_plans 写入 ⇒ B1f 必须报红', () => 
 });
 
 test('C3 注入：webhook 改为整体覆盖（不再合并）⇒ B1e 必须报红', () => {
-  const broken = SERVER_SRC.replace('Object.assign({}, currentPlans, buildPlanPayload(plan))', 'buildPlanPayload(plan)');
+  // 🔴 后继化 E162-刀一：webhook 现为双支（四档新 SKU ⇒ e162MergeGrant；旧档 ⇒ Object.assign 合并）⇒ 注入须同时摘除两支的合并
+  const broken = SERVER_SRC.replace('Object.assign({}, currentPlans, buildPlanPayload(plan))', 'buildPlanPayload(plan)')
+    .replace('? (_e162Grant ? _e162Grant.plans : Object.assign({}, currentPlans))', '? (buildPlanPayload(plan))');
   const fails = checkStructure(broken, PAGE_SRC);
   assert.ok(fails.some(f => f.startsWith('B1e')), '取消合并未报红。fails=' + JSON.stringify(fails));
 });
@@ -747,8 +762,8 @@ test('C17 注入：合婚闸门挪到 callAI 之后（先烧后拦）⇒ B10f �
   assert.ok(advIdx !== -1, '找不到合婚端点');
   // 🔴 E89 语义演进：同 B10f 窗口径（7000 → 11000 → 12000，E97 后继化拉长段距；
   //    E103-③ fr/es wash 层再拉长 ⇒ 13000；🔴 E141 前瞻窗盐拉长（实测 13535）⇒ 14000；
-  //    🔴 E156 场景叠加层拉长（实测 14341）⇒ 15000）。
-  const seg = SERVER_SRC.slice(advIdx, advIdx + 15000);
+  //    🔴 E156 场景叠加层拉长（实测 14341）⇒ 15000；🔴 E162 封卷/配额/四档判权（实测 17487）⇒ 20000）。
+  const seg = SERVER_SRC.slice(advIdx, advIdx + 20000);
   const rel = seg.indexOf('await callAI(');
   assert.ok(rel !== -1, '找不到合婚端点内的 callAI 锚点');
   const abs = advIdx + rel;

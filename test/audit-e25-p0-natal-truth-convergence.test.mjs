@@ -173,10 +173,10 @@ test('【注入缺陷自测】撤销流式分流（once 改回单一构造器）
 });
 
 test('【注入缺陷自测】恢复 once 隔离 → A1 必须红', () => {
-  const degraded = src.replace(
-    '      try {\n        astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType });',
-    "      if (reportType !== 'once') {\n      try {\n        astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType });",
-  );
+  // 🔴 后继化 E162-刀六：获取行尾新增 `, window: e162FyWindow(...)`（跨年窗 ⇒ 透传新财年）⇒ 锚点改为正则前缀匹配，注入语义不变
+  const amAnchor = src.match(/      try \{\n        astroMatrix = await getAstroMatrix\(birthDate, birthTime, lat, lon, tz, \{ reportType[^\n]*\n/);
+  assert.ok(amAnchor, '未匹配到 astroMatrix 获取锚点');
+  const degraded = src.replace(amAnchor[0], () => "      if (reportType !== 'once') {\n" + amAnchor[0]);
   assert.notStrictEqual(degraded, src, '未成功注入缺陷(未匹配到 astroMatrix 获取锚点)');
   assert.ok(/if\s*\(\s*reportType\s*!==\s*'once'\s*\)\s*\{/.test(stripComments(degraded)),
     '闸门失效: 恢复隔离后 A1 判据未红');

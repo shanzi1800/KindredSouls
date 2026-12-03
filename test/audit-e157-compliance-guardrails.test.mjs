@@ -237,7 +237,7 @@ test('E157-5 三处 compliance_disclaimer_short 常驻（输入页主按钮下 /
   const wc = between(WEALTH, '<HappinessCard payload={e156WealthCard}', '<AdoptFamiliarCTA');
   assert.ok(wc.includes(NOTE('e157-disclaimer-wealth')), '财富报告声明在坐标卡块内');
   assert.ok(WEALTH.indexOf('<HappinessCard payload={e156WealthCard}') < WEALTH.indexOf(NOTE('e157-disclaimer-wealth')), '财富报告声明在坐标卡之后');
-  assert.ok(WEALTH.includes("import { resT } from '../lib/resonanceI18n.mjs';"), '财富页引渡字典');
+  assert.ok(WEALTH.includes("import { resT, splitReopenLabel } from '../lib/resonanceI18n.mjs';"), '财富页引渡字典');   // 🔴 后继化 E162-刀二：同源合并 import（折叠条文案 splitReopenLabel）
   assert.equal((APP.match(/data-testid="e157-disclaimer-/g) || []).length + (WEALTH.match(/data-testid="e157-disclaimer-/g) || []).length, 3, '恰三处');
   // 样式：12px / 浅香槟灰 / 宽松行高 / anywhere / 泰语 1.55 / 零隐藏花招
   const rule = APP_CSS.slice(APP_CSS.indexOf('.ks-compliance-note,'));
@@ -272,7 +272,7 @@ test('E157-5 三处 compliance_disclaimer_short 常驻（输入页主按钮下 /
 });
 
 /* ═══════ 六 · 零越界：付费流 / 定价 / E158 封存 ═══════ */
-test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独立对话窗（🔴 后继化 E161：支付回跳零点击自动生成已奉军令解封执行 ⇒ 封存守卫顺延 e162）', async () => {
+test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独立对话窗（🔴 后继化 E161/E162：封存守卫顺延 e163）', async () => {
   const SB = await mod('web/src/lib/sandboxCheckout.mjs');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_once, '$4.99', '沙盒一次解锁 $4.99 不变：' + JSON.stringify(SB.SANDBOX_PLAN_PRICE));
   // 🔴 后继化（E158-刀五）：月/年报命名三场景走字典；价格永驻
@@ -284,7 +284,8 @@ test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独�
   assert.ok(SERVER.includes("success_url: successUrl || defaultSuccess,"), 'create-checkout 成功回跳复原（E159 未动）');
   // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
   // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
-  for (const bad of ["'/resonance'", '/invite/', 'e162', 'E162']) {
+  // 🔴 后继化（E162 实施于「商业化终局架构与全站体验收口」军令 2026-12-03；下一役封存窗 e162→e163）
+  for (const bad of ["'/resonance'", '/invite/', 'e163', 'E163']) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }

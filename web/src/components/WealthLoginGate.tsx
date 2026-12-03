@@ -17,7 +17,8 @@ export type WealthGatePlan =
   | 'all_pass_monthly'   // 🆕 E129-刀五（补漏 E131）：$9.99 全通月订登录门可承接
   | 'all_pass_yearly'
   | 'wealth_monthly_report'
-  | 'wealth_yearly_report';
+  | 'wealth_yearly_report'
+  | 'single_report' | 'resonance_bundle_3' | 'kindred_pass_monthly' | 'kindred_vip_annual'; // ✦ E162-刀一：四档核心 SKU
 
 interface WealthLoginGateProps {
   lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';

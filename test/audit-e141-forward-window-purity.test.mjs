@@ -90,28 +90,26 @@ test('E141-03 倒退形态绝迹（源锚）：_compatSolarWindow 体内无回�
   assert.equal(ADV, ADV_MIRROR, 'ai-advisor.js 双镜像失同步（E141 改动必须双写）');
 });
 
-test('E141-04 副标题纯净化（军令断言 3 前半）：zh 钦定文案；th/vi 分支零英文词', () => {
-  // zh 钦定文案
-  assert.ok(APP.includes('基于您的太阳返照盘生成，推演未来12个月的命运蓝图'), 'zh 副标题军令钦定文案缺失');
-  const iZh = APP.indexOf("lang === 'zh' ? '基于您的太阳返照盘");
-  assert.ok(iZh > 0, 'zh 副标题分支定位失败');
-  // 副标题整行切片（单行三元链）
-  const lineStart = APP.lastIndexOf('\n', iZh) + 1;
-  const lineEnd = APP.indexOf('\n', iZh);
-  const subLine = APP.slice(lineStart, lineEnd);
-  assert.ok(!subLine.includes('Solar Return（太阳返照日）'), 'zh 副标题 Solar Return 英文残留必须清除');
-  // th 分支纯语化（原内嵌 Solar Return 英文词）
-  const thBranch = subLine.slice(subLine.indexOf("'อิงจาก"), subLine.indexOf("' : 'Dựa"));
-  assert.ok(thBranch.length > 10, 'th 副标题分支定位失败');
-  assert.ok(!/[A-Za-z]/.test(thBranch.replace(/\\u[0-9a-fA-F]{4}/g, '')), 'th 副标题分支残留拉丁字母词（须纯泰语）');
-  // vi 分支纯语化（越南语本为拉丁字母语种——断言改扫英文残留词 Solar Return）
-  const viBranch = subLine.slice(subLine.indexOf("'Dựa"), subLine.lastIndexOf("'"));
-  assert.ok(viBranch.length > 10, 'vi 副标题分支定位失败');
-  assert.ok(!viBranch.includes('Solar Return'), 'vi 副标题分支残留 Solar Return 英文词（须纯越南语）');
+test('E141-04 副标题纯净化（军令断言 3 前半）：zh 钦定文案；th/vi 分支零英文词', async () => {
+  // 🔴 后继化 E162-刀五：年鉴副标题迁六语字典单源 almanac_card_subtitle（去「太阳返照盘」单盘语系）
+  const I162 = await import(new URL('../lib/i18n/e162I18n.mjs', import.meta.url).href);
+  const ZH_SUB = '基于双盘流月行运与易经卦象，推演未来 12 个月关系节律';
+  assert.equal(I162.e162T('almanac_card_subtitle', 'zh'), ZH_SUB, 'zh 副标题字典真值');
+  assert.ok(APP.includes("{e162T('almanac_card_subtitle', lang)}"), 'zh 副标题字典消费缺失');
+  const iZh = APP.indexOf('data-testid="e158-almanac">');
+  assert.ok(iZh > 0, '年鉴区定位失败');
+  const subLine = APP.slice(iZh, APP.indexOf('ks-report-cursor', iZh));
+  assert.ok(!subLine.includes('太阳返照盘') && !subLine.includes('Solar Return（太阳返照日）'), 'zh 副标题太阳返照残留必须清除');
+  const thBranch = I162.e162T('almanac_card_subtitle', 'th');
+  assert.ok(thBranch.length > 10, 'th 副标题缺失');
+  assert.ok(!/[A-Za-z]/.test(thBranch), 'th 副标题残留拉丁字母词（须纯泰语）');
+  const viBranch = I162.e162T('almanac_card_subtitle', 'vi');
+  assert.ok(viBranch.length > 10, 'vi 副标题缺失');
+  assert.ok(!viBranch.includes('Solar Return'), 'vi 副标题残留 Solar Return 英文词（须纯越南语）');
   // dist 实证（E141 新文案入包、旧文案归零）
   assert.ok(DIST_FILES.length >= 1, 'dist index bundle 缺失');
   const dist = DIST_FILES.map(f => fs.readFileSync(path.join(ROOT, 'web/dist/assets', f), 'utf8')).join('');
-  assert.ok(dist.includes('基于您的太阳返照盘生成，推演未来12个月的命运蓝图'), 'dist 未含 zh 副标题钦定新文案');
+  assert.ok(dist.includes('基于双盘流月行运与易经卦象，推演未来 12 个月关系节律'), 'dist 未含 zh 副标题钦定新文案');   // 🔴 后继化 E162-刀五
   assert.ok(!dist.includes('Solar Return（太阳返照日）'), 'dist 仍含 zh 副标题旧英文残留');
 });
 
@@ -176,7 +174,7 @@ test('E141-07 财富年报零改动守恒：财年 7 月范式（V483）原样�
   assert.ok(!SERVER.includes('太阳返照年以您诞生日所在月份'), '旧生日锚注文案必须退役');
 });
 
-test('E141-08 链位与插链：111 总段（110 node＋python 链尾；E143 插链后继化）；e141 紧居 e140 后', () => {
+test('E141-08 链位与插链：111 总段（110 node＋python 链尾；E143 插链后继化）；e141 紧居 e140 后', async () => {
   const script = String(PKG.scripts['test:astro'] || '');
   assert.ok(script.length > 100, 'test:astro 脚本缺失');
   const chain = script.split('&&').map(s => s.trim()).filter(Boolean);
@@ -190,8 +188,8 @@ test('E141-08 链位与插链：111 总段（110 node＋python 链尾；E143 插
   assert.ok(i140 > 0 && i141 === i140 + 1, 'e141 须紧居 e140 之后（版本序铁律）');
   assert.ok(i40 > i141, 'e40-compat 须恒居 node 链尾（e141 不得插其后）');
   // 总段计数（含 python 尾）＝111（E143 插链后继化）
-  assert.equal(all.length, 128, `链总段必须为 115（E147 插链后继化；实际 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(all.length, 129, `链总段必须为 115（E147 插链后继化；实际 ${all.length}）`);   // 🔴 后继化（E162 入编）：128→129
   const nodeOnly = all.filter(s => !/python/.test(s));
-  assert.equal(nodeOnly.length, 127, `node-only 段必须为 114（E146 插链后继化；实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→127
+  assert.equal(nodeOnly.length, 128, `node-only 段必须为 114（E146 插链后继化；实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129
   assert.ok(/python/.test(all[all.length - 1]), 'python 段须恒为总链尾');
 });

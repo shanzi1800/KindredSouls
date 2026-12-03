@@ -190,7 +190,7 @@ describe('V490b 源码契约', () => {
     const m = streamTestSrc.match(/const\s+MIN_CACHE_VER\s*=\s*(\d+)/);
     assert.ok(m, '未找到 MIN_CACHE_VER 基线');
     const min = Number(m[1]);
-    const vers = [...serverCode.matchAll(/const\s+\w*[Cc]acheKey\s*=\s*`wealth:v(\d+)/g)].map((x) => Number(x[1]));
+    const vers = [...serverCode.matchAll(/(?:const|let)\s+\w*[Cc]acheKey\s*=\s*`wealth:v(\d+)/g)].map((x) => Number(x[1]));
     assert.ok(vers.length >= 3, `缓存键赋值点数量异常: ${vers.length}`);
     for (const v of vers) assert.ok(v >= min, `缓存版本 v${v} 低于基线 v${min}（入参契约变更后忘了 bump）`);
   });
@@ -402,7 +402,7 @@ describe('V490b 注入缺陷自测', () => {
   test('【注入】缓存版本退回低于基线 → 判据⑫ 必须红', () => {
     const min = Number(streamTestSrc.match(/const\s+MIN_CACHE_VER\s*=\s*(\d+)/)[1]);
     const degraded = serverCode.replace(/const\s+\w*[Cc]acheKey\s*=\s*`wealth:v\d+/, 'const cacheKey = `wealth:v480');
-    const vers = [...degraded.matchAll(/const\s+\w*[Cc]acheKey\s*=\s*`wealth:v(\d+)/g)].map((x) => Number(x[1]));
+    const vers = [...degraded.matchAll(/(?:const|let)\s+\w*[Cc]acheKey\s*=\s*`wealth:v(\d+)/g)].map((x) => Number(x[1]));
     assert.ok(vers.some((v) => v < min), '闸门失效：低于基线的版本未被识别');
   });
 });

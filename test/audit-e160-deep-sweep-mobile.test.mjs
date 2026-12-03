@@ -284,7 +284,7 @@ test('E160-6b 刀二 · 沙盒付讫落名单三把钥匙（真页 D 段血训�
   assert.ok(CASHIER.includes("sandboxChartSigFromSearch(((req.url || '').split('?')[1]) || '')"), '收银台缺 chart_sig 直取');
   assert.ok(CASHIER.includes("wealthChartSigFromSearch(window.location.search)"), 'e131 签名源①须保留');
   assert.ok(CASHIER.includes("sandboxSceneFromSearch(((req.url || '').split('?')[1]) || ''),"), '收银台缺场景回传');
-  assert.ok(CASHIER.includes('buildSandboxCompleteRequest(req.plan, _e131Sig, _e148Combo),'), '收银台请求构造须保留双签名');
+  assert.ok(CASHIER.includes('buildSandboxCompleteRequest(e162Plan, _e131Sig, _e148Combo),'), '收银台请求构造须保留双签名');   // 🔴 后继化 E162-刀一/刀八：收银台四档切换 ⇒ 当前档 e162Plan（缺省＝req.plan）
   // 服务端：complete 读 body.scene 随事件 metadata 透传；webhook 按「签名#场景」落名单
   const comp = between(SERVER, "app.post('/api/sandbox/complete'", "app.post('/api/sandbox/redeem'");
   assert.ok(comp.includes('await _sandboxDispatch(req, plan, who.userId, who.email, _e131ChartSig, _e148ComboSig)'), 'complete 未透传双签名');
@@ -322,7 +322,7 @@ test('E160-8 刀三 · AI 调用次数 === 0：两条深报管线均先读缓存
   const hitScene = scene.indexOf('return res.json({ insight: cachedRows[0].insight, cached: true });');
   const aiScene = scene.indexOf('await callAI(');
   assert.ok(hitScene !== -1 && aiScene !== -1 && hitScene < aiScene, '场景分支：HIT return 必须先于 callAI');
-  assert.ok(scene.includes('|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}`'), '场景缓存键未换版 e160v4_');
+  assert.ok(scene.includes("|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}${reportType === 'yearly' ? '|e162seal' : ''}`"), '场景缓存键未换版 e160v4_');   // 🔴 后继化 E162-刀五：年报键尾 |e162seal
   assert.ok(scene.includes('.insight.trim().length >= 200'), '复读守卫（≥200 字符）丢失');
   // 旧逻辑分支（情爱）
   const legacy = between(SERVER, '// ── 普通合盘洞察(旧逻辑)──', '// ── DeepSeek 直连,失败自动切 Gemini 免费层 ──');
@@ -549,8 +549,8 @@ test('E160-15 【链位自保】闸门挂入 test:astro 且不顶飞收口位（
 });
 
 /* ═══════ 九 · 封存守卫 ═══════ */
-test('E160-封存守卫：下一役标识 e162/E162 落盘前不得出现（E162 落盘时把本守卫改为 e163）', () => {
-  for (const bad of ['e162', 'E162']) {
+test('E160-封存守卫：下一役标识 e163/E163 落盘前不得出现（🔴 后继化 E162 已立项：e162→e163）', () => {
+  for (const bad of ['e163', 'E163']) {
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }

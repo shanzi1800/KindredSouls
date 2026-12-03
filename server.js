@@ -496,6 +496,12 @@ import { buildSceneOverlay, washSceneReport, normalizeOverlayScene, sanitizeDisp
 import { sceneIchingLockLines } from './lib/resonance/resonancePrompt.mjs';
 import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/resonance/resonancePrompt.mjs';
 import { buildRomanceOnceOverlay, romanceSectionMissing, romanceForbiddenHits, romanceWash, ROMANCE_ONCE_CACHE_VER, ROMANCE_ONCE_MIN_LEN } from './lib/resonance/romanceOnceI18n.mjs';  // 💞 E161.5-刀二/三/四：情爱四章节深报（六语标题真源＋去凶锁＋缓存升版）  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
+// 🛍️ E162（主公军令 2026-12-03）：四档定价 × 配额账本 × 双轨年报封卷 × Stripe Live 预埋（纯核在 lib/commercial）
+import { E162_SKUS, E162_SKU_IDS, E162_RETIRED_PLANS, e162ResolveSku, e162TierOf, e162ReportAccess, e162RequiredSku, e162MergeGrant, e162CompatKey } from './lib/commercial/e162Kernel.mjs';
+import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX } from './lib/commercial/e162Quota.mjs';
+import { e162PairSealPeriod, e162PairSealState, e162PairSealKey, e162WealthFy, e162WealthFyKey, e162WealthFyDecision, e162FyQuarterOf, e162WealthComplianceHits, e162WealthWash, E162_FY_QUARTERS } from './lib/commercial/e162AnnualLock.mjs';
+import { e162StripePriceId, e162StripeMode, buildE162StripeWebhookHandler, createEventDedupe, e162WebhookReduce, e162TierPayload } from './lib/commercial/e162Stripe.mjs';
+import { e162T } from './lib/i18n/e162I18n.mjs';
 
 // ─────────────────────────────────────────────────────────
 // 🛠️ V332-fix: StringDecoder 字节级安全分块
@@ -13609,6 +13615,8 @@ ${HT_RP.trap}
       vi: `\n\n⛔ [MANDATORY HEADER - DO NOT CHANGE, COPY VERBATIM]:\nThe user's Natal Sun Sign is ${natalSunFallback} (Swiss Ephemeris, birth date ${birthDate}).\nYOUR HEADER MUST use exactly:\n🌌 Bảng Vận Niên: ${natalSunFallback} · Năm Cách Mạng Mặt Trời\n🗝️ Mã Bản Đồ Sao Chính: ${NATAL_CODE.vi}\nAll 'O child of X' MUST use ${natalSunFallback} - NEVER other signs.${NO_RISING.vi}\nIf header contains wrong Sun/Moon Sign, generation will be REJECTED!`,
     };
     yearlySystem += (HE_MAP[lang] || HE_MAP.en);
+    // ✦ E162-刀六：显式澳洲四财季 ＋ 合规语系锁（＋ 跨年窗过渡指引，由 meta.e162_rollover 触发）
+    yearlySystem += e162WealthFyPromptBlock(lang, astroMatrix && astroMatrix.meta && astroMatrix.meta.report_window, !!(astroMatrix && astroMatrix.meta && astroMatrix.meta.e162_rollover));
 
     // 🛡️ V483: 火星 Transit 硬编码事实表**只对 FY2026(2026-07 ~ 2027-06) 成立**。
     //   病根: 原表写死在 Prompt 里、不随财年变化 —— 一旦财年滚动到 2027-07 起，
@@ -13746,7 +13754,7 @@ function buildCompatibilityReportPrompt(d1, d2, lang, reportType, extras) {
 // 🔴 E88-②（主公军令 2026-10-26）：姻缘年报「五大章节」长卷 prompt
 //   病根：E39-B 四段骨架月报/年报共用——systemPrompt 限「4 段、每段 2-3 句、
 //   总不超 200 词」⇒ $29.99 年报内容近零（主公线上实测实锤）。军令：年报完整
-//   交付 5 大章节长篇（Solar Return 总括 / 12 月全景 / 四大维度 / 三大十字
+//   交付 5 大章节长篇（年度双盘星轨总括 / 12 月全景 / 四大维度 / 三大十字
 //   路口 / 易经流年卦）。
 //   🔴 铁律（沿袭 E39）：时间轴一律 buildCompatTimeContext 现算——本模板零固定
 //      年月字面量（闸门 B 剥注释扫描口径不变）；评分/星座/塔罗/双盘真值全部
@@ -13765,42 +13773,42 @@ const _E88_YEARLY_LANG_LOCK = Object.freeze({
 
 const _E88_YEARLY_CHAPTERS = Object.freeze({
   zh: Object.freeze([
-    '第一章 · 太阳返照盘：宇宙天机总括',
+    '第一章 · 年度双盘星轨总括：宇宙天机总括',
     '第二章 · 未来12个月流年月度演变全景',
     '第三章 · 双人关系四大硬核维度推演',
     '第四章 · 全年三大命运十字路口',
     '第五章 · 易经流年大卦与年度开运调频指南',
   ]),
   en: Object.freeze([
-    'Chapter 1 · Solar Return: The Cosmic Overview',
+    'Chapter 1 · Annual Dual-Chart Star Track: The Cosmic Overview',
     'Chapter 2 · The 12-Month Monthly Evolution Panorama',
     'Chapter 3 · Four Hard-Core Relationship Dimensions',
     'Chapter 4 · Three Destiny Crossroads of the Year',
     'Chapter 5 · I Ching Annual Hexagram & Luck Tuning Guide',
   ]),
   es: Object.freeze([
-    'Capítulo 1 · Retorno Solar: Panorama Cósmico',
+    'Capítulo 1 · Trayectoria Estelar Anual de las Dos Cartas: Panorama Cósmico',
     'Capítulo 2 · Panorama de Evolución Mensual de 12 Meses',
     'Capítulo 3 · Cuatro Dimensiones Duras de la Relación',
     'Capítulo 4 · Tres Encrucijadas del Destino del Año',
     'Capítulo 5 · Hexagrama Anual del I Ching y Guía de Sintonía',
   ]),
   fr: Object.freeze([
-    'Chapitre 1 · Retour Solaire : Le Panorama Cosmique',
+    'Chapitre 1 · Trajectoire Stellaire Annuelle des Deux Thèmes : Le Panorama Cosmique',
     'Chapitre 2 · Panorama de l’Évolution Mensuelle sur 12 Mois',
     'Chapitre 3 · Quatre Dimensions Dures de la Relation',
     'Chapitre 4 · Trois Carrefours du Destin de l’Année',
     'Chapitre 5 · Hexagramme Annuel du I Ching et Guide d’Accordage',
   ]),
   th: Object.freeze([
-    'บทที่ 1 · Solar Return: ภาพรวมจักรวาล',
+    'บทที่ 1 · วงโคจรดาวประจำปีของสองแผนภูมิ: ภาพรวมจักรวาล',
     'บทที่ 2 · พาโนรามา 12 เดือนแห่งการหมุนเวียนรายเดือน',
     'บทที่ 3 · สี่มิติหลักของความสัมพันธ์',
     'บทที่ 4 · สามทางแยกแห่งโชคชะตาของปี',
     'บทที่ 5 · ยี่จิงรายปีและคู่มือปรับคลื่นดวง',
   ]),
   vi: Object.freeze([
-    'Chương 1 · Solar Return: Toàn Cảnh Vũ Trụ',
+    'Chương 1 · Quỹ Đạo Sao Năm của Hai Lá Số: Toàn Cảnh Vũ Trụ',
     'Chương 2 · Toàn Cảnh Tiến Hóa 12 Tháng',
     'Chương 3 · Bốn Chiều Khía Căn Bản của Mối Quan Hệ',
     'Chương 4 · Ba Ngã Rẽ Số Phận của Năm',
@@ -13943,7 +13951,7 @@ function buildCompatYearlyFiveChapterPrompt(d1, d2, lang, extras) {
   // 🔴 E108-刀二（主公军令 2026-11-01）：第二章季度区间硬约束——根治「第4季度 7月-10月」
   //   历法算术溢出（4 个月跨度＝窗口外第 13 月硬伤）。四季严格各 3 个月、自窗口
   //   首月起算：Q1=第1~3月、Q2=第4~6月、Q3=第7~9月、Q4=第10~12月；窗口末月之后
-  //   ＝下一太阳返照年首月（至多第五章新岁交接一句收束，第二章绝无第 13 月）。
+  //   ＝下一年度周期首月（至多第五章新岁交接一句收束，第二章绝无第 13 月）。
   //   区间标签六语渲染、窗口相对现算（VM 抽取消费者铁律：常量置函数体内）。
   const _e108MonL = {
     en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -13964,7 +13972,7 @@ function buildCompatYearlyFiveChapterPrompt(d1, d2, lang, extras) {
     return `${_e108MLbl(a)}—${_e108MLbl(b)}`;
   };
   const _e108Q = [0, 1, 2, 3].map(_e108QRange);
-  const _e108M13 = _e108MLbl(12); // 窗口外第 13 月＝下一太阳返照年首月
+  const _e108M13 = _e108MLbl(12); // 窗口外第 13 月＝下一年度周期首月
   // 🔴 E94-④（主公军令 2026-10-26）：①第二章 Q1~Q4 季度基调词表——与月报构造器
   //   buildCompatMonthlyFourModulePrompt 内 _e94Tone 逐字同源（单一措辞真源 ⇒ 宏微必然咬合）；
   //   ②塔罗年度灵魂原型牌跨卷串联句（与月报第 10 条互为回响）。
@@ -13986,14 +13994,16 @@ function buildCompatYearlyFiveChapterPrompt(d1, d2, lang, extras) {
     '[ANNUAL REPORT CONTRACT — MANDATORY]',
     `1. Write EXACTLY 5 chapters, in order, each starting with the exact title line: ${ch[0]} / ${ch[1]} / ${ch[2]} / ${ch[3]} / ${ch[4]}.`,
     '1a. Immediately below the Chapter 2 title line, output VERBATIM (one line, do not paraphrase, do not translate, do not omit) the energy-anchor note line provided in the user prompt.',
-    '2. Chapter 1 (600+ words): Solar Return overview — the year\'s keynote, core conclusion, and a relationship-axis score (0-100) with one-line justification.',
+    '2. Chapter 1 (600+ words): annual dual-chart star-track overview — read the pair\'s two natal charts together as one shared year (never as a single-chart solar return), give the year\'s keynote, core conclusion, and a relationship-axis score (0-100) with one-line justification.',
     '3. Chapter 2 (900+ words): the full 12-month panorama — the 12 months run strictly from the FIRST month of the given forward time window (the natural month right after the unlock month) through 12 consecutive months; analyze quarter by quarter (Q1 to Q4, 3 months each), give the rise-and-fall rhythm across the 12 months, and end with one lucky keyword + one caution keyword for EVERY month.',
     // 🔴 E141-六语单语纯净锁（主公军令 2026-11-16）：中文正文严禁 caution/Solar Return 等
     //   英文单词串码——月度成对标签六语钦定；原始 Markdown 三连星号禁令（输出侧
     //   另有 _e141ZhPurityWash 正则兜底清洗）。
     '3b. [MONOLINGUAL PURITY — MANDATORY] The report body must contain ONLY the language locked in the system instruction — NEVER let any English word (e.g. caution, Solar Return) leak into a non-English body, and NEVER output raw Markdown emphasis markers (*** or **). The monthly paired labels must be native-language, verbatim: zh 「幸运关键词」＋「避坑关键词」; en lucky keyword + caution keyword; es «palabra clave de suerte» + «palabra clave de precaución»; fr «mot-clé chance» + «mot-clé de vigilance»; th "คีย์เวิร์ดโชคลาภ" + "คีย์เวิร์ดเฝ้าระวัง"; vi "từ khóa may mắn" + "từ khóa phòng tránh".',
+    // ✦ E162-刀五（主公军令 2026-12-03）：双盘语系锁——年报为双人合盘，正文严禁单盘「太阳返照盘」语系
+    '3c. [DUAL-CHART VOCAB — MANDATORY] This is a TWO-PERSON compatibility annual report built from both partners\' natal charts read together. Speak of the year only through the annual dual-chart star track (the pair\'s two charts as one shared year). NEVER use single-chart solar-return vocabulary anywhere in the body — never write "solar return chart", "Solar Return", "retorno solar", "retour solaire" or their equivalents in any language — and never present either partner\'s chart alone as the basis of the year.',
     // 🛡️ E108-刀二：季度历法硬约束——四季严格各 3 个月、区间逐字声明、第 13 月禁令
-    `3a. [QUARTER CALENDAR — strict 12-month quarters, MANDATORY] Chapter 2 divides the time window into EXACTLY four quarters of 3 months each, counted from the FIRST month of the window: Q1 (window months 1-3) = ${_e108Q[0]}; Q2 (window months 4-6) = ${_e108Q[1]}; Q3 (window months 7-9) = ${_e108Q[2]}; Q4 (window months 10-12) = ${_e108Q[3]}. When introducing each quarter, state its month range exactly as given here. NEVER let any quarter spill into a 4th month, and NEVER name any month outside the window: ${_e108M13} already belongs to the NEXT solar-return year — it may be mentioned only once in Chapter 5 as a new-year handover blessing, never inside Chapter 2. The whole report covers exactly 12 months — there is no 13th month.`,
+    `3a. [QUARTER CALENDAR — strict 12-month quarters, MANDATORY] Chapter 2 divides the time window into EXACTLY four quarters of 3 months each, counted from the FIRST month of the window: Q1 (window months 1-3) = ${_e108Q[0]}; Q2 (window months 4-6) = ${_e108Q[1]}; Q3 (window months 7-9) = ${_e108Q[2]}; Q4 (window months 10-12) = ${_e108Q[3]}. When introducing each quarter, state its month range exactly as given here. NEVER let any quarter spill into a 4th month, and NEVER name any month outside the window: ${_e108M13} already belongs to the NEXT annual cycle — it may be mentioned only once in Chapter 5 as a new-year handover blessing, never inside Chapter 2. The whole report covers exactly 12 months — there is no 13th month.`,
     '4. Chapter 3 (900+ words): four hard-core dimensions, one sub-section each — ① daily communication & mental rapport, ② intimacy & attraction fluctuations, ③ material reality & family tests, ④ fated bond & soul growth.',
     '5. Chapter 4 (600+ words): exactly THREE destiny crossroads of the year — each with a concrete month range (derived from the given time window), the trigger of conflict, and the breakthrough secret.',
     '6. Chapter 5 (600+ words): the I Ching annual hexagram reading — use the EXACT hexagram given in the data lock (its number and name are sole truth; NEVER invent, rename, or translate a hexagram by yourself) and a year-round luck-tuning guide (color / direction / ritual-free daily practices only).',
@@ -14833,7 +14843,23 @@ const STRIPE_PRICE_MAP = {
   //    STRIPE_PRICE_TAROT_DAILY env（未配置 ⇒ PENDING 占位 ⇒ create-checkout live
   //    路径友好 400 优雅降级，绝不携占位价下单；沙盒态凭 plan 键即售同链）。
   tarot_daily_once:      process.env.STRIPE_PRICE_TAROT_DAILY || 'price_E148TarotDailyPENDING',  // $1.99 今日塔罗
+  // 🛍️ E162-刀八（主公军令 2026-12-03）：四档核心 SKU 的 Stripe Live Price ID 走环境变量
+  //    （STRIPE_PRICE_SINGLE_499 / STRIPE_PRICE_BUNDLE_999 / STRIPE_PRICE_PASS_MONTHLY_1999 /
+  //    STRIPE_PRICE_VIP_ANNUAL_11999）；未配置 ⇒ PENDING 占位 ⇒ create-checkout live 路径友好 400，
+  //    绝不携占位价下单；沙盒态凭 plan 键即售同链。上方旧档位保留仅作历史对账，E162 起一律退役停售。
+  single_report:          process.env.STRIPE_PRICE_SINGLE_499 || 'price_E162SinglePENDING',          // $4.99 单场景深报（或财富先天深报）
+  resonance_bundle_3:     process.env.STRIPE_PRICE_BUNDLE_999 || 'price_E162BundlePENDING',         // $9.99 同对三场景包
+  kindred_pass_monthly:   process.env.STRIPE_PRICE_PASS_MONTHLY_1999 || 'price_E162PassMonthlyPENDING', // $19.99/月 全站月卡
+  kindred_vip_annual:     process.env.STRIPE_PRICE_VIP_ANNUAL_11999 || 'price_E162VipAnnualPENDING',   // $119.99/年 VIP 全通
 };
+// 🛍️ E162-刀一：退役档位停售判定（旧零售/旧会员键 ⇒ create-checkout / 沙盒 complete / 券兑现一律 400 PLAN_RETIRED）
+function e162IsRetiredPlan(plan) {
+  return E162_RETIRED_PLANS.indexOf(String(plan == null ? '' : plan)) !== -1;
+}
+// 🛍️ E162-刀八：live 未配置真实 Price ID（占位 PENDING）⇒ 友好 400（同 E148 tarot 口径）
+function e162LivePriceUnconfigured(plan, priceId) {
+  return E162_SKU_IDS.indexOf(String(plan)) !== -1 && String(priceId).indexOf('PENDING') !== -1;
+}
 // ═══════════════════════════════════════════════════════════════
 // 🛍️ E24⑥（2026-10-07 军师开工令）：商业闭环上架闸门
 //   病根：付费三件套（webhook 落库 / 防重付 / 端点权益校验）只存在于
@@ -15639,6 +15665,19 @@ async function resolveWealthEntitlement(req, reportType) {
     const plans = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
     // 🛍️ E24⑥②：一并取 birth_date —— Solar Return 周期（年报死锁 / 缓存分层）的**唯一轴心**（圣经 §4）
     const userBirthDate = (Array.isArray(rows) && rows[0] && rows[0].birth_date) || null;
+    // 🛍️ E162-刀一（主公军令 2026-12-03）：财富域精准判权核接管——
+    //   VIP 年卡全通；全站月卡=深报＋月报（年报 VIP_ONLY 引导升级）；非会员只认「本盘精确锚定」的 single_report；
+    //   旧零售档（$2.99 月报/$29.99 年报）库内历史记录仅保留只读回看（replayOnly：未命中归档 ⇒ 402）。
+    const _e162WSig = wealthChartSigOf(body.birthDate, body.birthTime, body.lat, body.lon, body.tz);
+    const _e162WAcc = e162ReportAccess({ module: 'wealth', kind: reportType, plans, now: new Date(), chartSig: _e162WSig });
+    if (!_e162WAcc.ok) {
+      console.log('[E162] wealth access DENIED code=' + _e162WAcc.code + ' type=' + reportType);
+      return { ok: false, method: null, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate, e162: _e162WAcc };
+    }
+    if (_e162WAcc.replayOnly) return { ok: true, method: 'legacy_readonly', replayOnly: true, userId, plans, userBirthDate, e162: _e162WAcc };
+    if (_e162WAcc.method === 'kindred_pass_monthly' || _e162WAcc.method === 'kindred_vip_annual') {
+      return { ok: true, method: _e162WAcc.method, userId, plans, userBirthDate, e162: _e162WAcc };
+    }
     const method = wealthEntitledByType(plans, reportType, new Date());
     // 💳 E131-A（主公军令 2026-11-09）：once 档按盘隔离 —— 账号级 wealth_once 位
     //   只对「付讫时落库的盘签名」（wealth_once_charts 名单）放行；全通（年卡/月订）
@@ -15754,6 +15793,152 @@ const COMPAT_GUARD_MSG = {
 function compatGuardBody(code, extra) {
   return Object.assign({ success: false, error: COMPAT_GUARD_MSG[code] || code, code }, extra || {});
 }
+// 🛡️ E162-刀三：财富线「预检 → 生成 → 成稿落库后原子扣减」（零误扣：失败自然不扣；并发由原子函数兜底）
+async function e162Precheck(userId, sku, bucket, now) {
+  const store = e162LedgerStore();
+  const M = E162_QUOTA_MATRIX[sku];
+  const B = E162_BUCKETS[bucket];
+  if (!M || !B) return { ok: true, reason: 'NA' };
+  const monthRow = await store.read(userId, e162MonthKey(now)).catch(() => null);
+  const yearRow = B.yearLimit ? await store.read(userId, e162YearKey(now)).catch(() => null) : null;
+  const out = e162QuotaCheck({ sku, bucket, monthRow, yearRow, now });
+  if (out.reason === 'NOT_GRANTED') return Object.assign({ ok: false, softCapKey: 'quota_report_soft_cap' }, out);
+  return out;
+}
+async function e162Commit(userId, sku, bucket, now) {
+  return e162QuotaGuard({ userId, sku, bucket, now, hitCache: false });
+}
+// ✦ E162-刀六：财年窗透传（仅跨年窗滚入新财年时覆写；其余 ⇒ undefined ⇒ 星历核沿 V483 缺省财年）
+function e162FyWindow(wy) {
+  if (!wy || wy.mode !== 'vip' || !wy.rollover) return undefined;
+  return { startYear: Number(String(wy.fy.label).slice(2, 6)), startMonth: 7, months: 12, cycle: 'fiscal-jul-jun' };
+}
+// ✦ E162-刀六：财富年报 Prompt 显式澳洲四财季 ＋ 跨年窗过渡指引 ＋ 合规语系锁（六语）
+function e162WealthFyPromptBlock(lang, fw, rollover) {
+  const L = /^(zh|en|fr|es|th|vi)$/i.test(String(lang || '')) ? String(lang).toLowerCase() : 'en';
+  const qs = E162_FY_QUARTERS.map((q) => q.q + '=' + q.months.map((m) => (L === 'zh' ? m + '月' : 'M' + m)).join('/')).join('; ');
+  const win = fw ? (fw.start_key || fw.startKey || '') + ' ~ ' + (fw.end_key || fw.endKey || '') : '';
+  const t = {
+    zh: '⛔ [财年历法 — 强制] 本年报严格按澳洲财年编排（' + win + '），四财季固定为：' + qs + '。Q1 必为 7–9 月，严禁输出自然年 Q1（1–3 月）。',
+    en: '⛔ [FISCAL CALENDAR — MANDATORY] This annual report follows the Australian financial year (' + win + '). Quarters are fixed: ' + qs + '. Q1 is ALWAYS Jul–Sep; never output a calendar-year Q1 (Jan–Mar).',
+    fr: '⛔ [CALENDRIER FISCAL — OBLIGATOIRE] Ce rapport annuel suit l\'exercice financier australien (' + win + '). Trimestres fixes : ' + qs + '. Q1 = toujours juil.–sept. ; ne jamais écrire un Q1 calendaire (janv.–mars).',
+    es: '⛔ [CALENDARIO FISCAL — OBLIGATORIO] Este informe anual sigue el año fiscal australiano (' + win + '). Trimestres fijos: ' + qs + '. Q1 es SIEMPRE jul–sep; nunca escribas un Q1 de año natural (ene–mar).',
+    th: '⛔ [ปฏิทินปีงบประมาณ — บังคับ] รายงานประจำปีนี้เรียงตามปีงบประมาณออสเตรเลีย (' + win + ') ไตรมาสคงที่: ' + qs + ' โดย Q1 คือ ก.ค.–ก.ย. เท่านั้น ห้ามใช้ไตรมาสตามปีปฏิทิน (ม.ค.–มี.ค.)',
+    vi: '⛔ [LỊCH TÀI CHÍNH — BẮT BUỘC] Báo cáo năm tuân theo năm tài chính Úc (' + win + '). Các quý cố định: ' + qs + '. Q1 LUÔN là tháng 7–9; tuyệt đối không viết Q1 theo năm dương lịch (tháng 1–3).',
+  };
+  const roll = {
+    zh: '✦ [财年收官衔接过渡指引] 当前处于 5–6 月财年收官窗口：请以新财年蓝图为主体，并在开篇用一小节温和梳理本财年 5–6 月的收官节奏与新财年 7 月的衔接要点。',
+    en: '✦ [FY TRANSITION GUIDE] We are in the May–June fiscal closing window: anchor the blueprint on the upcoming financial year and open with a short, grounding section on closing out May–June and transitioning into July.',
+    fr: '✦ [GUIDE DE TRANSITION] Nous sommes dans la fenêtre de clôture mai–juin : ancrez le bilan sur le nouvel exercice et ouvrez par une courte section de transition vers juillet.',
+    es: '✦ [GUÍA DE TRANSICIÓN] Estamos en la ventana de cierre mayo–junio: ancla el mapa en el nuevo año fiscal y abre con una breve sección de transición hacia julio.',
+    th: '✦ [คำแนะนำช่วงรอยต่อ] ขณะนี้อยู่ในช่วงปิดปีงบ พ.ค.–มิ.ย. ให้ยึดแผนปีงบใหม่เป็นหลัก และเปิดด้วยบทสั้น ๆ เรื่องการปิดปีงบเดิมและเชื่อมเข้าสู่เดือนกรกฎาคม',
+    vi: '✦ [CHỈ DẪN CHUYỂN GIAO] Chúng ta đang trong cửa sổ quyết toán tháng 5–6: lấy năm tài chính mới làm trục chính, mở đầu bằng một đoạn ngắn về việc tất toán tháng 5–6 và chuyển sang tháng 7.',
+  };
+  const comp = {
+    zh: '⛔ [合规语系锁] 全文坚守「丰盛底色 × 财库坐标 × 节奏校准」轻奢语系；严禁出现「专业财富建议」「稳赚」「偏财暴发」「破财」「保证盈利」等无牌金融建议或旧算命红线表述；不承诺必然盈利、不给买卖投资指令。',
+    en: '⛔ [COMPLIANCE TONE LOCK] Keep the grounded-abundance register (abundance calibration × wealth-house coordinates × rhythm tuning). Never use: "professional financial advice", "guaranteed profit", "windfall", "lose money", "get rich quick". No profit promises, no buy/sell instructions.',
+    fr: '⛔ [VERROU DE TON — CONFORMITÉ] Garder le registre de l\'abondance ancrée. Interdit : « conseil financier professionnel », « profit garanti », « gains assurés », « perte d\'argent ». Aucune promesse de gain, aucune instruction d\'achat/vente.',
+    es: '⛔ [BLOQUEO DE TONO — CUMPLIMIENTO] Mantener el registro de abundancia centrada. Prohibido: «consejo financiero profesional», «ganancia garantizada», «perder dinero». Sin promesas de beneficios ni instrucciones de compra/venta.',
+    th: '⛔ [ล็อกน้ำเสียง — ปฏิบัติตามกฎ] รักษาภาษาแบบความสมบูรณ์ที่มั่นคง ห้ามใช้: "คำแนะนำการเงินระดับมืออาชีพ" "กำไรรับประกัน" "เสียเงิน" "รวยทันใจ" ไม่รับประกันผลกำไร และไม่ให้คำสั่งซื้อขาย',
+    vi: '⛔ [KHÓA GIỌNG VĂN — TUÂN THỦ] Giữ giọng điệu "dồi dào có nền tảng". Cấm: "tư vấn tài chính chuyên nghiệp", "lợi nhuận đảm bảo", "mất tiền", "phát tài đột ngột". Không hứa hẹn lợi nhuận, không ra lệnh mua/bán.',
+  };
+  return '\n\n' + t[L] + '\n' + comp[L] + (rollover ? '\n' + roll[L] : '');
+}
+
+// ✦ E162-刀五（主公军令 2026-12-03）：缘分年报封卷归档读取（annual_report_archives · 主公手工建表后生效）
+//   命中 ⇒ {insight, period_start, period_end, meta}；表缺席/无卷 ⇒ null（自然回落 Gate41 / 生成链，fail-soft）
+async function e162PairSealLookup({ userId, comboSig, scene, lang }) {
+  if (!userId || !comboSig) return null;
+  const sc = scene === 'business' || scene === 'friendship' ? scene : 'romance';
+  const out = await e162Rpc('e162_annual_archive_read', { p_user_id: userId, p_module: 'compat', p_pair_sig: comboSig, p_scene: sc, p_lang: String(lang || 'zh').slice(0, 2) });
+  if (out.reason === 'STORE_UNAVAILABLE') { e162LedgerWarn('annual_report_archives'); return null; }
+  if (!out.ok || !Array.isArray(out.data) || !out.data.length) return null;
+  const row = out.data[0];
+  if (!row || typeof row.insight !== 'string' || !row.insight) return null;
+  return { insight: row.insight, period_start: row.period_start, period_end: row.period_end, meta: row.meta || {} };
+}
+// ✦ E162-刀五：封卷归档写入（成稿落库 ⇒ 核销 1 次关系年报配额已由生成前闸完成；写失败 ⇒ 仅告警）
+async function e162PairSealArchive({ userId, comboSig, scene, lang, insight, period, meta }) {
+  if (!userId || !comboSig || !insight) return false;
+  const sc = scene === 'business' || scene === 'friendship' ? scene : 'romance';
+  const out = await e162Rpc('e162_annual_archive_upsert', {
+    p_user_id: userId, p_module: 'compat', p_pair_sig: comboSig, p_scene: sc, p_lang: String(lang || 'zh').slice(0, 2),
+    p_insight: insight, p_period_start: period.period_start, p_period_end: period.period_end, p_meta: meta || {},
+  });
+  if (out.reason === 'STORE_UNAVAILABLE') { e162LedgerWarn('annual_report_archives'); return false; }
+  return !!out.ok;
+}
+// ✦ E162-刀六：财富年报封卷读取/写入（键＝user_id:wealth_annual:FY{Y}_{Y+1}）
+async function e162WealthSealLookup(userId, lang, fyLabel) {
+  if (!userId || !fyLabel) return null;
+  const out = await e162Rpc('e162_annual_archive_read', { p_user_id: userId, p_module: 'wealth', p_pair_sig: null, p_scene: null, p_lang: String(lang || 'zh').slice(0, 2) });
+  if (out.reason === 'STORE_UNAVAILABLE') { e162LedgerWarn('annual_report_archives'); return null; }
+  if (!out.ok || !Array.isArray(out.data)) return null;
+  const row = out.data.find((r) => r && r.meta && r.meta.fy === fyLabel) || null;
+  return row && typeof row.insight === 'string' && row.insight ? { insight: row.insight, period_start: row.period_start, period_end: row.period_end, meta: row.meta || {} } : null;
+}
+async function e162WealthSealArchive({ userId, lang, insight, fy, meta }) {
+  if (!userId || !insight || !fy) return false;
+  const out = await e162Rpc('e162_annual_archive_upsert', {
+    p_user_id: userId, p_module: 'wealth', p_pair_sig: null, p_scene: null, p_lang: String(lang || 'zh').slice(0, 2),
+    p_insight: insight, p_period_start: fy.start, p_period_end: fy.end, p_meta: Object.assign({ fy: fy.label }, meta || {}),
+  });
+  if (out.reason === 'STORE_UNAVAILABLE') { e162LedgerWarn('annual_report_archives'); return false; }
+  return !!out.ok;
+}
+// ✦ E162-刀六：财富年报澳洲财年卷别上下文（VIP ⇒ 财年锁；5.1–6.30 跨年窗；旧档只读 ⇒ 原键原窗零变）
+function e162WealthYearlyCtx({ ent, plans, baseKey, now, earlyFy }) {
+  const nowD = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
+  const legacy = !!(ent && ent.replayOnly);
+  const vip = !!(ent && ent.e162 && ent.e162.tier === 'vip_annual');
+  const cur = e162WealthFy(nowD);
+  const genAt = plans && plans.yearly_wealth_report_generated_at ? Date.parse(plans.yearly_wealth_report_generated_at) : NaN;
+  const genInCurFy = Number.isFinite(genAt) && genAt >= Date.parse(cur.start + 'T00:00:00Z') && genAt <= Date.parse(cur.end + 'T23:59:59Z');
+  const dec = e162WealthFyDecision({ now: nowD, hasCurrentFy: genInCurFy });
+  if (legacy) return { mode: 'legacy', cacheKey: baseKey, since: null, locked: false, rollover: false, offerEarlyUnlock: false, fy: cur };
+  if (!vip) return { mode: 'na', cacheKey: baseKey, since: null, locked: false, rollover: false, offerEarlyUnlock: false, fy: cur };
+  // 「提前启封新财年蓝图」入口：显式 earlyFy ⇒ 主卷切到新财年
+  const primary = (earlyFy && dec.next) ? dec.next : dec.primary;
+  const rollover = dec.rollover || (earlyFy && dec.offerEarlyUnlock && primary.label === dec.next.label);
+  const since = (rollover ? cur.fyYear + '-05-01' : primary.start) + 'T00:00:00Z';
+  const genInVolume = Number.isFinite(genAt) && genAt >= Date.parse(since);
+  return {
+    mode: 'vip', cacheKey: baseKey + '|e162fy_' + primary.label, since, fy: primary,
+    locked: genInVolume && !(earlyFy && dec.offerEarlyUnlock),
+    rollover, offerEarlyUnlock: dec.offerEarlyUnlock && !(earlyFy && primary.label === dec.next.label),
+  };
+}
+
+// 🛡️ E162-刀三：$4.99 单次深报（reportType='compatibility' 通道）生成前配额闸
+//   · 匿名（沙盒 E99 零阻力）/ 无 Supabase ⇒ 放行；登录用户 ⇒ 精准判权后按 SKU 扣减 deep 1 次（报错回滚）
+//   · 🔴 live 态：登录但无权益 ⇒ 402 硬拒（「严禁仅做前端校验」）；沙盒态放行（测试闭环）
+async function e162OnceQuotaGuard(req, { scene, comboSig }) {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) return { ok: true, reason: 'ANONYMOUS' };
+  const SB_URL = process.env.SUPABASE_URL;
+  const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+  if (!SB_URL || !SB_KEY) return { ok: true, reason: 'NO_SUPABASE' };
+  try {
+    const u = await safeFetch(SB_URL + '/auth/v1/user', { headers: { Authorization: 'Bearer ' + token, apikey: process.env.SUPABASE_ANON_KEY || SB_KEY } });
+    if (!u.ok) return { ok: true, reason: 'INVALID_TOKEN' };
+    const { id: userId } = await u.json();
+    if (!userId) return { ok: true, reason: 'INVALID_TOKEN' };
+    const r = await safeFetch(SB_URL + '/rest/v1/user_profiles?user_id=eq.' + encodeURIComponent(userId) + '&select=paid_plans&limit=1',
+      { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    const rows = r.ok ? await r.json() : [];
+    const plans = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
+    const acc = e162ReportAccess({ module: 'compat', kind: 'once', plans, now: new Date(), comboSig, scene });
+    if (!acc.ok || acc.replayOnly) {
+      if (!isSandboxPaymentMode(process.env)) return { ok: false, hard: true, code: 'ENTITLEMENT_REQUIRED' };
+      return { ok: true, reason: 'SANDBOX_PATH' };
+    }
+    return await e162QuotaGuard({ userId, sku: acc.method, bucket: 'deep', now: new Date(), hitCache: false });
+  } catch (e) {
+    return { ok: true, reason: 'CHECK_ERROR_FAIL_OPEN' };
+  }
+}
+
 // ── 泛化权益解析（domain='wealth' 直接委托财富域解析器，保证单一真源）──
 async function resolveReportEntitlement(req, domain, reportType) {
   if (domain === 'wealth') return resolveWealthEntitlement(req, reportType);
@@ -15790,6 +15975,23 @@ async function resolveReportEntitlement(req, domain, reportType) {
     const rows = profRes.ok ? await profRes.json() : [];
     const plans = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
     const userBirthDate = (Array.isArray(rows) && rows[0] && rows[0].birth_date) || null;
+    // 🛍️ E162-刀一（主公军令 2026-12-03）：合婚域精准判权核接管——
+    //   未开通月卡/VIP 的用户：单次深报只认「双盘签名＋场景」精确锚定（single_report）或同对三场景包（resonance_bundle_3）；
+    //   全站月卡=深报＋月报（年报 VIP_ONLY）；VIP 全通；旧档历史记录仅只读回看。
+    const _e162Scene = compatSceneOf(body.scene);
+    const _e162Combo = _e148ResolveComboSig(body);
+    const _e162Acc = e162ReportAccess({
+      module: 'compat', kind: reportType === 'monthly' || reportType === 'yearly' ? reportType : 'once',
+      plans, now: new Date(), comboSig: _e162Combo, scene: _e162Scene,
+    });
+    if (!_e162Acc.ok) {
+      console.log('[E162] compat access DENIED code=' + _e162Acc.code + ' type=' + reportType + ' scene=' + _e162Scene);
+      return { ok: false, method: null, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate, e162: _e162Acc };
+    }
+    if (_e162Acc.replayOnly) return { ok: true, method: 'legacy_readonly', replayOnly: true, userId, plans, userBirthDate, e162: _e162Acc };
+    if (_e162Acc.method === 'kindred_pass_monthly' || _e162Acc.method === 'kindred_vip_annual' || _e162Acc.method === 'resonance_bundle_3') {
+      return { ok: true, method: _e162Acc.method, userId, plans, userBirthDate, e162: _e162Acc };
+    }
     const method = compatibilityEntitledByType(plans, reportType, new Date());
     // 🤝 E159-刀一：权益按「双盘签名 + 场景」隔离——月/年报查场景名单；once 名单按「签名#场景」比对
     const _e159Scene = compatSceneOf(body.scene);
@@ -15900,7 +16102,7 @@ function openCompatStream(res) {
 //      由 webhook 的权益片段构造 + 合并落库通路派发（唯一真源 ⇒ 切 live 时零改造）。
 //   🔴 铁律②：登录校验在本段内**自带**（不抽取 create-checkout ⇒ 不碰 24g B2b 的 status(401) 断言）。
 //   🔴 铁律③：不复用 create-checkout 内层局部常量（避免触其段窗口断言）。
-const SANDBOX_SUBSCRIPTION_PLANS = new Set(['star_monthly_vip', 'all_pass_yearly', 'all_pass_monthly']);
+const SANDBOX_SUBSCRIPTION_PLANS = new Set(['star_monthly_vip', 'all_pass_yearly', 'all_pass_monthly', 'kindred_pass_monthly', 'kindred_vip_annual']); // 🛍️ E162：新增两档订阅 SKU
 
 async function _sandboxResolveUser(req) {
   const SB_URL = process.env.SUPABASE_URL;
@@ -15951,7 +16153,7 @@ app.post('/api/sandbox/status', async (req, res) => {
   return res.json({
     sandbox: true,
     mode: PAYMENT_MODE_SANDBOX,
-    plans: Object.keys(STRIPE_PRICE_MAP),
+    plans: Object.keys(STRIPE_PRICE_MAP).filter((k) => !e162IsRetiredPlan(k)), // 🛍️ E162-刀一：只回在售档
     voucherCount: Object.keys(resolveVoucherTable(process.env)).length,
   });
 });
@@ -16031,6 +16233,14 @@ app.post('/api/sandbox/reset-purchase', async (req, res) => {
     delta.all_pass_expires_at = null;
     delta.all_pass_monthly_expires_at = null;
     delta.star_monthly_resets_at = null;
+    // 🛍️ E162-刀一/刀八：四档新 SKU 一并复位（三场景包名单 / 月卡 / VIP 位与到期）＋配额账本清零（表缺席静默）
+    delta.resonance_bundle_3 = false;
+    delta.resonance_bundle_pairs = [];
+    delta.kindred_pass_monthly = false;
+    delta.kindred_pass_monthly_expires_at = null;
+    delta.kindred_vip_annual = false;
+    delta.kindred_vip_annual_expires_at = null;
+    await e162Rpc('e162_ledger_reset', { p_user_id: who.userId });
     const w = await patchWealthPlans(who.userId, delta);
     console.log(`[E50] sandbox reset-purchase user=${String(who.userId).slice(0, 8)} ok=${w.ok !== false}`);
     return res.json({ success: w.ok !== false, sandbox: true, cleared });
@@ -16053,6 +16263,7 @@ app.post('/api/sandbox/complete', async (req, res) => {
       const rawPlanAnon = (req.body || {}).plan;
       const planAnon = normalizePlanId(rawPlanAnon);
       if (!STRIPE_PRICE_MAP[planAnon]) return res.status(400).json({ error: 'Unknown plan: ' + rawPlanAnon });
+      if (e162IsRetiredPlan(planAnon)) return res.status(400).json({ error: 'This plan has been retired', code: 'PLAN_RETIRED', retired: planAnon }); // 🛍️ E162-刀一
       console.log('[E99] sandbox anonymous complete (no user) plan:', planAnon);
       return res.json({ ok: true, sandbox: true, anonymous: true, plan: planAnon, sessionId: null, granted: true, webhook: { received: true, anonymous: true } });
     }
@@ -16061,6 +16272,7 @@ app.post('/api/sandbox/complete', async (req, res) => {
     const rawPlan = (req.body || {}).plan;
     const plan = normalizePlanId(rawPlan);
     if (!STRIPE_PRICE_MAP[plan]) return res.status(400).json({ error: 'Unknown plan: ' + rawPlan });
+    if (e162IsRetiredPlan(plan)) return res.status(400).json({ error: 'This plan has been retired', code: 'PLAN_RETIRED', retired: plan }); // 🛍️ E162-刀一
     // 💳 E131-A（主公军令 2026-11-09）：wealth_once 付讫按盘落库 —— 收银台上送
     //   当前测算盘签名（畸形 ⇒ '' ⇒ 维持账号级旧形态，fail-closed 不炸链）
     // 💳 E148-刀二（2026-11-19）：compatibility_once 付讫按盘落库 —— 双盘组合签名同通道
@@ -16085,6 +16297,7 @@ app.post('/api/sandbox/redeem', async (req, res) => {
     const v = resolveVoucher((req.body || {}).code, table, new Date());
     if (!v.ok) return res.status(400).json({ ok: false, reason: v.reason });
     if (!STRIPE_PRICE_MAP[v.plan]) return res.status(400).json({ ok: false, reason: 'plan_not_sellable' });
+    if (e162IsRetiredPlan(v.plan)) return res.status(400).json({ ok: false, reason: 'plan_retired', retired: v.plan }); // 🛍️ E162-刀一
     const out = await _sandboxDispatch(req, v.plan, who.userId, who.email);
     if (out.error) return res.status(out.error).json({ error: out.message, detail: out.detail });
     return res.json({ ok: true, sandbox: true, code: v.code, plan: v.plan, sessionId: out.sessionId, granted: out.received && !out.skipped, webhook: out.webhook });
@@ -16115,6 +16328,11 @@ app.post('/api/create-checkout', async (req, res) => {
     if (!priceId) {
       console.error('[create-checkout] Unknown plan:', rawPlan);
       return res.status(400).json({ error: 'Unknown plan: ' + rawPlan });
+    }
+    // 🛍️ E162-刀一：旧零售档 / 旧会员档一律退役停售（库内历史记录仅保留只读回看）
+    if (e162IsRetiredPlan(plan)) {
+      console.warn('[create-checkout] retired plan rejected:', plan);
+      return res.status(400).json({ error: 'This plan has been retired', code: 'PLAN_RETIRED', retired: plan });
     }
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'Supabase env missing' });
 
@@ -16194,6 +16412,11 @@ app.post('/api/create-checkout', async (req, res) => {
       console.warn('[create-checkout] tarot_daily_once live price not configured (set STRIPE_PRICE_TAROT_DAILY)');
       return res.status(400).json({ error: 'Tarot daily pricing is not configured yet. Please try again later.' });
     }
+    // 🛍️ E162-刀八：四档 SKU live Price ID 未配置 ⇒ 友好 400（绝不携 PENDING 占位价下单）
+    if (e162LivePriceUnconfigured(plan, priceId)) {
+      console.warn('[create-checkout] E162 sku live price not configured:', plan);
+      return res.status(400).json({ error: 'Pricing is not configured yet. Please try again later.', code: 'PRICE_NOT_CONFIGURED', plan });
+    }
 
     const stripe = await import('stripe').then(m => new m.default(process.env.STRIPE_SECRET_KEY));
 
@@ -16218,8 +16441,8 @@ app.post('/api/create-checkout', async (req, res) => {
     }
 
     // ⑤ 建会话 —— **必须带 metadata**（webhook 靠它写权益）
-    const SUBSCRIPTION_PLANS = new Set(['star_monthly_vip', 'all_pass_yearly', 'all_pass_monthly']);
-    const coversWealth = plan.startsWith('wealth_') || plan === 'star_monthly_vip' || plan === 'all_pass_yearly' || plan === 'all_pass_monthly';
+    const SUBSCRIPTION_PLANS = new Set(['star_monthly_vip', 'all_pass_yearly', 'all_pass_monthly', 'kindred_pass_monthly', 'kindred_vip_annual']); // 🛍️ E162：新增两档订阅 SKU
+    const coversWealth = plan.startsWith('wealth_') || plan === 'star_monthly_vip' || plan === 'all_pass_yearly' || plan === 'all_pass_monthly' || plan === 'kindred_pass_monthly' || plan === 'kindred_vip_annual' || (plan === 'single_report' && !!chartSig && !comboSig); // 🛍️ E162：会员档/财富单场景回跳落财富页
     const origin = req.headers.origin || 'https://kindredsouls.online';
     const defaultSuccess = `${origin}/wealth/report?payment=success&plan=${plan}`;
       const defaultCancel = `${origin}${coversWealth ? '/wealth/report?payment=cancelled' : '/?payment=cancelled'}`;
@@ -16299,7 +16522,35 @@ app.post('/api/tarot/daily', async (req, res) => {
 
     // ④ 权益判定（once 名单 / 会员日限 / 全局熔断）
     const now = new Date();
-    const ent = tarotDailyEntitlement(plans, chartSig, now, tarotScene); // 🤝 E159-刀一: 名单按「签名#场景」
+    // 🛍️ E162-刀一/刀三（主公军令 2026-12-03）：非会员今日塔罗锁——
+    //   月卡/VIP ⇒ 配额内免费（tarot 桶）；单次 $4.99 / 三场景包 ⇒ 首日塔罗 1/3 次（tarot 桶）；
+    //   旧 $1.99 名单 ⇒ 仅可复读同日已生成卷（replayOnly，不触发新生成）；其余 ⇒ TAROT_MEMBER_UPSELL。
+    //   零误扣：同日同盘缓存命中 ⇒ e162QuotaGate hitCache ⇒ 0 扣；生成报错 ⇒ release 回滚。
+    const _e162TTier = e162TierOf(plans, now);
+    const _e162TBundle = Array.isArray(plans.resonance_bundle_pairs) && plans.resonance_bundle_pairs.length > 0;
+    const _e162TSingle = plans.compatibility_once === true || plans.wealth_once === true || plans.resonance_bundle_3 === true;
+    const _e162TEntries = tarotDailyLogEntries(plans, tarotDailyDayKey(now));
+    const _e162TCached = _e162TEntries.some((e) => e.s === chartSig);
+    let _e162TGuard = null;
+    if (_e162TTier === 'free' && !_e162TBundle && !_e162TSingle) {
+      if (!(tarotDailyOnceChartListed(plans, chartSig, tarotScene) && _e162TCached)) {
+        console.log('[E162] tarot daily upsell user=' + String(userId).slice(0, 8) + ' (non-member, no single/bundle)');
+        return res.status(402).json({ error: 'TAROT_MEMBER_UPSELL', code: 'TAROT_MEMBER_UPSELL', method: null, upsell: 'tarot_member_upsell', requiredSku: 'single_report', message: e162T('tarot_member_upsell', lang) });
+      }
+    } else {
+      const _e162TSku = _e162TTier === 'vip_annual' ? 'kindred_vip_annual' : _e162TTier === 'pass_monthly' ? 'kindred_pass_monthly' : (_e162TBundle ? 'resonance_bundle_3' : 'single_report');
+      if (TAROT_DAILY_GLOBAL_CAP - _e162TEntries.length <= 0 && !_e162TCached) {
+        return res.status(429).json({ error: 'DAILY_GLOBAL_CAP', method: null, memberLimit: 0, memberUsed: 0, globalLeft: 0 });
+      }
+      _e162TGuard = await e162QuotaGuard({ userId, sku: _e162TSku, bucket: 'tarot', now, hitCache: _e162TCached });
+      if (!_e162TGuard.ok) {
+        console.log('[E162] tarot quota soft-cap user=' + String(userId).slice(0, 8) + ' sku=' + _e162TSku + ' reason=' + _e162TGuard.reason);
+        return res.status(403).json({ error: 'E162_QUOTA_SOFT_CAP', code: 'E162_QUOTA_SOFT_CAP', method: null, softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+      }
+    }
+    const ent = _e162TGuard
+      ? { ok: true, status: 200, reason: _e162TCached ? 'E162_TAROT_CACHED' : 'E162_TAROT_NEW', method: 'e162_quota', cached: _e162TCached, memberLimit: 0, memberUsed: 0, globalLeft: Math.max(0, TAROT_DAILY_GLOBAL_CAP - _e162TEntries.length - (_e162TCached ? 0 : 1)) } // 🤝 E159-刀一: 名单按「签名#场景」
+      : tarotDailyEntitlement(plans, chartSig, now, tarotScene); // 🤝 E159-刀一: 名单按「签名#场景」
     if (!ent.ok) {
       console.log(`[E148] tarot daily deny user=${String(userId).slice(0, 8)} reason=${ent.reason} memberUsed=${ent.memberUsed}/${ent.memberLimit}`);
       return res.status(ent.status).json({
@@ -16325,7 +16576,13 @@ app.post('/api/tarot/daily', async (req, res) => {
       const namesMod = await _e148TarotNamesCore();
       const nameL = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, lang) : null;
       const nameZh = namesMod.tarotCardName ? namesMod.tarotCardName(draw.id, 'zh') : null;
-      const reading = await _e148TarotDailyReading(draw, bd, lang, tarotScene, _e160PartnerBd);
+      let reading;
+      try {
+        reading = await _e148TarotDailyReading(draw, bd, lang, tarotScene, _e160PartnerBd);
+      } catch (e) {
+        if (_e162TGuard && typeof _e162TGuard.release === 'function') await _e162TGuard.release().catch(() => {}); // 🛡️ E162：生成报错 ⇒ 回滚不扣额度
+        throw e;
+      }
       out = {
         card: { id: draw.id, name: nameL, nameZh, reversed: draw.reversed },
         reading,
@@ -16441,6 +16698,105 @@ app.post('/api/sandbox/tester-status', async (req, res) => {
   return res.json({ sandbox: true, tester: isSandboxTesterEmail(who.email) });
 });
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 💳 E162-刀三/刀八（主公军令 2026-12-03）：配额账本 store（懒加载）＋ Stripe 订阅全周期事件处理器
+//   · 账本：Supabase RPC 原子函数（db/e162_pricing_quota_and_annual_locks.sql，主公手工执行）；
+//     表/函数缺席 ⇒ STORE_UNAVAILABLE ⇒ fail-open 放行并告警一次（绝不阻断付费用户交付）。
+//   · 订阅事件：invoice.paid（续费重置新月配额）/ customer.subscription.updated（月卡升 VIP 实时生效）/
+//     customer.subscription.deleted（到期回落 free，保留已买单次永久报告）；幂等去重（内存 LRU＋持久层双保险）。
+// ═══════════════════════════════════════════════════════════════════════════
+let _e162LedgerStore = null;
+let _e162LedgerWarned = false;
+function e162LedgerStore() {
+  if (_e162LedgerStore) return _e162LedgerStore;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  _e162LedgerStore = (url && key && typeof fetch === 'function')
+    ? createSupabaseLedgerStore((u, o) => fetch(u, o), url, key)
+    : createMemoryLedgerStore();
+  return _e162LedgerStore;
+}
+function e162LedgerWarn(reason) {
+  if (_e162LedgerWarned) return;
+  _e162LedgerWarned = true;
+  console.warn('[E162] quota ledger unavailable (' + reason + ') ⇒ fail-open; run db/e162_pricing_quota_and_annual_locks.sql in Supabase SQL Editor');
+}
+async function e162Rpc(fn, args) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key || typeof fetch !== 'function') return { ok: false, reason: 'NO_SUPABASE' };
+  try {
+    const r = await fetch(url + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+    });
+    if (!r.ok) { const t = await r.text().catch(() => ''); return { ok: false, reason: /PGRST202|does not exist/i.test(t) ? 'STORE_UNAVAILABLE' : 'RPC_ERROR', status: r.status }; }
+    return { ok: true, data: await r.json().catch(() => null) };
+  } catch (e) { return { ok: false, reason: 'RPC_ERROR', error: e && e.message }; }
+}
+async function _e162UpsertSubscription(userId, tier, status, periodStart, periodEnd, subscriptionId, customerId) {
+  if (!userId) return;
+  const out = await e162Rpc('e162_subscription_upsert', {
+    p_user_id: userId, p_tier: tier || 'free', p_status: status || 'active',
+    p_period_start: periodStart || null, p_period_end: periodEnd || null,
+    p_customer_id: customerId || null, p_subscription_id: subscriptionId || null,
+  });
+  if (out.reason === 'STORE_UNAVAILABLE') e162LedgerWarn('user_subscriptions');
+}
+/** 生成链配额闸（零误扣：hitCache ⇒ 0 扣；匿名/无 store ⇒ 放行；表缺席 ⇒ fail-open＋告警一次） */
+async function e162QuotaGuard(opts) {
+  const out = await e162QuotaGate(e162LedgerStore(), opts);
+  if (/FAIL_OPEN/.test(String(out.reason || ''))) e162LedgerWarn(String(out.reason));
+  return out;
+}
+const _e162EventDedupe = createEventDedupe(5000);
+/** E162 订阅事件动作执行器（grant / quota_reset / tier） */
+async function _e162ApplyAction(a) {
+  if (!a || !a.userId) return;
+  if (a.type === 'grant') {
+    const g = e162MergeGrant({}, a.sku, Object.assign({}, a.meta || {}, { now: a.now }));
+    // 读-合并-写走 patchWealthPlans 单源（合并语义在内）；此处只派发增量位
+    if (!g) return;
+    const SB_URL = process.env.SUPABASE_URL;
+    const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+    let cur = {};
+    try {
+      const r = await safeFetch(SB_URL + '/rest/v1/user_profiles?user_id=eq.' + encodeURIComponent(a.userId) + '&select=paid_plans',
+        { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+      const rows = r.ok ? await r.json() : [];
+      cur = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
+    } catch { /* 读失败 ⇒ 按空权益合并 */ }
+    const g2 = e162MergeGrant(cur, a.sku, Object.assign({}, a.meta || {}, { now: a.now }));
+    if (g2) await patchWealthPlans(a.userId, g2.plans);
+    if (g2 && g2.tier) await _e162UpsertSubscription(a.userId, g2.tier, 'active', null, null, null);
+    return;
+  }
+  if (a.type === 'quota_reset') {
+    try { await e162LedgerStore().reset(a.userId); } catch { /* noop */ }
+    return;
+  }
+  if (a.type === 'tier') {
+    const p = e162TierPayload(a.tier, a.period, Date.now());
+    if (p) await patchWealthPlans(a.userId, p);
+    await _e162UpsertSubscription(a.userId, a.tier, a.status, a.period && a.period.current_period_start, a.period && a.period.current_period_end, a.stripe_subscription_id, a.stripe_customer_id);
+  }
+}
+/** Stripe 订阅事件入口（验签已在 /api/webhook ① 完成；幂等去重 ⇒ 重复事件静默 200） */
+async function _e162SubscriptionEvent(event, res) {
+  if (event && event.id) {
+    const persisted = await e162Rpc('e162_webhook_event_first', { p_event_id: event.id });
+    const firstMem = _e162EventDedupe.first(event.id);
+    if (persisted.ok && persisted.data === false) return res.json({ received: true, duplicate: true });
+    if (!persisted.ok && !firstMem) return res.json({ received: true, duplicate: true });
+  }
+  const out = e162WebhookReduce(event, { env: process.env, dedupe: null, now: Date.now() });
+  if (out.ignored) { console.log('[E162] subscription event ignored:', out.reason); return res.json({ received: true, skipped: out.reason }); }
+  for (const a of out.actions) await _e162ApplyAction(a);
+  console.log('[E162] subscription event applied:', event.type, out.actions.map((x) => x.type + (x.tier ? ':' + x.tier : '')).join(','));
+  return res.json({ received: true, actions: out.actions.map((x) => x.type + (x.tier ? ':' + x.tier : '')) });
+}
+
 app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   const stripeSig = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -16475,6 +16831,10 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
 
   try {
     if (!event || event.type !== 'checkout.session.completed') {
+      // 💳 E162-刀八：订阅全周期事件（invoice.paid / subscription.updated / subscription.deleted）⇒ E162 处理器
+      if (event && (event.type === 'invoice.paid' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted')) {
+        return _e162SubscriptionEvent(event, res);
+      }
       console.log('[webhook] 非落库事件，忽略:', event && event.type);
       return res.json({ received: true });
     }
@@ -16524,7 +16884,19 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
       console.warn('[webhook] ⚠️ 读 paid_plans 异常(按空权益合并):', e.message);
     }
 
-    const updatedPlans = Object.assign({}, currentPlans, buildPlanPayload(plan));
+    // 🛍️ E162-刀一：四档新 SKU 经 e162MergeGrant 合并落库（同对三场景包 ⇒ resonance_bundle_pairs；
+    //    月卡/VIP ⇒ kindred_* 会员位＋有效期）；single_report 走 compatibility_once/wealth_once 别名链（下方名单逻辑逐字不变）
+    const _e162IsNewSku = E162_SKU_IDS.indexOf(plan) !== -1;
+    const _e162Grant = _e162IsNewSku
+      ? e162MergeGrant(currentPlans, plan, { now: Date.now(), comboSig: _e148ComboSig, chartSig: _e131ChartSig, scene: _e159Scene, module: (_e131ChartSig && !_e148ComboSig) ? 'wealth' : 'compat' })
+      : null;
+    const updatedPlans = _e162IsNewSku
+      ? (_e162Grant ? _e162Grant.plans : Object.assign({}, currentPlans))
+      : Object.assign({}, currentPlans, buildPlanPayload(plan));
+    if (_e162Grant && _e162Grant.tier) {
+      // 订阅档同步落 user_subscriptions（表缺席 ⇒ 告警一次后放行；paid_plans 仍是权益真源）
+      _e162UpsertSubscription(userId, _e162Grant.tier, 'active', new Date().toISOString(), updatedPlans.kindred_vip_annual_expires_at || updatedPlans.kindred_pass_monthly_expires_at || null, session.subscription || null, session.customer || null);
+    }
     // 🤝 E159-刀一：场景月报/年报付讫 ⇒ 场景入名单（情爱同样落名 ⇒ 换场景重购＝合法新单）
     if (plan === 'compatibility_monthly_report') updatedPlans.compatibility_monthly_scenes = compatSceneListPush(currentPlans.compatibility_monthly_scenes, _e159Scene);
     if (plan === 'compatibility_yearly_report') updatedPlans.compatibility_yearly_scenes = compatSceneListPush(currentPlans.compatibility_yearly_scenes, _e159Scene);
@@ -17202,7 +17574,7 @@ function buildWealthMeta(birthDate, lang, astroMatrix) {
     { id:10, emoji:'🎡', name:{zh:'命运之轮',en:'Wheel of Fortune',es:'La Rueda de la Fortuna',fr:'La Roue de Fortune',th:'วีลออฟฟอร์จูน',vi:'Bánh Xe Số Phận'} },
     { id:11, emoji:'⚖️', name:{zh:'正义',en:'Justice',es:'La Justicia',fr:'La Justice',th:'จัสติซ',vi:'Công Lý'} },
     { id:12, emoji:'🙃', name:{zh:'倒吊人',en:'The Hanged Man',es:'El Colgado',fr:'Le Pendu',th:'ไพ่คนแขวน',vi:'Ngước Treo'} },
-    { id:13, emoji:'💀', name:{zh:'死神',en:'Death',es:'La Muerte',fr:'La Mort',th:'เดธ',vi:'Cái Chết'} },
+    { id:13, emoji:'✦', name:{zh:'死神',en:'Death',es:'La Muerte',fr:'La Mort',th:'เดธ',vi:'Cái Chết'} },
     { id:14, emoji:'🍷', name:{zh:'节制',en:'Temperance',es:'La Templanza',fr:'La Tempérance',th:'เทมเปอแรนซ์',vi:'Điều Độ'} },
     { id:15, emoji:'😈', name:{zh:'恶魔',en:'The Devil',es:'El Diablo',fr:'Le Diable',th:'ไพ่ปีศาจ',vi:'Ác Ma'} },
     { id:16, emoji:'🗼', name:{zh:'高塔',en:'The Tower',es:'La Torre',fr:'La Maison Dieu',th:'ไพ่หอคอย',vi:'Tháp Đổ'} },
@@ -17347,7 +17719,7 @@ function buildWealthMetaFull(birthDate, lang) {
       { id:10, emoji:'🎡', name:{zh:'命运之轮',en:'Wheel of Fortune',es:'La Rueda de la Fortuna',fr:'La Roue de Fortune',th:'วีลออฟฟอร์จูน',vi:'Bánh Xe Số Phận'}, meaning:{zh:'你的财运拐点到了,今天必须做一次主动出击。',en:'Financial cycle turning. Fortune favors bold money moves.',es:'El ciclo de riqueza gira - la fortuna favorece movimientos audaces.',fr:'Le cycle de richesse tourne - la fortune favorise les audacieux.',th:'วงจรความมั่งคั่งหมุน - โชคสนับสนุนผู้กล้า',vi:'Chu kỳ giàu có quay - vận may ủng hộ người dám làm。'} },
       { id:11, emoji:'⚖️', name:{zh:'正义',en:'Justice',es:'La Justicia',fr:'La Justice',th:'จัสติซ',vi:'Công Lý'}, meaning:{zh:'做一件正确但难开口的事,跟合伙人谈分成。',en:'Financial karma balancing. Money justice arrives.',es:'Justicia financiera - el karma del dinero se equilibra.',fr:'Justice financière - le karma de l\'argent s\'équilibre.',th:'ความยุติธรรมทางการเงิน - กรรมเงินสมดุล',vi:'Công lý tài chính - nghiệp tiền cân bằng hoàn hảo。'} },
       { id:12, emoji:'🙃', name:{zh:'倒吊人',en:'The Hanged Man',es:'El Colgado',fr:'Le Pendu',th:'ไพ่คนแขวน',vi:'Ngước Treo'}, meaning:{zh:'停下来的勇气比冲的勇气值钱。',en:'Financial perspective shift. New money vision needed.',es:'Cambio de perspectiva financiera - nueva visión del dinero.',fr:'Changement de perspective - nouvelle vision nécessaire.',th:'มุมมองทางการเงินเปลี่ยน - ต้องการวิสัยทัศน์ใหม่',vi:'Góc nhìn tài chính chuyển đổi - cần tầm nhìn mới về tiền。'} },
-      { id:13, emoji:'💀', name:{zh:'死神',en:'Death',es:'La Muerte',fr:'La Mort',th:'เดธ',vi:'Cái Chết'}, meaning:{zh:'清理一个拖你后腿的财务包袱,结束才有新生。',en:'Financial transformation. Old you dies, new emerges.',es:'Transformación de riqueza - el viejo tú financiero muere.',fr:'Transformation financière - le vieil vous meurt.',th:'การเปลี่ยนแปลงความมั่งคั่ง - ตายแล้วเกิดใหม่',vi:'Chuyển đổi giàu có - người tài chính cũ chết, người mới ra đời。'} },
+      { id:13, emoji:'✦', name:{zh:'死神',en:'Death',es:'La Muerte',fr:'La Mort',th:'เดธ',vi:'Cái Chết'}, meaning:{zh:'清理一个拖你后腿的财务包袱,结束才有新生。',en:'Financial transformation. Old you dies, new emerges.',es:'Transformación de riqueza - el viejo tú financiero muere.',fr:'Transformation financière - le vieil vous meurt.',th:'การเปลี่ยนแปลงความมั่งคั่ง - ตายแล้วเกิดใหม่',vi:'Chuyển đổi giàu có - người tài chính cũ chết, người mới ra đời。'} },
       { id:14, emoji:'🍷', name:{zh:'节制',en:'Temperance',es:'La Templanza',fr:'La Tempérance',th:'เทมเปอแรนซ์',vi:'Điều Độ'}, meaning:{zh:'今天最适合做资产配置的一步调整。',en:'Financial balance. Moderate money approach wins.',es:'Equilibrio financiero - la moderación gana.',fr:'Équilibre financier - la modération gagne.',th:'สมดุลความมั่งคั่ง - ทางเลือกปานกลางชนะ',vi:'Cân bằng giàu có - chiến lược tiền bạc vừa phải thắng。'} },
       { id:15, emoji:'😈', name:{zh:'恶魔',en:'The Devil',es:'El Diablo',fr:'Le Diable',th:'ไพ่ปีศาจ',vi:'Ác Ma'}, meaning:{zh:'直视你最上瘾的那笔消费或投资。',en:'Financial shadow work. Face money demons to win.',es:'Trabajo con la sombra financiera - enfrenta tus demonios.',fr:'Travail sur l\'ombre - affrontez vos démons.',th:'ทํางานกับเงาทางการเงิน - เผชิญปีศาจเงิน',vi:'Làm việc với bóng tối tài chính - đối mặt quỷ tiền bạc để thắng。'} },
       { id:16, emoji:'🗼', name:{zh:'高塔',en:'The Tower',es:'La Torre',fr:'La Maison Dieu',th:'ไพ่หอคอย',vi:'Tháp Đổ'}, meaning:{zh:'打破一个旧的收入结构,制造一次主动破坏。',en:'Financial breakthrough. Sudden money shift incoming.',es:'Quiebre financiero - cambio repentino de dinero.',fr:'Percée financière - changement soudain.',th:'การทะลุทางการเงิน - เงินเปลี่ยนทิศฉับพลัน',vi:'Đột phá tài chính - chuyển đổi tiền bạc đột ngột。'} },
@@ -17455,7 +17827,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
     const _ckLat = lat.toFixed(4);
     const _ckLon = lon.toFixed(4);
     const _ckTz = tz || 'Asia/Bangkok';
-    const cacheKey = `wealth:v545:${birthDate}:${_ckTime}:${_ckLat}:${_ckLon}:${_ckTz}:${lang}:${reportType}`;
+    let cacheKey = `wealth:v545:${birthDate}:${_ckTime}:${_ckLat}:${_ckLon}:${_ckTz}:${lang}:${reportType}`;
     const SB_URL = process.env.SUPABASE_URL;
     const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -17481,6 +17853,9 @@ app.post('/api/wealth-oracle', async (req, res) => {
       }
       console.log(`[E24⑥] entitlement GRANTED via ${_entRes.method} type=${reportType}`);
     }
+    // ✦ E162-刀六：财富年报澳洲财年卷别（VIP ⇒ 财年锁键；5.1–6.30 跨年窗自动滚入新财年；旧档只读 ⇒ 原键零变） 🔴 须置于 _entRes 解析之后（let TDZ）
+    const _e162Wy = (reportType === 'yearly' && _entRes) ? e162WealthYearlyCtx({ ent: _entRes, plans: _entRes.plans, baseKey: cacheKey, now: new Date(), earlyFy: !!(req.body && req.body.e162_early_fy === true) }) : null;
+    if (_e162Wy && _e162Wy.mode === 'vip') cacheKey = _e162Wy.cacheKey;
 
     // ═══ 第一道拦截:Cache Hit（🛍️ E24⑥② 分层：Tier A 共享 24h → Tier B 本人报告周期）═══
     //   病根：只做 Tier A（24h TTL）时，与「自然月 / Solar Return 周期死锁」叠加会把**付了钱的用户**
@@ -17496,10 +17871,10 @@ app.post('/api/wealth-oracle', async (req, res) => {
           const _rows = await _r.json();
           return (_rows && _rows[0] && _rows[0].insight) || null;
         };
-        let cachedText = await _cacheFetchIn(wealthSharedCacheSince(new Date()));
+        let cachedText = (_e162Wy && _e162Wy.mode === 'vip') ? null : await _cacheFetchIn(wealthSharedCacheSince(new Date())); // ✦ E162-刀六：VIP 年报按财年卷键读取，跳过跨账号 24h 共享层
         let _hitTier = cachedText ? 'A' : null;
         if (!cachedText && WEALTH_PAID_REPORT_TYPES.has(reportType)) {
-          cachedText = await _cacheFetchIn(wealthPeriodCacheSince(reportType, (_entRes && _entRes.userBirthDate) || birthDate, new Date()));
+          cachedText = await _cacheFetchIn((_e162Wy && _e162Wy.since) || wealthPeriodCacheSince(reportType, (_entRes && _entRes.userBirthDate) || birthDate, new Date()));
           if (cachedText) _hitTier = 'B';
         }
         if (cachedText) console.log(`[E24⑥②] cache HIT tier=${_hitTier} key=${cacheKey}`);
@@ -17578,7 +17953,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
       _guardPlans = _entRes.plans || {};
       _guardMethod = _entRes.method;
       const _now = new Date();
-      const _lock = wealthPeriodLock(_guardPlans, reportType, _entRes.userBirthDate || birthDate, _now);
+      const _lock = (_e162Wy && _e162Wy.mode === 'vip') ? { locked: _e162Wy.locked, nextAvailable: _e162Wy.fy.end, e162: 'fy_lock' } : wealthPeriodLock(_guardPlans, reportType, _entRes.userBirthDate || birthDate, _now); // ✦ E162-刀六：VIP 年报改财年卷锁
       const _rl = wealthDailyRateLimit(_guardPlans, _now);
       // 🛡️ E47（主公亲令 2026-10-14）: **严禁**把「已有报告」或「真机测试态」拦在门外。
       //   判决序（铁律）：① 跨版本回捞已有报告 → 有则原地吐长卷；② 沙箱测试态 → 放行重新生成；
@@ -17622,8 +17997,18 @@ app.post('/api/wealth-oracle', async (req, res) => {
       // 🛡️ E25/P0（2026-10-07 军师开工令）：**取消 once 隔离** —— 原 `if (reportType !== 'once')`
       //   让 $4.99 先天报告拿到 astroMatrix=null，而 prompt 却要求「本命 2/8/10 宫 + 土星/冥王相位」
       //   ⇒ 无数据硬推 = 幻觉（且与月报/年报真值自相矛盾）。先天报告的本命招牌同样需要 SwissEph 真值。
+      // 🛡️ E162-刀三：会员档生成前配额预检（年报=annual；深报/月报=deep）；旧档只读用户不可触发生成
+      const _e162QB = reportType === 'yearly' ? 'annual' : 'deep';
+      const _e162QPre = (_entRes.userId && !_entRes.replayOnly && E162_SKU_IDS.indexOf(String(_entRes.method)) !== -1)
+        ? await e162Precheck(_entRes.userId, _entRes.method, _e162QB, new Date()) : { ok: true, reason: 'NA' };
+      if (!_e162QPre.ok) {
+        console.log('[E162] wealth quota soft-cap sku=' + _entRes.method + ' bucket=' + _e162QB + ' reason=' + _e162QPre.reason);
+        return res.status(403).json(wealthGuardBody('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }));
+      }
+      if (_entRes.replayOnly) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'kindred_vip_annual', replayOnly: true }); // E162：旧档只读 ⇒ 无新卷可读即回墙
       try {
-        astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType }); // 🛠️ V91: 传精确时间/坐标/时区；🛡️ V483: 传报告类型决定时间窗口(年报=财年7月–次年6月)
+        astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType, window: e162FyWindow(_e162Wy) }); // 🛠️ V91: 传精确时间/坐标/时区；🛡️ V483: 传报告类型决定时间窗口(年报=财年7月–次年6月)  // ✦ E162-刀六：跨年窗 ⇒ 窗透传新财年
+        if (_e162Wy && _e162Wy.rollover && astroMatrix && astroMatrix.meta) astroMatrix.meta.e162_rollover = true;
         if (astroMatrix) console.log(`[Wealth Oracle] [V69] Got matrix (asc=${astroMatrix.meta?.rising_sign})`);
       } catch (e) {
         console.warn('[Wealth Oracle] [V69] Fetch failed:', e.message);
@@ -17943,7 +18328,11 @@ app.post('/api/wealth-oracle', async (req, res) => {
         //   ⇒ 同一份报告「首屏（MISS）」与「刷新（HIT）」排版不同（12 盘实测长度差 35~156 字，全为
         //   `###`/`---` 前后换行与 ✦ 注入）。`standardizeReport` 的换行注入**非幂等**，
         //   故必须**只算一次**、两处共用同一字符串（否则又变成两次独立施加）。
-        const _finalText = _v525WellFormed('nonstream/' + lang + '/' + reportType, standardizeReport(reportContent));
+        // 🛍️ E162-刀六：财富合规清扫（专业财富建议/稳赚/偏财暴发/破财 ⇒ 丰盛语系；幂等）
+        const _e162WHits = e162WealthComplianceHits(reportContent, lang);
+        if (_e162WHits.length) console.warn('[E162] wealth compliance wash applied:', _e162WHits.join(' | '));
+        reportContent = e162WealthWash(reportContent, lang); // 🛍️ E162-刀六：合规清扫就位（幂等；下游响应/落库/缓存同源）
+        const _finalText = _v525WellFormed('nonstream/' + lang + '/' + reportType, standardizeReport(reportContent)); // 🔴 后继化 E162：锚点字面保持（清洗前移至 reportContent 链）
 
         // 🛍️ E24⑥② 生成成功 ⇒ 补写生成周期时间戳（**失败不写** —— 否则 AI 偶发抖动即把用户锁死一个月）
         if (_guardUserId) {
@@ -18025,6 +18414,7 @@ app.get('/api/test-gemini', e30AdminGuard, async (req, res) => {
 // ── /api/ai-advisor (REST API版,无Supabase客户端依赖) ──
 app.use('/api/ai-advisor', async (req, res) => {
   let _e161Flight = null; // 🤝 E161-刀三：情爱 once 单飞登记（catch 分支可放行等待方）
+  let _e162Q = null; // 🛡️ E162-刀三：生成前配额扣减句柄（模型报错 ⇒ release 回滚不扣额度）
   try {
     const { d1, d2, lang = 'zh', reportType = 'compatibility' } = req.body || {};
     // 🤝 E156（主公军令 2026-11-25）：场景白名单＋称呼白名单清洗（非法 ⇒ 情爱/空；绝不回显原始入参）
@@ -18072,7 +18462,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         promptSalt: reportType === 'once'
           ? 'e95_bazi_lock'
           : (reportType === 'yearly'
-            ? `e141_forward_${buildCompatTimeContext('yearly', new Date(), _cEnt.userBirthDate || null, lang).windowStart.slice(0, 7)}`
+            ? `e141_forward_${buildCompatTimeContext('yearly', new Date(), _cEnt.userBirthDate || null, lang).windowStart.slice(0, 7)}` // ✦ E162-刀五：盐前缀沿 E141 不变（旧含「太阳返照盘」年报缓存由键后缀 |e162seal 作废，不重复换盐）
             : null),
         bazi: req.body.bazi || null,
         zodiac: req.body.zodiac || null,
@@ -18083,6 +18473,24 @@ app.use('/api/ai-advisor', async (req, res) => {
       });
       // 🤝 E156：非情爱场景 ⇒ 复读键掺场景盐（情爱键逐字节不变 ⇒ 存量复读零扰动）
       const _g41ReportId = _e156Scene === 'romance' ? _g41ReportIdBase : `${_g41ReportIdBase}_e156_${_e156Scene}`;
+      // ✦ E162-刀五：缘分年报 12 个月封卷锁——有效期内同 (pairFingerprint + scene) ⇒ 命中原卷秒开
+      //   （AI 调用 0、配额扣减 0、逐字零漂移）；距 period_end ≤30 天且 VIP 有效 ⇒ renewEligible（续卷须显式 e162_renew=true）
+      let _e162SealMeta = null;
+      if (reportType === 'yearly' && _cEnt.userId) {
+        const _e162Seal = await e162PairSealLookup({ userId: _cEnt.userId, comboSig: _e148ResolveComboSig(req.body || {}), scene: _e156Scene, lang });
+        if (_e162Seal) {
+          const _e162SealSt = e162PairSealState({ period_start: _e162Seal.period_start, period_end: _e162Seal.period_end,
+            vipValid: !!(_cEnt.e162 && _cEnt.e162.tier === 'vip_annual') }, new Date());
+          const _e162Renew = !!(req.body && req.body.e162_renew === true);
+          if (_e162SealSt.sealed && !(_e162SealSt.renewEligible && _e162Renew)) {
+            const _e162SealText = _e141ZhPurityWash(_e108LockQuarterRanges(_e162Seal.insight, String(_e162Seal.period_start).slice(0, 7)));
+            _e162SealMeta = { period_start: _e162Seal.period_start, period_end: _e162Seal.period_end, renewEligible: _e162SealSt.renewEligible, sealed: true };
+            console.log('[E162] pair annual sealed HIT: ' + _e162Seal.period_start + '~' + _e162Seal.period_end + ' scene=' + _e156Scene + ' AI=0 quota=0');
+            if (_stream) { const _rpsS = openCompatStream(res); return _rpsS.ready(lang, { insight: _e162SealText, cached: true, annualSealed: _e162SealMeta }); }
+            return res.json({ insight: _e162SealText, cached: true, annualSealed: _e162SealMeta });
+          }
+        }
+      }
       const _g41Replay = await replayCompatReportRow({ userId: _cEnt.userId || null, reportId: _g41ReportId });
       // 🔴 E88-②（主公军令 2026-10-26）：年报旧短壳守卫——E39 四段骨架时代的年报缓存
       //    （≤200 词短壳）会经 Gate41 复读命中，挡死新五章长卷交付。口径：yearly 复读
@@ -18120,6 +18528,12 @@ app.use('/api/ai-advisor', async (req, res) => {
         }
         return res.json({ insight: _g41Replay.insight, cached: true, payload: _g41Replay.payload, reportId: _g41Replay.reportId || _g41ReportId });
       }
+      // 🛍️ E162-刀一：旧零售档历史记录只读——复读未命中 ⇒ 402 回付费墙（绝不触发新生成）
+      if (_cEnt.replayOnly) {
+        console.log('[E162] compat legacy_readonly replay MISS => 402 type=' + reportType);
+        return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED',
+          requiredSku: e162RequiredSku('compat', reportType), preview: true, replayOnly: true });
+      }
       if (_cEnt.method !== 'green_channel' && _cEnt.method !== 'no_supabase_configured') {
         const _nowC = new Date();
         const _lockC = compatibilityPeriodLock(_cEnt.plans || {}, reportType, _cEnt.userBirthDate || null, _nowC);
@@ -18143,6 +18557,15 @@ app.use('/api/ai-advisor', async (req, res) => {
           console.log(`[E89] sandbox mode => compat guard bypass (no existing report; lock=${_lockC.locked} daily=${_rlC.limited}) type=${reportType}`);
         }
         await patchWealthPlans(_cEnt.userId, compatibilityCounterDelta(_cEnt.plans || {}, reportType, _cEnt.method, _nowC, { withTimestamp: false }));
+      }
+      // 🛡️ E162-刀三：生成前配额闸（缓存/封卷命中已在上方 return ⇒ 此处必为真实新生成；
+      //   模型报错 ⇒ 外层 catch release 回滚不扣额度；表缺席 ⇒ fail-open＋告警一次）
+      if (_cEnt.userId && E162_SKU_IDS.indexOf(String(_cEnt.method)) !== -1) {
+        _e162Q = await e162QuotaGuard({ userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false });
+        if (!_e162Q.ok) {
+          console.log('[E162] compat quota soft-cap sku=' + _cEnt.method + ' bucket=' + (reportType === 'yearly' ? 'annual' : 'deep') + ' reason=' + _e162Q.reason);
+          return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+        }
       }
       // 🛡️ Gate 43：SSE 建流点 —— 🔴 必须在全部 fail-closed 闸门（402 权益 / 403 周期锁 / 429 日限流）之后；
       //   一旦建流便不可再回退 JSON 错误码，故此处即"放行"的唯一分界。
@@ -18334,6 +18757,15 @@ app.use('/api/ai-advisor', async (req, res) => {
             console.warn('[Gate41] persist error:', (_g41Err && _g41Err.message) || _g41Err);
           }
         }
+        // ✦ E162-刀五：缘分年报成稿 ⇒ 12 个月封卷归档（测算当月次月 1 日 ⇒ 顺延 12 个月末；写失败仅告警不影响交付）
+        let _e162Sealed = null;
+        if (reportType === 'yearly' && _cEnt.userId && _cEnt.e162 && _cEnt.e162.tier === 'vip_annual') {
+          const _e162Period = e162PairSealPeriod(new Date());
+          const _e162ComboSeal = _e148ResolveComboSig(req.body || {});
+          const _e162Archived = await e162PairSealArchive({ userId: _cEnt.userId, comboSig: _e162ComboSeal, scene: _e156Scene, lang, insight,
+            period: _e162Period, meta: { windowStart: _compat.timeCtx.windowStart, reportId: _g41ReportId } });
+          if (_e162Archived) { _e162Sealed = Object.assign({ sealed: true, renewEligible: false }, _e162Period); console.log('[E162] pair annual sealed ARCHIVED ' + _e162Period.period_start + '~' + _e162Period.period_end); }
+        }
         // 🛍️ E24⑥② 生成成功 ⇒ 补写合婚生成周期时间戳（失败不写，避免把用户在期内锁死）
         if (_cEnt.userId) {
           await patchWealthPlans(_cEnt.userId, compatibilityCounterDelta(_cEnt.plans || {}, reportType, _cEnt.method, new Date(), { withDaily: false, withQuota: false }));
@@ -18345,6 +18777,7 @@ app.use('/api/ai-advisor', async (req, res) => {
           if (_pipelinePayload) _sseBody.payload = _pipelinePayload;
           if (_pipelinePayload && _g41Persisted) _sseBody.reportId = _g41ReportId;
           if (_pipelinePayload && _g44House) _sseBody.houseOverlay = _g44House;
+          if (_e162SealMeta || _e162Sealed) _sseBody.annualSealed = _e162SealMeta || _e162Sealed; // ✦ E162-刀五
           return _sse.ready(lang, _sseBody);
         }
         // 🔴 增量契约：payload 存在则附带（前端画布用）；缺省时回退既有回执形态（向后兼容）
@@ -18353,11 +18786,15 @@ app.use('/api/ai-advisor', async (req, res) => {
           const _g41Body = { insight, cached: false, payload: _pipelinePayload };
           if (_g41Persisted) _g41Body.reportId = _g41ReportId;
           if (_g44House) _g41Body.houseOverlay = _g44House;
+          if (_e162SealMeta || _e162Sealed) _g41Body.annualSealed = _e162SealMeta || _e162Sealed; // ✦ E162-刀五
           return res.json(_g41Body);
         }
-        return res.json({ insight, cached: false });
+        if (_e162SealMeta || _e162Sealed) return res.json({ insight, cached: false, annualSealed: _e162SealMeta || _e162Sealed }); // ✦ E162-刀五：封卷元数据附带（仅在年报封卷时走此支）
+        return res.json({ insight, cached: false }); // 🔴 后继化 E162：缺省回执字面保持（Gate 41 D4 / Gate 43 D4 / Gate 44 C3 锚点）
       } catch (aiError) {
         console.error('[AI Advisor] AI generation failed:', aiError.message);
+        // 🛡️ E162-刀三 零误扣铁律：生成失败 ⇒ 回滚本次配额扣减
+        if (_e162Q && _e162Q.release) { try { await _e162Q.release(); } catch { /* noop */ } }
         // 🛡️ Gate 43：流式已建流 ⇒ 只能下发失败帧（fail-closed，绝不伪造成 ready）；JSON 通路保持 500 原样
         if (_sse) return _sse.fail('AI_GENERATION_FAILED', aiError.message);
         return res.status(500).json({ error: 'AI generation failed: ' + aiError.message });
@@ -18374,7 +18811,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       const _e156B = sanitizeDisplayName(req.body && req.body.nameB);
       const _e156Lang = String(lang || 'zh').toLowerCase().split('-')[0];
       const _e156NameH = (a, b) => { let h = 5381; const t = `${a}\u0000${b}`; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-      const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}`;
+      const cacheKey = `${d1 || ''}|${d2 || ''}|${lang}|${reportType}|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}${reportType === 'yearly' ? '|e162seal' : ''}`; // ✦ E162-刀五：年报键升版作废旧含太阳返照缓存
       // 🤝 E160-刀三：已付费定稿报告永久缓存——读取不带时间下界（24h TTL 退役；now 可注入纯函数 e160CacheSince）
       const since = e160CacheSince(reportType, Date.now());
       const SB_URL_E156 = process.env.SUPABASE_URL;
@@ -18438,11 +18875,19 @@ app.use('/api/ai-advisor', async (req, res) => {
           : 'Both birth times are known: Ascendant/houses may be referenced ONLY if present in the synastry tensor above.',
         `Now write the report in ${_e156LangName}, following the SCENE OVERRIDE contract exactly.`,
       ].join('\n');
+      // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
+      const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: _e156Scene, comboSig: _e148ResolveComboSig(req.body || {}) });
+      if (!_e162OnceQ.ok) {
+        _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
+        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', _e156Lang) });
+      }
       let _e156Text = '';
       try {
         _e156Text = await callAI(`${_e156Overlay}`, _e156User, process.env, { maxTokens: 4000, reportType: 'once' });
       } catch (e) {
         console.error('[E156] scene report generation failed:', e.message);
+        if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } // E162 零误扣
         _e161Flight.fail(e);
         return res.status(500).json({ error: 'AI generation failed: ' + e.message });
       }
@@ -18462,6 +18907,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       if (_e156Text.length < 200) {
         // 🔴 失败即失败（零伪造）：空文/截断壳 ⇒ 500，前端走既有失败提示
         console.error('[E156] scene report too short / empty — fail closed');
+        if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } // E162 零误扣
         _e161Flight.fail(new Error('empty_report'));
         return res.status(500).json({ error: 'AI generation failed: empty report' });
       }
@@ -18569,15 +19015,23 @@ app.use('/api/ai-advisor', async (req, res) => {
       ].filter(Boolean).join('\n');
       const _e1615System = `${LEGAL_COMPLIANCE_GUARDRAILS}\n\n${buildRomanceOnceOverlay(_e1615Lang, { nameA: _e1615RN.nameA, nameB: _e1615RN.nameB, named: _e1615Typed })}`;
       let _e1615Text = '';
+      // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
+      const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: 'romance', comboSig: _e148ResolveComboSig(req.body || {}) });
+      if (!_e162OnceQ.ok) {
+        _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
+        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+      }
       try {
         _e1615Text = String(await callAI(_e1615System, _e1615User, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
       } catch (e) {
         console.error('[E161.5] romance deep report failed:', e.message);
+        if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } // E162 零误扣
         _e161Flight.fail(e);
         return res.status(500).json({ error: 'AI generation failed: ' + e.message });
       }
       // 确定性去凶清洗（幂等；零命中逐字节不变）
-      _e1615Text = romanceWash(_e1615Text, _e1615Lang);
+      _e1615Text = romanceWash(_e1615Text, _e1615Lang).replace(/经典配对表中/g, '星盘合盘中').replace(/\bclassic pairing table\b/gi, 'synastry chart'); // ✦ E162-刀七：语系锁输出侧兜底（幂等）
       // 🤝 E161.5：称呼逐字原样锁（沿用 E156 规则）＋ 缺章锁 ＋ 去凶锁 —— 任一违例 ⇒ 带违规点名重试恰一次；重试稿须更优才替换
       const _e1615Issues = (t) => [
         ...(_e1615Typed ? nameLockViolations(t, _e1615A, _e1615B) : []),
@@ -18588,7 +19042,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         console.warn('[E161.5] romance lock violated on first draft — retrying once:', _e1615Issues(_e1615Text).join(' / '));
         try {
           const _e1615Retry = String(await callAI(_e1615System, `${_e1615User}\n\n[LOCK VIOLATION — FIX] A previous draft breached the contract: ${_e1615Issues(_e1615Text).join(' ; ')}. Rewrite the full four-chapter report now: all four 【title】 lines exactly as specified, every name copied character-for-character from the lines above (no transliteration, no translation, no respelling, no honorific), and no forbidden word.`, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
-          const _e1615RetryW = romanceWash(_e1615Retry, _e1615Lang);
+          const _e1615RetryW = romanceWash(_e1615Retry, _e1615Lang).replace(/经典配对表中/g, '星盘合盘中').replace(/\bclassic pairing table\b/gi, 'synastry chart'); // ✦ E162-刀七：语系锁输出侧兜底（幂等）
           if (_e1615RetryW.length >= ROMANCE_ONCE_MIN_LEN && _e1615Issues(_e1615RetryW).length < _e1615Issues(_e1615Text).length) _e1615Text = _e1615RetryW;
         } catch (e) { console.warn('[E161.5] romance lock retry skipped:', e.message); }
         if (_e1615Issues(_e1615Text).length) console.warn('[E161.5] romance lock still violated after retry:', _e1615Issues(_e1615Text).join(' / '));
@@ -18596,6 +19050,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       if (_e1615Text.length < ROMANCE_ONCE_MIN_LEN) {
         // 🔴 失败即失败（零伪造）：空文/截断壳 ⇒ 500，前端走 E161 failed 态温和提示＋重试键
         console.error('[E161.5] romance deep report too short / empty — fail closed');
+        if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } // E162 零误扣
         _e161Flight.fail(new Error('empty_report'));
         return res.status(500).json({ error: 'AI generation failed: empty report' });
       }
@@ -19064,7 +19519,10 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
   const _ckLat = lat.toFixed(4);
   const _ckLon = lon.toFixed(4);
   const _ckTz = tz || 'Asia/Bangkok';
-  const cacheKey = `wealth:v545:${birthDate}:${_ckTime}:${_ckLat}:${_ckLon}:${_ckTz}:${lang}:${reportType}`;
+  let cacheKey = `wealth:v545:${birthDate}:${_ckTime}:${_ckLat}:${_ckLon}:${_ckTz}:${lang}:${reportType}`;
+  // ✦ E162-刀六：财富年报澳洲财年卷别（VIP ⇒ 财年锁键；5.1–6.30 跨年窗自动滚入新财年；旧档只读 ⇒ 原键零变）
+  const _e162WyS = (reportType === 'yearly' && _streamEnt) ? e162WealthYearlyCtx({ ent: _streamEnt, plans: _streamEnt.plans, baseKey: cacheKey, now: new Date(), earlyFy: !!(req.body && req.body.e162_early_fy === true) }) : null;
+  if (_e162WyS && _e162WyS.mode === 'vip') cacheKey = _e162WyS.cacheKey;
   const SB_URL = process.env.SUPABASE_URL;
   const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 
@@ -19072,7 +19530,8 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
   // 🛠️ V185: 占位符替换需要 astroMatrix,提前计算(HIT/MISS 共用)
   let astroMatrix = null;
   try {
-    astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType });   // 🛡️ V483: 年报=财年 7 月–次年 6 月 / 月报=当月起
+    astroMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType, window: e162FyWindow(_e162WyS) });   // 🛡️ V483: 年报=财年 7 月–次年 6 月 / 月报=当月起  // ✦ E162-刀六：跨年窗 ⇒ 窗透传新财年
+    if (_e162WyS && _e162WyS.rollover && astroMatrix && astroMatrix.meta) astroMatrix.meta.e162_rollover = true;
     if (astroMatrix) {
       console.log(`[wealth-stream] [V69] Got matrix: asc=${astroMatrix.meta?.rising_sign}, lat=${lat}, lon=${lon}`);
     }
@@ -19131,10 +19590,10 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
         const _rows = await _r.json();
         return (_rows && _rows[0] && _rows[0].insight) || null;
       };
-      let cachedText = await _cacheFetchInS(wealthSharedCacheSince(new Date()));
+      let cachedText = (_e162WyS && _e162WyS.mode === 'vip') ? null : await _cacheFetchInS(wealthSharedCacheSince(new Date())); // ✦ E162-刀六：VIP 年报按财年卷键读取，跳过跨账号 24h 共享层
       let _hitTierS = cachedText ? 'A' : null;
       if (!cachedText && WEALTH_PAID_REPORT_TYPES.has(reportType)) {
-        cachedText = await _cacheFetchInS(wealthPeriodCacheSince(reportType, (_streamEnt && _streamEnt.userBirthDate) || birthDate, new Date()));
+        cachedText = await _cacheFetchInS((_e162WyS && _e162WyS.since) || wealthPeriodCacheSince(reportType, (_streamEnt && _streamEnt.userBirthDate) || birthDate, new Date()));
         if (cachedText) _hitTierS = 'B';
       }
       if (cachedText) console.log(`[E24⑥②] (stream) cache HIT tier=${_hitTierS} key=${cacheKey}`);
@@ -19281,7 +19740,7 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
     _streamGuardPlans = _streamEnt.plans || {};
     _streamGuardMethod = _streamEnt.method;
     const _nowG = new Date();
-    const _lockG = wealthPeriodLock(_streamGuardPlans, reportType, _streamEnt.userBirthDate || birthDate, _nowG);
+    const _lockG = (_e162WyS && _e162WyS.mode === 'vip') ? { locked: _e162WyS.locked, nextAvailable: _e162WyS.fy.end, e162: 'fy_lock' } : wealthPeriodLock(_streamGuardPlans, reportType, _streamEnt.userBirthDate || birthDate, _nowG); // ✦ E162-刀六：VIP 年报改财年卷锁
     const _rlG = wealthDailyRateLimit(_streamGuardPlans, _nowG);
     // 🛡️ E47（主公亲令 2026-10-14）: 与非流式**逐字同源**的判决序（①回捞 → ②沙箱放行 → ③才锁定）。
     if (_lockG.locked || _rlG.limited) {
@@ -19293,7 +19752,7 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
         try {
           const _rtMetaG = buildWealthMetaFull(birthDate, lang);
           let _rtMatrixG = null;
-          try { _rtMatrixG = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType }); } catch (e) { /* noop */ }
+          try { _rtMatrixG = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType, window: e162FyWindow(_e162WyS) }); } catch (e) { /* noop */ } // ✦ E162-刀六：回捞路径窗透传同源
           // ⚠️ SSE header 早在 16552 行已 setHeader + flushHeaders ⇒ 此处**绝不可**再 setHeader（抛 ERR_HTTP_HEADERS_SENT）。
           res.write(Buffer.from('data: ' + JSON.stringify({ ..._rtMetaG.result, cached: true, report: _rtG.insight, highLatitudeNotice: buildHighLatitudeMeta(_rtMatrixG, lang) }) + '\n\n', 'utf-8'));
           res.write('data: [DONE]\n\n');
@@ -19323,7 +19782,23 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
 
   // 用于缓存落库的全文本收集器
   let fullTextCollector = '';
-  let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(交付但不写缓存,防毒化)
+     // 🛡️ E162-刀三：会员档生成前配额预检（年报=annual；深报/月报=deep）；旧档只读 ⇒ 无新卷可读即 402（JSON 回体，先于 SSE 建流）
+   {
+     const _e162QBS = reportType === 'yearly' ? 'annual' : 'deep';
+     if (_streamEnt.replayOnly) {
+       console.log('[E162] (stream) wealth legacy_readonly replay MISS => guard frame');
+       _sendGuardFrame('ENTITLEMENT_REQUIRED', { requiredSku: 'kindred_vip_annual', replayOnly: true });
+       return;
+     }
+     const _e162QPreS = (_streamEnt.userId && E162_SKU_IDS.indexOf(String(_streamEnt.method)) !== -1)
+       ? await e162Precheck(_streamEnt.userId, _streamEnt.method, _e162QBS, new Date()) : { ok: true, reason: 'NA' };
+     if (!_e162QPreS.ok) {
+       console.log('[E162] (stream) wealth quota soft-cap sku=' + _streamEnt.method + ' bucket=' + _e162QBS + ' reason=' + _e162QPreS.reason);
+       _sendGuardFrame('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }); // 🔴 SSE 已建流 ⇒ 错误帧下发（前端按 frame.code 渲染温和提示）
+       return;
+     }
+   }
+let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(交付但不写缓存,防毒化)
 
   // 🛠️ V222x-fix: stream 端点补声明 _tokMap
   // 5115/5123/5150 引用 _tokMap 但本端点从未声明 → ReferenceError → onChunk 抛错被 callDeepSeekStream 内部 catch 吞掉
@@ -20414,6 +20889,14 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
       }
     }
     // 🛍️ E24⑥② 生成成功 ⇒ 补写生成周期时间戳（**失败不写** —— 避免 AI 抖动把用户在期内锁死）
+    // 🛍️ E162-刀六：财富合规清扫（专业财富建议/稳赚/偏财暴发/破财 ⇒ 丰盛语系；幂等）
+    { const _e162WHitsS = e162WealthComplianceHits(cleanedText, lang); if (_e162WHitsS.length) console.warn('[E162] (stream) wealth compliance wash applied:', _e162WHitsS.join(' | ')); }
+    cleanedText = e162WealthWash(cleanedText, lang);
+    // 🛡️ E162-刀三/刀六：成稿落库 ⇒ 原子扣减配额；VIP 年报 ⇒ 财年卷归档
+    if (_streamGuardUserId && cleanedText.length > 2000 && E162_SKU_IDS.indexOf(String(_streamGuardMethod)) !== -1) {
+      e162Commit(_streamGuardUserId, _streamGuardMethod, reportType === 'yearly' ? 'annual' : 'deep', new Date()).catch(() => {});
+      if (reportType === 'yearly' && _e162WyS && _e162WyS.mode === 'vip') e162WealthSealArchive({ userId: _streamGuardUserId, lang, insight: cleanedText, fy: _e162WyS.fy, meta: { rollover: _e162WyS.rollover } }).catch(() => {});
+    }
     if (_streamGuardUserId && cleanedText.length > 2000) {
       await patchWealthPlans(_streamGuardUserId, wealthCounterDelta(_streamGuardPlans, reportType, _streamGuardMethod, new Date(), { withDaily: false, withQuota: false }));
     }
@@ -20501,6 +20984,18 @@ app.post('/api/wealth-oracle/v2', async (req, res) => {
       data: _v2Preview,
       preview: true,
     });
+  }
+  // 🛍️ E162-刀一/刀三（主公军令 2026-12-03）：v2 守卫——旧档只读不可触发生成；在售 SKU 年报配额预检（annual 桶）
+  if (_v2Ent.replayOnly) {
+    console.log('[E162] (v2) legacy_readonly ⇒ 402');
+    return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'kindred_vip_annual', replayOnly: true });
+  }
+  if (_v2Ent.userId && E162_SKU_IDS.indexOf(String(_v2Ent.method)) !== -1) {
+    const _e162V2Pre = await e162Precheck(_v2Ent.userId, String(_v2Ent.method), 'annual', new Date());
+    if (!_e162V2Pre.ok) {
+      console.log('[E162] (v2) annual quota soft-cap sku=' + _v2Ent.method + ' reason=' + _e162V2Pre.reason);
+      return res.status(403).json(wealthGuardBody('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }));
+    }
   }
   let _v2GuardUserId = null, _v2GuardPlans = null, _v2GuardMethod = null;
   if (_v2Ent.method !== 'green_channel' && _v2Ent.method !== 'no_supabase_configured') {
@@ -21433,7 +21928,11 @@ async function resolveFamiliarChatAuth(req, body) {
     const vipOk = (vip === true || (vip && typeof vip === 'object'))
       && (Number((vip && vip.star_monthly_wealth_allowance) ?? plans.star_monthly_wealth_allowance ?? 0) || 0)
         > (Number((vip && vip.star_monthly_wealth_used) ?? plans.star_monthly_wealth_used ?? 0) || 0);
-    const entitled = plans.wealth_once === true
+    // 🛍️ E162-刀四：在售权益（月卡/VIP 会员位 ＋ 单次 $4.99 ＋ 三场景包）⇒ 灵宠闸放行（双层路由见路由内）
+    const _e162ChatEnt = e162TierOf(plans, now) !== 'free'
+      || plans.compatibility_once === true || plans.wealth_once === true
+      || plans.resonance_bundle_3 === true || (Array.isArray(plans.resonance_bundle_pairs) && plans.resonance_bundle_pairs.length > 0);
+    const entitled = _e162ChatEnt || plans.wealth_once === true
       || plans.wealth_monthly_report === true
       || plans.wealth_yearly_report === true
       || apValid || apmValid || vipOk;
@@ -21445,6 +21944,44 @@ async function resolveFamiliarChatAuth(req, body) {
   }
 }
 
+// 🛍️ E162-刀四（主公军令 2026-12-03）：订阅账号活跃设备 ≤2 台 ＋ 同账号在途并发 1（单实例内存态）
+const _e162ChatInflight = new Map();   // userId → 在途 Promise（后续请求排队等待，≤30s）
+const _e162Sessions = new Map();       // userId → [{ sessionId, lastSeenAt }]
+const _e162RevokedSessions = new Map(); // sessionId → revokedAt（本实例内即刻失效）
+function e162SessionIdOf(req) {
+  const token = String((req && req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '');
+  if (!token) return '';
+  try {
+    const payload = JSON.parse(Buffer.from(String(token.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    if (payload && typeof payload.session_id === 'string' && payload.session_id) return payload.session_id;
+  } catch { /* 非 JWT ⇒ 退回指纹键 */ }
+  return 'h:' + createHash('sha256').update(token).digest('hex').slice(0, 32);
+}
+/** 设备准入：第 3 台 ⇒ 吊销最早会话（内存即刻失效 ＋ Supabase admin/RPC best-effort 真吊销；失败仅告警） */
+async function e162DeviceAdmit(req, userId) {
+  const sid = e162SessionIdOf(req);
+  if (!sid) return { admitted: true, revoked: [], active: [] };
+  if (_e162RevokedSessions.has(sid)) return { admitted: false, revokedSelf: true, revoked: [], active: [] };
+  const nowMs = Date.now();
+  const out = e162SessionAdmission(_e162Sessions.get(userId) || [], sid, nowMs);
+  _e162Sessions.set(userId, out.active);
+  for (const r of out.revoked) _e162RevokedSessions.set(r, nowMs);
+  if (out.revoked.length) {
+    console.log('[E162] device cap (2) ⇒ revoked ' + out.revoked.length + ' session(s) user=' + String(userId).slice(0, 8));
+    const sbUrl = process.env.SUPABASE_URL, sbKey = process.env.SUPABASE_SERVICE_KEY;
+    if (sbUrl && sbKey) {
+      for (const r of out.revoked) {
+        if (r.indexOf('h:') === 0) continue;
+        try {
+          const rr = await fetch(sbUrl + '/auth/v1/admin/sessions/' + encodeURIComponent(r), { method: 'DELETE', headers: { apikey: sbKey, Authorization: 'Bearer ' + sbKey } });
+          if (!rr.ok) console.warn('[E162] admin session revoke status=' + rr.status + '（内存态已失效，best-effort）');
+        } catch (e) { console.warn('[E162] admin session revoke error:', e && e.message); }
+      }
+    }
+    await e162Rpc('e162_session_admit', { p_user_id: userId, p_session_id: sid }); // 持久层 best-effort（表缺席静默）
+  }
+  return { admitted: true, revoked: out.revoked, active: out.active };
+}
 /** 🐾 E66② 算力防盗刷：日上限 + 最小间隔（单实例内存态，够用且零依赖） */
 function familiarChatQuota(userId) {
   const day = new Date().toISOString().slice(0, 10);
@@ -22516,12 +23053,12 @@ const FAMILIAR_CHAT_GEN_CONFIG = {
 const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800 };
 
 /** 🐾 E66：Gemini 流式（主通道，alt=sse 原生流） */
-async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta }) {
+async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   // 🧪 GEMINI_BASE_URL 仅用于本地离线验真（mock SSE），生产不设 ⇒ 默认官方端点
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
-  const url = `${base}/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse&key=${key}`;
+  const url = `${base}/v1beta/models/${model || 'gemini-3.5-flash'}:streamGenerateContent?alt=sse&key=${key}`;
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({
@@ -22604,11 +23141,11 @@ const E69_CONTINUE_HINT = {
 };
 
 /** 🐾 E66：Gemini 非流式兜底（复用既有线上验证形态 generateContent → 切块伪流式） */
-async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta }) {
+async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta, model }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
-  const url = `${base}/v1beta/models/gemini-3.5-flash:generateContent?key=${key}`;
+  const url = `${base}/v1beta/models/${model || 'gemini-3.5-flash'}:generateContent?key=${key}`;
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({
@@ -22903,9 +23440,9 @@ app.post('/api/familiar/chat', async (req, res) => {
   const lang = FAMILIAR_CHAT_LANGS.has(langRaw) ? langRaw : 'zh';
 
   // 入参：只收对话（禁前端传 prompt / system）
-  const messages = (Array.isArray(body.messages) ? body.messages : [])
+  let messages = (Array.isArray(body.messages) ? body.messages : [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .map((m) => ({ role: m.role, content: String(m.content).slice(0, 800) }))
+    .map((m) => ({ role: m.role, content: e162TruncateInput(m.content, E162_INPUT_MAX_CHARS) })) // 🛍️ E162-刀四：服务端 600 字符硬截断
     .slice(-8);
   if (!messages.length || messages[messages.length - 1].role !== 'user') {
     return res.status(400).json({ error: 'messages required (last must be user)', code: 'BAD_REQUEST' });
@@ -22966,6 +23503,59 @@ app.post('/api/familiar/chat', async (req, res) => {
   if (!quota.ok) {
     console.log(`[E66] familiar/chat quota blocked: ${quota.reason} user=${auth.userId}`);
     return res.status(429).json({ error: 'Too many requests', code: quota.reason });
+  }
+  // 🛍️ E162-刀四（主公军令 2026-12-03）：灵宠双层路由 × 滑动窗口 × 设备准入 × 在途并发 1 × 配额账本
+  //    旗舰 PRO_CHAT_MODEL（缺省 gemini-3.5-flash）/ 配额用尽零感切 LITE_CHAT_MODEL / 月总 450 ⇒ 温和话术（绝不裸 429）
+  const _e162Now = new Date();
+  const _e162Plans = auth.plans || {};
+  const _e162Tier = e162TierOf(_e162Plans, _e162Now);
+  const _e162Bundle = Array.isArray(_e162Plans.resonance_bundle_pairs) && _e162Plans.resonance_bundle_pairs.length > 0;
+  const _e162SingleSku = _e162Tier !== 'free' ? null
+    : (_e162Bundle ? 'resonance_bundle_3' : ((_e162Plans.compatibility_once === true || _e162Plans.wealth_once === true || _e162Plans.resonance_bundle_3 === true) ? 'single_report' : null));
+  const _e162Sku = _e162Tier === 'vip_annual' ? 'kindred_vip_annual' : _e162Tier === 'pass_monthly' ? 'kindred_pass_monthly' : _e162SingleSku;
+  // 滑动窗口：会员 8 轮 / 单次付费 6 轮（其余沿现行 8 轮零变）
+  if (_e162Tier !== 'free' || _e162SingleSku) messages = e162ChatWindow(messages, { tier: _e162Tier, singleSku: _e162SingleSku });
+  // 订阅账号活跃设备 ≤2 台（第 3 台 ⇒ 吊销最早会话）
+  if (_e162Tier !== 'free' && auth.userId) {
+    const _e162Adm = await e162DeviceAdmit(req, auth.userId);
+    if (_e162Adm && _e162Adm.revokedSelf) return res.status(401).json({ error: 'Session revoked', code: 'E162_SESSION_REVOKED' });
+  }
+  // 同账号在途并发 1：前一轮未完 ⇒ 排队等待（≤30s），绝不裸 429
+  if (auth.userId) {
+    const _e162Prev = _e162ChatInflight.get(auth.userId);
+    if (_e162Prev) await Promise.race([_e162Prev, new Promise((r) => setTimeout(r, 30000))]).catch(() => {});
+    let _e162RelInflight = () => {};
+    const _e162InflightP = new Promise((r) => { _e162RelInflight = r; });
+    _e162ChatInflight.set(auth.userId, _e162InflightP);
+    res.on('close', () => {
+      _e162RelInflight();
+      if (_e162ChatInflight.get(auth.userId) === _e162InflightP) _e162ChatInflight.delete(auth.userId);
+    });
+  }
+  // 双层路由判定（账本行读取失败 ⇒ 按空行＝配额内）
+  let _e162Route = { tier: 'pro', model: 'pro', reason: 'NO_SKU' };
+  if (_e162Sku && auth.userId) {
+    const _e162Row = await e162LedgerStore().read(auth.userId, e162MonthKey(_e162Now)).catch(() => null);
+    _e162Route = e162ChatRoute({ tier: _e162Tier, singleSku: _e162SingleSku, monthRow: _e162Row, now: _e162Now });
+  }
+  const _e162ProModel = String(process.env.PRO_CHAT_MODEL || 'gemini-3.5-flash').trim();
+  const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim() : _e162ProModel;
+  if (_e162Route.tier === 'cap') {
+    const _e162Soft = e162T('quota_chat_soft_cap', lang);
+    console.log('[E162] chat soft-cap user=' + String(auth.userId).slice(0, 8) + ' reason=' + _e162Route.reason);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('X-No-Compression', '1');
+    res.setHeader('Connection', 'keep-alive');
+    if (res.flushHeaders) res.flushHeaders();
+    try {
+      res.write(`data: ${JSON.stringify({ delta: _e162Soft })}\n\n`);
+      if (typeof res.flush === 'function') res.flush();
+      res.write(`data: ${JSON.stringify({ done: true, chars: _e162Soft.length, model: 'quota-soft-cap' })}\n\n`);
+      if (typeof res.flush === 'function') res.flush();
+    } catch { /* 客户端已断开 */ }
+    return res.end();
   }
 
   // 🆕 E143-刀二（军令 2026-11-17）：星灵封印前置安检——零 Token 正则拦截
@@ -23386,7 +23976,7 @@ app.post('/api/familiar/chat', async (req, res) => {
   });
 
   let text = '';
-  let model = 'gemini-3.5-flash';
+  let model = _e162Mdl; // 🛍️ E162-刀四：旗舰/轻量双层模型（meta 帧真值）
   /** E69：断点续写一次——把已有半句回填为 model 轮次，请求无缝续文（伪流直推前端） */
   const tryContinue = async (partial) => {
     const hint = E69_CONTINUE_HINT[lang] || E69_CONTINUE_HINT.en;
@@ -23394,6 +23984,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     const delta = (t) => emitDelta(t);
     const cont = await fetchFamiliarChatGeminiOnce({
       systemText,
+      model: _e162Mdl,
       messages: [...messages, { role: 'assistant', content: partial }, { role: 'user', content: hint }],
       signal: ctrl.signal,
       onDelta: delta,
@@ -23446,7 +24037,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     try {
       text = await streamFamiliarChatGemini({
         systemText, messages, signal: ctrl.signal,
-        onDelta: deltaGuard,
+        onDelta: deltaGuard, model: _e162Mdl,
       });
     } catch (e1) {
       // 🏆 E115-刀三 ＋ 🆕 E142.1-刀二：违规（代词/唤名超限）命中 ⇒ 弃流 reset
@@ -23468,7 +24059,7 @@ app.post('/api/familiar/chat', async (req, res) => {
             systemText,
             messages: [...messages, { role: 'user', content: _e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115) }],
             signal: ctrl.signal,
-            onDelta: emitDelta,
+            onDelta: emitDelta, model: _e162Mdl,
           });
           model = 'gemini-3.5-flash:' + (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry');
         } catch (e2) {
@@ -23490,7 +24081,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         try {
           text = await fetchFamiliarChatGeminiOnce({
             systemText, messages, signal: ctrl.signal,
-            onDelta: emitDelta,
+            onDelta: emitDelta, model: _e162Mdl,
           });
           model = 'gemini-3.5-flash:once';
         } catch (e2) {
@@ -23579,6 +24170,11 @@ app.post('/api/familiar/chat', async (req, res) => {
           sessions: (Number(_e147DistillMerged && _e147DistillMerged.sessions) || 0),
         };
       } catch { /* noop */ }
+    }
+    // 🛍️ E162-刀四：成稿后账本原子扣减（旗舰 chat_pro / 轻量 chat_lite；表缺席 fail-open 已告警）
+    if (_e162Sku && auth.userId && _e162Route.model && text) {
+      const _e162C = await e162QuotaGuard({ userId: auth.userId, sku: _e162Sku, bucket: _e162Route.model === 'lite' ? 'chat_lite' : 'chat_pro', now: _e162Now, hitCache: false });
+      if (!_e162C.ok) console.log('[E162] chat ledger commit skipped: ' + _e162C.reason);
     }
     finished = true;
     res.write(`data: ${JSON.stringify({ done: true, chars: text.length, model, nameQuota: _e1421DoneQuota, chronicle: _e147ChronicleMeta, microAction: (_e149EmotionSignal ? { emotion_key: _e149EmotionSignal, action_summary: ((E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal] || {})[lang] || E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal].zh), created_date: new Date().toISOString().slice(0, 10) } : null) })}\n\n`);

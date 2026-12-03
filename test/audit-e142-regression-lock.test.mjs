@@ -224,13 +224,14 @@ test('E142-锁4b 价格契约表：五档数字真源', () => {
 });
 
 test('E142-锁4c 按钮消费＋沙盒弹窗链锚：未购点击必触发 WealthUpgradePaywall 沙盒支付', () => {
-  // WealthReportPage 四处按钮文案须走契约模块（月/年 × 购/未购）
+  // WealthReportPage 按钮文案：已购态走契约模块（月/年）；🔴 后继化 E162-刀一：未购态改走四档 SKU 六语字典 e162SkuTitle（月卡 / VIP）
   const uses = (WRP.match(/wealthReportButtonLabel\(/g) || []).length;
-  assert.ok(uses >= 4, `WealthReportPage 须四处消费契约文案（实测 ${uses}）`);
+  assert.ok(uses >= 2, `WealthReportPage 已购态须消费契约文案（月/年；实测 ${uses}）`);
+  assert.ok(WRP.includes("e162SkuTitle('kindred_pass_monthly', currentLang)") && WRP.includes("e162SkuTitle('kindred_vip_annual', currentLang)"), '未购态须走四档 SKU 字典');
   assert.ok(WRP.includes("data-testid=\"wealth-upgrade-open-monthly\""), '未购月报按钮 testid 须保留（唤起沙盒弹窗）');
   assert.ok(WRP.includes("data-testid=\"wealth-upgrade-open-yearly\""), '未购年报按钮 testid 须保留（唤起沙盒弹窗）');
-  assert.ok(WRP.includes('openUpgradePaywall(\'wealth_monthly_report\')'), '月报点击须 openUpgradePaywall');
-  assert.ok(WRP.includes('openUpgradePaywall(\'wealth_yearly_report\')'), '年报点击须 openUpgradePaywall');
+  assert.ok(WRP.includes("onClick={() => handlePurchase('kindred_pass_monthly')}"), '月卡点击须走购买链');   // 🔴 后继化 E162-刀一：按钮直呼 handlePurchase(四档 SKU)，经沙盒收银台四档切换 / Stripe 直链
+  assert.ok(WRP.includes("onClick={() => handlePurchase('kindred_vip_annual')}"), 'VIP 点击须走购买链');
   assert.ok(WRP.includes('onSandboxPay={runUpgradeSandboxPay}'), '弹窗须挂沙盒支付回调（一键模拟支付）');
   assert.ok(PAYWALL.includes('UPGRADE_SANDBOX_BTN_TESTID'), 'WealthUpgradePaywall 须含沙盒按钮 testid');
   assert.ok(WRP.includes('vipUnlockedHintLabel(currentLang)'), '已解锁提示行须走契约模块（拔旧「免费生成」误导）');
@@ -481,9 +482,10 @@ test('E142.1-锁E1 会话档位键 roundtrip：mark⇒is 同档放行异档拒�
 
 test('E142.1-锁E2 年鉴门改走会话键源码锚：IIFE 门控替代 paid_plans 免付短路＋付讫双标记＋重置联动', () => {
   // ① 年鉴门：绿道或会话档位键（财富月/年报对齐姻缘沙盒契约）
-  assert.ok(WRP.includes("const _canMonthly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'monthly');"),
+  // 🔴 后继化 E162-刀一：会话档位键之外计入四档会员位（月卡 ⇒ 月报；VIP ⇒ 月报＋年报）
+  assert.ok(WRP.includes("const _canMonthly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'monthly') || e162Pass || e162Vip;"),
     '月报门须走会话档位键（废除 paid_plans 跨测算免付短路）');
-  assert.ok(WRP.includes("const _canYearly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'yearly');"),
+  assert.ok(WRP.includes("const _canYearly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'yearly') || e162Vip;"),
     '年报门须走会话档位键');
   // ② 免付短路废除：paid_plans wealth_monthly/yearly 真值不再直通年鉴门
   const iife = WRP.slice(WRP.indexOf('_canMonthly ='), WRP.indexOf('_canMonthly =') + 900);

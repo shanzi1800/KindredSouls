@@ -78,11 +78,22 @@ function extractFrontendEntitled(src) {
   const arrow = src.indexOf('=>', idx);
   const body = sliceBalanced(src, arrow);
   assert.ok(body && body.startsWith('{'), '抽不出 wealthEntitledFor 函数体');
-  return new Function('type', 'paidPlans', 'freeAccess', body.slice(1, -1));
+  return new Function('type', 'paidPlans', 'freeAccess', 'e162TierOf', body.slice(1, -1));   // 🔴 后继化 E162-刀一：注入四档判权核
 }
 
-const srvEntitled = extractServerEntitled(SERVER_SRC);
-const feEntitled = extractFrontendEntitled(PAGE_SRC);
+const srvRaw = extractServerEntitled(SERVER_SRC);
+const feRaw = extractFrontendEntitled(PAGE_SRC);
+// 🔴 后继化 E162-刀一：前后端判权均先过四档 SKU 精准判权核（旧会员位 all_pass_*/star_monthly_vip 不再视为会员）⇒ VM 抽取注入内核；
+//   后端真实次序＝e162ReportAccess（deny ⇒ null；replayOnly/会员 ⇒ 放行）→ 旧 wealthEntitledByType
+const E162K = await import(new URL('../lib/commercial/e162Kernel.mjs', import.meta.url).href);
+const FE_E162 = await import(new URL('../web/src/lib/e162Sku.mjs', import.meta.url).href);
+const feEntitled = (type, paidPlans, freeAccess) => feRaw(type, paidPlans, freeAccess, FE_E162.e162TierOf);
+const srvEntitled = (plans, reportType, now) => {
+  const acc = E162K.e162ReportAccess({ module: 'wealth', kind: reportType, plans, now, chartSig: 'SIG' });
+  if (!acc.ok) return null;
+  if (acc.replayOnly || acc.method === 'kindred_pass_monthly' || acc.method === 'kindred_vip_annual') return acc.method;
+  return srvRaw(plans, reportType, now);
+};
 
 /* ── 判据（主测与注入自测**同源**取用）── */
 
@@ -116,7 +127,7 @@ const iE59 = segs.findIndex((s) => s.includes('audit-e59-commercial-ladder'));
 
 test('A1 【军令①铁证】买 $4.99 只开 once，**月报/年报一律不放行**（前后端双侧）', () => {
   const NOW = new Date('2026-10-16T02:00:00Z');
-  const plans = { wealth_once: true };
+  const plans = { wealth_once: true, wealth_once_charts: ['SIG'] };   // E131 按盘隔离：名单含本盘签名（chartSig='SIG'）
   assert.equal(!!srvEntitled(plans, 'once', NOW), true, '后端：$4.99 应放行 once');
   assert.equal(!!srvEntitled(plans, 'monthly', NOW), false, '后端：$4.99 绝不放行 $2.99 月报（阶梯被穿透）');
   assert.equal(!!srvEntitled(plans, 'yearly', NOW), false, '后端：$4.99 绝不放行 $29.99 年报（阶梯被穿透）');
@@ -138,7 +149,7 @@ test('A2 单买月报/年报**不得**反向解锁 once（SKU 严格解耦）', 
   assert.equal(feEntitled('monthly', { wealth_yearly_report: true }, false), false, '前端：$29.99 不得白拿 $2.99');
 });
 
-test('A3 月卡配额**不覆盖** once；全通年卡三档全开；前后端逐档同源', () => {
+test('A3 月卡配额**不覆盖** once；全通年卡三档全开；前后端逐档同源（🔴 后继化 E162：旧会员位不放行、月卡=深报＋月报、VIP 三档全开）', () => {
   // 🛡️ E139（2026-11-15）：时间炸弹根治——前端 feEntitled 用真实时钟判定
   //   all_pass_expires_at，fixture 旧固定 NOW+30d 恰于 2026-11-15T02:00Z 过期
   //   （E138 全链凌晨绿、上午即炸）。改为相对真实时钟 ±30 天——前后端断言
@@ -148,13 +159,17 @@ test('A3 月卡配额**不覆盖** once；全通年卡三档全开；前后端�
   const PAST = new Date(NOW.getTime() - 30 * 86400000).toISOString();
   const matrix = [
     [{}, false, false, false],
-    [{ wealth_once: true }, true, false, false],
+    [{ wealth_once: true, wealth_once_charts: ['SIG'] }, true, false, false],
     [{ wealth_monthly_report: true }, false, true, false],
     [{ wealth_yearly_report: true }, false, false, true],
-    [{ all_pass_yearly: true, all_pass_expires_at: FUTURE }, true, true, true],
+    // 🔴 后继化 E162-刀一：旧会员位（all_pass_* / star_monthly_vip）不再视为会员 ⇒ 一律不放行新生成（库内历史记录仅只读回看）；四档新 SKU 行补入
+    [{ all_pass_yearly: true, all_pass_expires_at: FUTURE }, false, false, false],
     [{ all_pass_yearly: true, all_pass_expires_at: PAST }, false, false, false],
-    [{ star_monthly_vip: true, star_monthly_wealth_used: 0, star_monthly_wealth_allowance: 5 }, false, true, true],
+    [{ star_monthly_vip: true, star_monthly_wealth_used: 0, star_monthly_wealth_allowance: 5 }, false, false, false],
     [{ star_monthly_vip: true, star_monthly_wealth_used: 5, star_monthly_wealth_allowance: 5 }, false, false, false],
+    [{ kindred_pass_monthly: true }, true, true, false],
+    [{ kindred_vip_annual: true }, true, true, true],
+    [{ wealth_monthly_report: true, wealth_yearly_report: true }, false, true, true],
   ];
   for (const [plans, once, monthly, yearly] of matrix) {
     const label = JSON.stringify(plans);
@@ -202,8 +217,9 @@ test('B2 【军令②】月报/年报长卷渲染处**二次独立闸门**（支
 });
 
 test('B3 【军令②】年鉴两枚按钮 ⇒ 各弹**本档专属**升阶付费墙（禁直调 handlePurchase）', () => {
-  assert.ok(PAGE_SRC.includes("openUpgradePaywall('wealth_monthly_report')"), '$2.99 按钮未开升阶付费墙');
-  assert.ok(PAGE_SRC.includes("openUpgradePaywall('wealth_yearly_report')"), '$29.99 按钮未开升阶付费墙');
+  // 🔴 后继化 E162-刀一：$2.99/$29.99 退役 ⇒ 月报归全站月卡 / 年报归 VIP；按钮直呼 handlePurchase(四档 SKU)，经沙盒收银台四档切换 / Stripe 直链（旧升阶弹窗含退役价签，不再由年鉴按钮触发）
+  assert.ok(PAGE_SRC.includes("data-testid=\"wealth-upgrade-open-monthly\" className=\"ks-e162-copy\" onClick={() => handlePurchase('kindred_pass_monthly')}"), '月卡按钮未走购买链');
+  assert.ok(PAGE_SRC.includes("data-testid=\"wealth-upgrade-open-yearly\" className=\"ks-e162-copy\" onClick={() => handlePurchase('kindred_vip_annual')}"), 'VIP 按钮未走购买链');
   assert.ok(PAGE_SRC.includes('data-testid="wealth-upgrade-open-monthly"'), '缺月报升阶入口 testid');
   assert.ok(PAGE_SRC.includes('data-testid="wealth-upgrade-open-yearly"'), '缺年报升阶入口 testid');
   assert.ok(!PAGE_SRC.includes("onClick={() => handlePurchase('wealth_monthly_report')}"),
@@ -268,7 +284,7 @@ test('B5 【军令③】沙箱一键模拟闭环：纯核构造 + 真值判定 +
   assert.equal(M.planTerm(JSON.parse(read('astro/astro_terms_dict.json')), 'wealth_monthly_report', 'zh').key, 'SandboxPlanMonthly');
   assert.equal(M.planTerm(JSON.parse(read('astro/astro_terms_dict.json')), 'wealth_yearly_report', 'zh').key, 'SandboxPlanYearly');
   // 收银台按钮带 SKU 标价（$4.99 基础档验收亦需可辨）
-  assert.ok(CASHIER_SRC.includes('sandboxPlanPrice(req.plan)'), '沙箱收银台支付按钮未带 SKU 金额');
+  assert.ok(CASHIER_SRC.includes('sandboxPlanPrice(e162Plan)') && CASHIER_SRC.includes('e162PriceLabel(e162Sku, L)'), '沙箱收银台支付按钮未带 SKU 金额');   // 🔴 后继化 E162-刀一/刀八：收银台四档切换（e162Plan＝当前档）＋四档价格标签
 });
 
 test('B6 【军令④】重置联动：?reset=1 触发端点，且端点一键清空 4.99/2.99/29.99 三项权益', () => {

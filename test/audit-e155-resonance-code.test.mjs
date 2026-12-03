@@ -157,7 +157,8 @@ test('E156-5 server.js：场景/称呼白名单解析＋复读键掺场景盐＋
   assert.ok(d.includes("callAI(`${_e156Overlay}`, _e156User, process.env, { maxTokens: 4000, reportType: 'once' })"), '单通道生成');
   assert.ok(d.includes("if (_e156Text.length < 200) {"), '空文/截断壳 fail-closed');
   // 🔴 后继化（E157 合规护栏入 prompt ⇒ 场景缓存键换版 e156v2→e157v3，旧缓存不复用）
-  assert.ok(d.includes("|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}`"), '缓存键掺场景＋称呼哈希（不落明文称呼；v2＝称呼原样锁换版；v3＝E157 合规护栏换版；🔴 后继化 E160 v4＝永久缓存＋刀四时空 DATA LOCK/易经板块标题换版）');
+  // 🔴 后继化 E162-刀五：键尾增 ${reportType === 'yearly' ? '|e162seal' : ''}（年报封卷换版作废旧含太阳返照缓存）
+  assert.ok(d.includes("|e160v4_${_e156Scene}_${_e156NameH(_e156A, _e156B)}${reportType === 'yearly' ? '|e162seal' : ''}`"), '缓存键掺场景＋称呼哈希（不落明文称呼；v2＝称呼原样锁换版；v3＝E157 合规护栏换版；🔴 后继化 E160 v4＝永久缓存＋刀四时空 DATA LOCK/易经板块标题换版；🔴 后继化 E162 年报键尾 |e162seal）');
   // 称呼原样锁重试：恰一次、仅用户亲填称呼时生效、重试稿不劣才替换、仍不达标照常交付
   const rl = between(d, 'const _e156Typed = !!(_e156A && _e156B);', 'if (_e156Text.length < 200) {');
   assert.equal((rl.match(/await callAI\(/g) || []).length, 1, '重试恰一次');
@@ -214,22 +215,24 @@ test('E156-7 /result 黄金漏斗零破坏＋三处场景换词＋解锁后原�
   assert.ok(APP.includes('...(e156IsScene ? {'), '洞察请求：商道/挚友才挂场景键（情爱请求形态零变）');
   assert.ok(APP.includes('scene: e156Scene, nameA: e156NameA, nameB: e156NameB,'), '月报年报请求带场景＋称呼');
   assert.ok(APP.includes("<HappinessCard payload={e156CardPayload} lang={lang} fileStem={`kindredsouls-${e156Scene}-card`} mount=\"result\" />"), '幸福坐标卡嵌入报告底部');
-  // 🔴 后继化（E158-刀五）：「姻缘月报/年报」退役 ⇒ 三场景一对一（情爱档走 L_ALMANAC_BTN 新词条、商道/挚友走 resAlmanacBtn）
-  assert.ok(APP.includes("(e156IsScene ? resAlmanacBtn(lang, e156Scene, 'monthly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).monthly)"), '年鉴月报按钮场景换词（E158-刀五）');
-  assert.ok(APP.includes("(e156IsScene ? resAlmanacBtn(lang, e156Scene, 'yearly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).yearly)"), '年鉴年报按钮场景换词（E158-刀五）');
-  assert.ok(APP.includes("zh: { monthly: '📅 解锁情爱月报 $2.99', yearly: '👑 解锁情爱年报 $29.99' },"), '情爱年鉴词条（E158-刀五）');
+  // 🔴 后继化（E158-刀五）：「姻缘月报/年报」退役 ⇒ 三场景一对一；🔴 后继化 E162-刀一/刀五：年鉴按钮走四档 SKU（月卡/VIP）六语字典，旧 $2.99/$29.99 词条与 L_ALMANAC_BTN 退役
+  assert.ok(APP.includes("e162SkuTitle('kindred_pass_monthly', lang)"), '年鉴月报按钮四档字典（E162）');
+  assert.ok(APP.includes("e162SkuTitle('kindred_vip_annual', lang)"), '年鉴年报按钮四档字典（E162）');
+  assert.ok(APP.includes("✦ {e162T('almanac_card_title', lang)}"), '关系星轨年鉴标题字典（E162-刀五）');
+  assert.ok(!APP.includes('L_ALMANAC_BTN'), '旧年鉴词条退役');
   assert.ok(APP.includes('_r156._scene = normalizeCardScene(meta && meta.scene);'), '场景随结果持久化（回场同源）');
 });
 
 test('E156-8 PaywallCard：情爱六语词条与价格逐字不变；商道/挚友仅换 4 条卖点＋月报年报按钮场景名（E158-刀五：月/年报命名三场景走字典）', () => {
-  for (const keep of ["'🌑 灵魂共鸣深度分析'", "'🔥 情感能量流动图谱'", "'🌟 未来6个月关系走向'", "'💫 专属提升建议（3条）'", "['fr', 'es'].includes(lang) ? '$4,99' : '$4.99'", "onPurchase('compatibility_once')", "onPurchase('compatibility_monthly_report')", "onPurchase('compatibility_yearly_report')", "bonusDesc: '额外解锁【实时塔罗牌阵】'"]) {
+  // 🔴 后继化 E162-刀一：付费墙旧 $2.99/$29.99 月年报按钮退役 ⇒ 三档（三场景包/月卡/VIP）走 e162Tiers.map
+  for (const keep of ["'🌑 灵魂共鸣深度分析'", "'🔥 情感能量流动图谱'", "'🌟 未来6个月关系走向'", "'💫 专属提升建议（3条）'", "['fr', 'es'].includes(lang) ? '$4,99' : '$4.99'", "onPurchase('compatibility_once')", 'e162Tiers.map((tier) => {', 'onPurchase(tier.plan)', "bonusDesc: '额外解锁【实时塔罗牌阵】'"]) {
     assert.ok(PAYWALL.includes(keep), `付费墙既有词条/价格缺失：${keep}`);
   }
   assert.ok(PAYWALL.includes('scene?: string;'), 'scene 可选 prop');
   assert.ok(PAYWALL.includes("const e156Feat = e156Row(`feat_${e156Scene}`);"), '卖点按场景取行');
   assert.ok(PAYWALL.includes('const features = (e156Feat && e156Feat.length === 4) ? e156Feat : c.features;'), '缺行回落情爱');
   assert.ok(PAYWALL.includes('{features.map((item: string, i: number) => ('), '卖点渲染走 features');
-  assert.ok(PAYWALL.includes("`📅 ${monthlyBtn}`") && PAYWALL.includes("`👑 ${yearlyBtn}`"), '月报年报按钮换词');
+  assert.ok(PAYWALL.includes("e162SkuTitle(tier.plan, lang)") && PAYWALL.includes('e162Perks(tier.sku, lang)'), '月报年报按钮换词');   // 🔴 后继化 E162-刀一：三档按钮走四档 SKU 字典（标题＋权益行）
   assert.equal(PAYWALL.includes("scene={e156Scene} />"), false, 'PaywallCard 自身不渲染（宿主传参）');
   assert.ok(APP.includes('<PaywallCard lang={lang} loading={loading} activePlan={activePurchasePlan} onPurchase={handlePurchase} scene={e156Scene} />'), '宿主传场景');
   // 字典：三场景四维/四卖点/按钮六语齐

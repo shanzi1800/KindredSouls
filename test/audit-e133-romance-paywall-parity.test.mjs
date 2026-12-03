@@ -109,7 +109,7 @@ test('E133-04 一次性姻缘深度报告金属框：曜黑渐变＋钛金描边
   assert.ok(iTarot > iFrame && iClose > iTarot, '塔罗卡未在金属框内');
   const iGold = APP.indexOf('<GoldCardExporter', iFrame);
   const iAdopt = APP.indexOf('<AdoptFamiliarCTA', iFrame);
-  const iAlm = APP.indexOf('L_ALMANAC_BTN[lang]', iFrame);
+  const iAlm = APP.indexOf('data-testid="e158-almanac">', iFrame);   // 🔴 后继化 E162-刀五：年鉴区锚
   assert.ok(iGold > iClose, '金卡导出须在金属框外');
   assert.ok(iAdopt > iGold, '灵宠认领须在金卡导出后（E85 顺序铁律）');
   assert.ok(iAlm > iAdopt, '年鉴须在灵宠认领后（E85 顺序铁律）');

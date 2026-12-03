@@ -25,9 +25,12 @@ const PKG = JSON.parse(read('package.json'));
 test('E132-01 付费墙 $9.99 去重：onPurchase 恒星卡×1＋全通月订入口×0＋六语 $9.99 恰一次', () => {
   const onCalls = (plan) => (PAYWALL.match(new RegExp(`onPurchase\\('${plan}'\\)`, 'g')) || []).length;
   assert.equal(onCalls('wealth_once'), 1, '$4.99 一次性卡恰 1');
-  assert.equal(onCalls('star_monthly_vip'), 1, '双引擎星运特权卡恰 1（钦定保留）');
+  // 🔴 后继化 E162-刀一：$9.99 星卡 / $99.99 年卡（旧会员位）退役 ⇒ 全站月卡 $19.99 ＋ VIP $119.99 各恰 1
+  assert.equal(onCalls('star_monthly_vip'), 0, '双引擎星运特权卡退役（E162）');
   assert.equal(onCalls('all_pass_monthly'), 0, '全通月订入口必须退役（E132 刀一）');
-  assert.equal(onCalls('all_pass_yearly'), 1, '$99.99 年卡恰 1');
+  assert.equal(onCalls('all_pass_yearly'), 0, '$99.99 年卡退役（E162）');
+  assert.equal(onCalls('kindred_pass_monthly'), 1, '全站月卡恰 1');
+  assert.equal(onCalls('kindred_vip_annual'), 1, 'VIP 年卡恰 1');
 
   // 六语块内 $9.99 字面恰出现一次（唯一 $9.99 卡＝双引擎；\$ 前缀防误中 $99.99/$29.99）
   const i18nBlock = PAYWALL.slice(PAYWALL.indexOf('const I18N'), PAYWALL.indexOf('} as const;'));
@@ -35,7 +38,7 @@ test('E132-01 付费墙 $9.99 去重：onPurchase 恒星卡×1＋全通月订入
     const m = i18nBlock.match(new RegExp(`${lang}:\\s*\\{([\\s\\S]*?)\\n  \\},?`));
     assert.ok(m, `I18N[${lang}] 块命中`);
     const count = (m[1].match(/\$9\.99/g) || []).length;
-    assert.equal(count, 1, `I18N[${lang}] $9.99 恰 1 次（实际 ${count}——同价双卡残留）`);
+    assert.equal(count, 0, `I18N[${lang}] $9.99 旧价签须清零（实际 ${count}——🔴 后继化 E162-刀一）`);
   }
 });
 

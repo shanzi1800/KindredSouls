@@ -124,7 +124,8 @@ test('A6 前端两档入口：generateReport 收窄 monthly/yearly（E85 合盘�
   // 🧹 E85（主公军令 2026-10-24）：「合盘」板块及 once 深报整体退役 ⇒ generateReport
   //   类型收窄为 monthly | yearly；autoReportLockRef 二段链下架；年鉴双按钮六语统一
   //   「解锁姻缘月报 $2.99 / 解锁姻缘年报 $29.99」永久带金额（取消「已解锁」覆盖态）。
-  assert.match(APP_TSX, /const generateReport = async \(type: 'monthly' \| 'yearly'\) =>/, 'E85 generateReport 类型未收窄（once 残留违令）');
+  // 🔴 后继化 E162-刀五：generateReport 增第二参 e162Renew=false（年报续卷显式标记）；类型仍收窄 monthly | yearly
+  assert.match(APP_TSX, /const generateReport = async \(type: 'monthly' \| 'yearly', e162Renew = false\) =>/, 'E85 generateReport 类型未收窄（once 残留违令）');
   assert.ok(!APP_TSX.includes("generateReport('once')"), 'E85 once 生成通路残留违令');
   assert.ok(!APP_TSX.includes('autoReportLockRef'), 'E85 once 二段链残留违令');
   assert.ok(!APP_TSX.includes('完整合盘报告'), 'E85 once 手动入口文案回流违令');
@@ -132,13 +133,14 @@ test('A6 前端两档入口：generateReport 收窄 monthly/yearly（E85 合盘�
   // 年鉴统一按钮：E87-②（主公军令 2026-10-25）购买先行——账号级权益旁路退役，
   //   点击一律先走购买链（沙盒/already_paid 由收口统一处理），付讫回场经
   //   pendingReportTrigger 消费效应自动生成（generateReport 仅存自动链一途）。
-  const iAlm = APP_TSX.indexOf('L_ALMANAC_BTN[lang]');
+  // 🔴 后继化 E162-刀一/刀五：年鉴卡改名走字典、月/年报按钮换四档 SKU；年鉴区锚 ⇒ data-testid="e158-almanac"
+  const iAlm = APP_TSX.indexOf('data-testid="e158-almanac">');
   assert.notEqual(iAlm, -1, 'E85 年鉴六语统一词条缺失');
-  const almSeg = APP_TSX.slice(Math.max(0, iAlm - 2600), iAlm + 1600);
+  const almSeg = APP_TSX.slice(Math.max(0, iAlm - 600), iAlm + 3200);   // 🔴 后继化 E162-刀五：年鉴卡扩容（封卷横幅＋续卷入口）⇒ 窗口右扩
   assert.ok(!almSeg.includes("generateReport('monthly')"), 'E87 年鉴月报按钮生成分流残留违令（未付严禁直调生成接口）');
   assert.ok(!almSeg.includes("generateReport('yearly')"), 'E87 年鉴年报按钮生成分流残留违令（未付严禁直调生成接口）');
-  assert.ok(almSeg.includes("handlePurchase('compatibility_monthly_report')"), 'E85 年鉴月报按钮缺购买分流');
-  assert.ok(almSeg.includes("handlePurchase('compatibility_yearly_report')"), 'E85 年鉴年报按钮缺购买分流');
+  assert.ok(almSeg.includes("handlePurchase('kindred_pass_monthly')"), 'E85/E162 年鉴月报按钮缺购买分流（月卡）');
+  assert.ok(almSeg.includes("handlePurchase('kindred_vip_annual')"), 'E85/E162 年鉴年报按钮缺购买分流（VIP）');
   // E87-③：付讫报告自动生成链（消费效应）为 generateReport 的唯一合法调用形态
   assert.ok(APP_TSX.includes('generateReport(pendingReportTrigger)'), 'E87 付讫报告自动生成消费链缺失');
 });

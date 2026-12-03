@@ -9,6 +9,9 @@ import { tarotCardName } from './tarotNames.mjs';
 // @ts-ignore —— tarotScenes.mjs 纯 JS 六语字典单源
 import { tarotSceneMeaning } from './tarotScenes.mjs';
 import { tarotOrientSlice } from './tarotScenes.mjs';
+// 🃏 E162-刀七（主公军令 2026-12-03）：静态牌库正位/逆位物理拆分——实抽正位零逆位段、逆位零正位词
+// @ts-ignore —— tarotOrient.mjs 纯 JS 单源
+import { tarotMeaningFor } from './tarotOrient.mjs';
 // 🔴 E92-②（主公军令 2026-10-25）：三档报告抽卡解耦——同一天内 $4.99 洞察 /
 //    $2.99 月报 / $29.99 年报曾共用同一 hash（生日+今日）⇒ 数学上必然同卡
 //    （主公实测「全盘女皇逆位」连环撞车根因）。治法＝hash 掺入档位盐 scope：
@@ -21,9 +24,10 @@ export interface TarotCard {
   meaning: string;
   emoji: string;
   orientation: string; // e.g. " (Ngược)" for Vietnamese reversed
+  isReversed?: boolean; // 🃏 E162-刀七：实抽方位（正位 false / 逆位 true）
 }
 
-const CARDS: { id: number; emoji: string; meaning: L }[] = [
+export const CARDS: { id: number; emoji: string; meaning: L }[] = [
   {id:0, emoji:'🌟', meaning:{
     zh:'踏上未知旅程的勇气，新可能的开启。在感情中，这意味着愿意为爱冒险、放下算计、凭直觉前行——哪怕前路无人走过。逆位时，这张牌提醒你：莫让恐惧浇灭心中那团无畏之火，真正的亲密需要一颗赤子之心。当你犹豫是否该迈出那一步时，请记住，每一次真心跳跃都值得被宇宙接住。',
     en:'The courage to embark on an unknown journey — new possibilities await. In love, this means daring to leap without a safety net, trusting intuition over calculation. Reversed, it warns that fear is dampening your spark; true intimacy requires the heart of a child. When you hesitate at the edge, remember: every genuine leap of faith is worth taking.',
@@ -128,7 +132,7 @@ const CARDS: { id: number; emoji: string; meaning: L }[] = [
     th:'การยอมแพ้และการปล่อยวาง — ภูมิปัญญาจากมุมมองใหม่ ไพ่นี้บอกว่าคุณและความสัมพันธ์ต้องการสายตาใหม่ — บางครั้งการหยุดและยอมรับนำมาซึ่งความก้าวหน้ามากกว่าการดันต่อไป เมื่อกลับด้าน มันเตือนว่าคุณอาจยึดติดกับผลลัพธ์มากเกินไป การปล่อยวางจะให้คำตอบปรากฏเอง การแขวนไม่ใช่การลงโทษ — แต่เป็นจักรวาลที่ปรับทัศนวิสัยให้คุณ เมื่อคุณลุกขึ้นอีกครั้ง โลกจะไม่เหมือนเดิม',
     vi:'Buông bỏ và đầu hàng — sự khôn ngoan từ góc nhìn khác. Lá bài này báo hiệu khoảnh khắc bạn và mối quan hệ cần đôi mắt mới — đôi khi dừng lại và chấp nhận mang lại đột phá hơn là cố tiến lên. Nếu xuất hiện ngược, bạn đang bám vào một kỳ vọng không còn phù hợp — cố gắng cứu vãn điều đã chết, đợi một cuộc điện thoại không bao giờ đến, tin rằng \'chỉ cần cố thêm chút nữa\'. Cố chấp nhìn từ góc nhìn cũ, không chịu xoay người để thấy bức tranh khả quan hơn. Hãy làm điều ngược lại với thói quen: nếu bạn luôn là người nhắn tin trước, hãy dừng một tuần. Nếu bạn luôn im lặng khi tổn thương, hãy nói ra. Phá vỡ khuôn mẫu cũ để tạo không gian cho câu trả lời mới xuất hiện.'
   }},
-  {id:13, emoji:'💀', meaning:{
+  {id:13, emoji:'✦', meaning:{
     zh:'结束与蜕变，旧篇章的翻页。这张牌在感情中从不意味着真正的终结——它象征的是一种深刻的转化，一个阶段向另一个阶段的蜕变，旧有的模式正在被彻底更新。逆位时，提示你抗拒变化可能正在造成不必要的痛苦，拥抱结束才能迎来真正的新生。凤凰必须先燃尽，才能从灰烬中展翅——你害怕的终点，也许正是重生的起点。',
     en:'Endings and transformation — a new chapter begins. In love, this card never means a true ending — it symbolizes profound transformation, the metamorphosis from one phase to another, old patterns being completely renewed. Reversed, it suggests that resisting change may be causing unnecessary pain; embracing the end is the only way to welcome genuine rebirth. The phoenix must burn before it can rise from the ashes — the endpoint you fear may be the very beginning of renewal.',
     es:'Finales y transformación — un nuevo capítulo comienza. En el amor, esta carta nunca significa un verdadero final — simboliza una profunda transformación, la metamorfosis de una fase a otra, viejos patrones renovándose por completo. Invertido, sugiere que resistir al cambio puede estar causando dolor innecesario; abrazar el final es la única forma de dar la bienvenida a un renacimiento genuino. El fénix debe arder antes de poder alzarse de las cenizas — el final que temes puede ser el comienzo mismo de la renovación.',
@@ -244,12 +248,15 @@ export function getTarot(d1: string, d2: string, lang: string = 'en', scope: str
   // ✦ E158-刀四：抽牌哈希零变；仅牌义按场景分流（business / friendship ⇒ 场景语境；缺行回落情爱牌义）
   // ✦ E159-刀五：只取与实抽方位一致的半句牌义（逆位牌下绝不混排正位指令）
   const sceneMeaning = tarotOrientSlice(tarotSceneMeaning(card.id, L, scene), L, reversed);
+  // 🃏 E162-刀七：情爱回落静态牌库时同样只取与实抽方位一致的一半（根治正位死神卡混入「逆位时…」）
+  const baseMeaning = tarotMeaningFor(card.meaning[L] || card.meaning.en, card.meaning[L] ? L : 'en', reversed);
   return {
     id: card.id,
     name,
-    meaning: sceneMeaning || card.meaning[L] || card.meaning.en,
+    meaning: sceneMeaning || baseMeaning,
     emoji: card.emoji,
     orientation: (ORIENT_SUFFIX[L] || ORIENT_SUFFIX['en'])(reversed, name),
+    isReversed: reversed,
   };
 }
 
@@ -275,8 +282,10 @@ export function getWealthTarot(birthDate: string, lang: string = 'zh'): TarotCar
   return {
     id: card.id,
     name,
-    meaning: card.meaning[L] || card.meaning.en,
+    // 🃏 E162-刀七：财富塔罗同样按实抽方位只取一半牌义
+    meaning: tarotMeaningFor(card.meaning[L] || card.meaning.en, card.meaning[L] ? L : 'en', reversed),
     emoji: card.emoji,
     orientation: (ORIENT_SUFFIX[L] || ORIENT_SUFFIX['en'])(reversed, name),
+    isReversed: reversed,
   };
 }

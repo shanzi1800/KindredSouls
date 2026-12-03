@@ -37,10 +37,12 @@ test('E90-①-1 PaywallCard 接收 activePlan 档位枚举（状态隔离契约�
 
 test('E90-①-2 三按钮各按档位判加载（零连带）', () => {
   // 三档位判别齐全：谁被点击谁 ⏳，其余按钮保持原文案与可点击态
-  for (const plan of ['compatibility_once', 'compatibility_monthly_report', 'compatibility_yearly_report']) {
+  // 🔴 后继化 E162-刀一：旧 $2.99/$29.99 按钮退役 ⇒ 三档走 e162Tiers.map，判别式 activePlan === tier.plan
+  for (const plan of ['compatibility_once']) {
     const cond = `activePlan === '${plan}'`;
     assert.ok(PW.includes(cond), `档位判别缺失：${plan}`);
   }
+  assert.ok(PW.includes("const busy = loading && activePlan === tier.plan;"), '三档按钮档位判别缺失');
   // 连带病灶（旧形态）：`disabled={loading}` 裸全局布尔直接判——必须退役
   assert.ok(!/\bdisabled=\{loading\}/.test(PW), '裸 disabled={loading} 连带禁用残留违令（状态污染回归）');
   // 三按钮的 ⏳ 文案必须各自跟档位判别（旧：`{loading ? '⏳ ...' : ...}` 连带）
@@ -134,7 +136,7 @@ test('E90-④-1 闸门接线：test:astro 含本闸门（69 段）＋入编位�
   const chain = PKG.scripts['test:astro'] || '';
   assert.ok(chain.includes('audit-e90-paywall-typing-metal.test.mjs'), '本闸门未接线 test:astro');
   const parts = chain.split('&&').map((s) => s.trim());
-  assert.equal(parts.length, 128, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(parts.length, 129, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129
   const iE90 = parts.findIndex((p) => p.includes('audit-e90-paywall-typing-metal'));
   const iE89 = parts.findIndex((p) => p.includes('audit-e89-compat-gen-fix'));
   const iE40 = parts.findIndex((p) => p.includes('audit-e40-compat-synastry-tensor-fusion'));

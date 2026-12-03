@@ -176,11 +176,11 @@ test('E161.5-4 刀四 · 六语章节标题逐字＝军令钦定字典；解析/
 /* ═══════ 四 · 闸门接线 ═══════ */
 test('E161.5-5 闸门接线：test:astro 含本闸门（128 段）＋入编位（e161 后、e40 前）＋真页验收脚本在场', () => {
   const segs = PKG.split('"test:astro":')[1].split('"test:')[0].split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 128, `军规链段数须为 128（E161.5 入编后 127→128；实为 ${segs.length}）`);
+  assert.equal(segs.length, 129, `军规链段数须为 128（E161.5 入编后 127→128；实为 ${segs.length}）`);
   const i = segs.findIndex((s) => s.includes('audit-e1615-'));
   assert.ok(i > 0, '本闸门未入编');
   assert.ok(segs[i - 1].includes('audit-e161-'), '本闸门须插在 e161 之后');
-  assert.ok(segs[i + 1].includes('audit-e40-'), '本闸门须插在 e40 之前');
+  assert.ok(segs[i + 1].includes('audit-e162-') && segs[i + 2].includes('audit-e40-'), '本闸门须居 e162 之前、e40 之前（🔴 后继化 E162 入编：e162 紧随其后）');
   assert.equal(segs[i].includes('audit-e1615-romance-deep-report.test.mjs'), true);
   assert.ok(read('scripts/e1615-verify.mjs').includes('E161.5'), '真页验收脚本缺失');
 });

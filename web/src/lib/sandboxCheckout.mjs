@@ -55,6 +55,11 @@ export const SANDBOX_PLAN_TERM_KEYS = Object.freeze({
   all_pass_monthly: 'SandboxPlanOther',
   // 🆕 E148-刀三（主公军令 2026-11-19）：$1.99 今日塔罗新 SKU（六语专属词条）
   tarot_daily_once: 'SandboxPlanTarotDaily',
+  // ✦ E162（主公军令 2026-12-03）：四档核心 SKU（收银台展示走 e162I18n 标题；此处保证 planTerm 有键不落 Other）
+  single_report: 'SandboxPlanCompat',
+  resonance_bundle_3: 'SandboxPlanOther',
+  kindred_pass_monthly: 'SandboxPlanOther',
+  kindred_vip_annual: 'SandboxPlanOther',
 });
 
 /* ── SKU ⇒ 标价（**仅供沙盘收银台展示**，绝不参与计价；真实金额由 Stripe Price 决定）──
@@ -74,6 +79,11 @@ export const SANDBOX_PLAN_PRICE = Object.freeze({
   all_pass_monthly: '$9.99',
   // 🆕 E148-刀三（主公军令 2026-11-19）：$1.99 今日塔罗（军令钦定价；与 server STRIPE_PRICE_MAP 同集）
   tarot_daily_once: '$1.99',
+  // ✦ E162：四档核心 SKU（与 E162_SKUS 同价）
+  single_report: '$4.99',
+  resonance_bundle_3: '$9.99',
+  kindred_pass_monthly: '$19.99',
+  kindred_vip_annual: '$119.99',
 });
 
 /** SKU 标价取词：未知/畸形 ⇒ ''（空串，由调用方决定是否省略） */

@@ -240,7 +240,7 @@ test('E137-10 军规链段数：package.json test:astro 全链 105 段（e137 �
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 128, `军规链段数须 105（E137 入编后 104→105；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(segs.length, 129, `军规链段数须 105（E137 入编后 104→105；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
   const joined = segs.join(' && ');
   const iE136 = joined.indexOf('audit-e136');
   const iE137 = joined.indexOf('audit-e137-astro-seasonal-wellness');

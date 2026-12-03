@@ -1,5 +1,5 @@
 /**
- * ═══════════════════════════════════════════════════════════════════════════
+129* ═══════════════════════════════════════════════════════════════════════════
  * 🥂 E151 闸门：PC 端国际轻奢 UI 精修 × 品牌词库换血 × 信任合规护栏
  * ═══════════════════════════════════════════════════════════════════════════
  * 立项（主公军令 2026-11-24，合伙人品牌定位文档融合）：
@@ -246,8 +246,8 @@ test('G1 链位：e151 居 e150 后 e40-compat 前＋全链 120 段＋node-only 
   const script = pkg.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 128, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128
-  assert.equal(segs.length, 127, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→127
+  assert.equal(all.length, 129, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 128, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i150 = names.indexOf('audit-e150-refresh-amnesia-gate');

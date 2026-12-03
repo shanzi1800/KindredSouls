@@ -193,14 +193,19 @@ test('E159-5 账号级月报/年报：场景名单互不串台；全通不受场
   const legacyM = { compatibility_monthly_report: true };
   assert.equal(ENT.accountSceneEntitled(legacyM, 'monthly', 'romance', { now: NOW }), false, '🔴 后继化 E160-刀二：老账号月报位 true 名单空不再兜底情爱');
   assert.equal(ENT.accountSceneEntitled(legacyM, 'monthly', 'business', { now: NOW }), false);
-  const pass = { all_pass_yearly: true, all_pass_expires_at: '2099-01-01T00:00:00Z' };
+  // 🔴 后继化 E162-刀一：旧 all_pass_* 位不再视为会员（串台根除）⇒ 全场景全档不放行；VIP 年卡（kindred_vip_annual）须全场景可用
+  const pass = { kindred_vip_annual: true };
   for (const sc of ['romance', 'business', 'friendship']) for (const k of ['once', 'monthly', 'yearly']) {
-    assert.equal(ENT.accountSceneEntitled(pass, k, sc, { comboSig: SIG, now: NOW }), true, `全通须全场景可用 ${k}/${sc}`);
+    assert.equal(ENT.accountSceneEntitled(pass, k, sc, { comboSig: SIG, now: NOW }), true, `VIP 须全场景可用 ${k}/${sc}`);
+    assert.equal(ENT.accountSceneEntitled({ all_pass_yearly: true, all_pass_expires_at: '2099-01-01T00:00:00Z' }, k, sc, { comboSig: SIG, now: NOW }), false, `旧 all_pass 年卡不得放行 ${k}/${sc}`);
   }
   assert.equal(ENT.accountSceneEntitled({ all_pass_yearly: true, all_pass_expires_at: '2020-01-01T00:00:00Z' }, 'monthly', 'business', { now: NOW }), false, '过期全通仍生效');
   const star = { star_monthly_vip: true, star_monthly_compatibility_allowance: 2, star_monthly_compatibility_used: 1 };
-  assert.equal(ENT.accountSceneEntitled(star, 'monthly', 'business', { now: NOW }), true, '星月卡配额通道被误伤');
+  // 🔴 后继化 E162-刀一：星月卡（旧会员位）退役 ⇒ 配额通道不再放行新生成；全站月卡 ⇒ 月报放行、年报不放行
+  assert.equal(ENT.accountSceneEntitled(star, 'monthly', 'business', { now: NOW }), false, '星月卡配额通道须随退役关闭');
   assert.equal(ENT.accountSceneEntitled({ ...star, star_monthly_compatibility_used: 2 }, 'monthly', 'business', { now: NOW }), false);
+  assert.equal(ENT.accountSceneEntitled({ kindred_pass_monthly: true }, 'monthly', 'business', { now: NOW }), true, '全站月卡 ⇒ 商道月报');
+  assert.equal(ENT.accountSceneEntitled({ kindred_pass_monthly: true }, 'yearly', 'business', { now: NOW }), false, '月卡 ⇒ 年报不放行');
 });
 
 test('E159-6 服务端场景键与前端纯核逐字同口径（VM 抽取式：compatKeyFor / compatSceneListed / compatSceneEntitledByType）', () => {
@@ -256,7 +261,7 @@ test('E159-7 服务端/沙盒通道/收银台字面：权益校验、落库键�
   for (const a of anchors) {
     assert.ok(SERVER.includes(a), `server.js 缺锚：${a}`);
   }
-  assert.equal(count(SERVER, 'scene: _e159Scene,'), 1, '沙盒通道会话 scene 字段须恰一处');
+  assert.equal(count(SERVER, 'scene: _e159Scene,'), 2, '沙盒通道会话 scene 字段：沙盘会话 1 ＋ 🔴 后继化 E162-刀一 webhook 四档合并 e162MergeGrant 入参 1');
   assert.equal(count(SERVER, "{ scene: _e159Scene } : {}"), 1, 'live 同源会话 metadata 场景须恰一处');
   assert.ok(SERVER.includes('_e159SceneRebuy'), '月报/年报重购判定缺场景维度');
   assert.ok(SERVER.includes('_e156Overlay && reportType === \'compatibility\''), 'E156 洞察档分支须保留');
@@ -415,8 +420,9 @@ test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达
   // 已解锁月报/年报按钮：价签退场（直达态优先于价签文案）
   assert.equal(count(APP, "e159OwnedLabel('monthly') ||"), 1);
   assert.equal(count(APP, "e159OwnedLabel('yearly') ||"), 1);
-  assert.ok(/e159OwnedLabel\('monthly'\) \|\| \(e156IsScene \? resAlmanacBtn\(lang, e156Scene, 'monthly'\)/.test(APP), '情爱/旧价签通道须保留给未解锁态');
-  assert.ok(/e159OwnedLabel\('yearly'\) \|\| \(e156IsScene \? resAlmanacBtn\(lang, e156Scene, 'yearly'\)/.test(APP), '情爱/旧价签通道须保留给未解锁态（年报）');
+  // 🔴 后继化 E162-刀一/刀五：未解锁态价签 ⇒ 四档 SKU 六语字典（月卡 / VIP；会员态显示报告标题）
+  assert.ok(/e159OwnedLabel\('monthly'\) \|\| \(e162Member \? resReportTitle\(lang, e156Scene, 'monthly'\) : \(e162SkuTitle\('kindred_pass_monthly', lang\)/.test(APP), '未解锁态价签通道须走四档字典（月卡）');
+  assert.ok(/e159OwnedLabel\('yearly'\) \|\| \(e162Vip \? resReportTitle\(lang, e156Scene, 'yearly'\) : \(e162Pass \? e162T\('annual_vip_only_hint', lang\) : \(e162SkuTitle\('kindred_vip_annual', lang\)/.test(APP), '未解锁态价签通道须走四档字典（VIP；月卡 ⇒ 升级引导）');
 });
 
 test('E159-13 付讫落「购买场景」：三处 mark 均以购买场景为准（绝不落当前场景）', () => {
@@ -462,10 +468,11 @@ test('E159-15 刀六：六语字典逐字增补（易经三场景标题 / 直达
   }
 });
 
-test('E159-16 封存守卫：下一役标识 e162/E162 落盘前不得出现（🔴 后继化 E161 已立项：e161→e162；E162 落盘时再改为 e163）', () => {
+test('E159-16 封存守卫：下一役标识 e163/E163 落盘前不得出现（🔴 后继化 E162 已立项：e162→e163）', () => {
   // 🔴 后继化（E160，2026-11-29）：E160 已立项执行，封存窗顺延至 e161/E161
   // 🔴 后继化（E161）：E161 已立项执行，封存窗顺延至 e162/E162
-  for (const bad of ['e162', 'E162']) {
+  // 🔴 后继化（E162）：E162 已立项执行，封存窗顺延至 e163/E163
+  for (const bad of ['e163', 'E163']) {
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }

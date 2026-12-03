@@ -46,7 +46,8 @@ test('E87-①-2 .ks-tarot-line 令牌铸成（与姻缘正文同源亮度）', (
 
 test('E87-②-1 年鉴按钮账号权益旁路退役（点击恒走购买链）', () => {
   const app = read('web/src/App.tsx');
-  const iAlm = app.indexOf('🎂 {lang');
+  // 🔴 后继化 E162-刀五：年鉴区锚 🎂 {lang ⇒ data-testid="e158-almanac"
+  const iAlm = app.indexOf('data-testid="e158-almanac">');
   // 🔴 E91 语义演进：原结束锚 {TXT.signOut…} 随「退出登录」按钮退役而消失——
   //   渲染区结束锚迁至 ks-report-cursor（渲染容器末端恒存）。
   const iSignOut = app.indexOf('ks-report-cursor', iAlm);
@@ -55,14 +56,14 @@ test('E87-②-1 年鉴按钮账号权益旁路退役（点击恒走购买链）'
   // 旁路退役：账号级权益判定（owned/paidPlansLocal 读取）禁回流
   assert.ok(!seg.includes('paidPlansLocal.'), '年鉴按钮账号权益旁路残留违令');
   assert.ok(!/\bowned\b/.test(seg), '年鉴按钮 owned 旁路残留违令');
-  // 点击恒走购买链（两按钮各自映射正确 plan）
-  assert.ok(seg.includes("handlePurchase('compatibility_monthly_report')"), '月报按钮未走购买链');
-  assert.ok(seg.includes("handlePurchase('compatibility_yearly_report')"), '年报按钮未走购买链');
+  // 点击恒走购买链（两按钮各自映射正确 plan；🔴 后继化 E162-刀一：月报归月卡 / 年报归 VIP）
+  assert.ok(seg.includes("handlePurchase('kindred_pass_monthly')"), '月报按钮未走购买链');
+  assert.ok(seg.includes("handlePurchase('kindred_vip_annual')"), '年报按钮未走购买链');
 });
 
 test('E87-②-2 年鉴渲染区禁直调生成接口（沙盒先行铁律）', () => {
   const app = read('web/src/App.tsx');
-  const iAlm = app.indexOf('🎂 {lang');
+  const iAlm = app.indexOf('data-testid="e158-almanac">');   // 🔴 后继化 E162-刀五：年鉴区锚
   // 🔴 E91 语义演进：结束锚迁 ks-report-cursor（signOut 按钮退役）。
   const iSignOut = app.indexOf('ks-report-cursor', iAlm);
   const seg = app.slice(iAlm, iSignOut);

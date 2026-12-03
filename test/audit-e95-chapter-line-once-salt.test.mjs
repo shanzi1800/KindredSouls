@@ -77,6 +77,7 @@ test('E95-②-2 server 端接线：Gate41 调用处对 once 档传盐（月 null
   const handler = SERVER.slice(hStart, hEnd);
   // 🔴 E141 基线化（主公军令 2026-11-16）：yearly 档新掺 `e141_forward_<YYYY-MM>`
   //   前瞻窗盐（旧倒退窗缓存作废）；once 盐沿袭 e95_bazi_lock；monthly 恒 null。
+  // 🔴 后继化 E162-刀五：年报缓存作废改由键后缀 |e162seal 承担，盐前缀 e141_forward_ 不变。
   assert.ok(
     handler.includes("promptSalt: reportType === 'once'")
       && handler.includes("? 'e95_bazi_lock'")
@@ -121,7 +122,7 @@ test('E95-⑤-1 闸门接线：test:astro 含本闸门（72 段）＋入编位�
   const chain = PKG.scripts['test:astro'] || '';
   assert.ok(chain.includes('audit-e95-chapter-line-once-salt.test.mjs'), '本闸门未接线 test:astro');
   const parts = chain.split('&&').map((s) => s.trim());
-  assert.equal(parts.length, 128, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E161.5 入编）：127→128
+  assert.equal(parts.length, 129, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129
   const iE95 = parts.findIndex((p) => p.includes('audit-e95-'));
   const iE94 = parts.findIndex((p) => p.includes('audit-e94-'));
   const iE40 = parts.findIndex((p) => p.includes('audit-e40-compat-synastry-tensor-fusion'));

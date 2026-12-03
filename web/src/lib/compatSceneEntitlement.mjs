@@ -15,6 +15,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { e162TierOf } from './e162Sku.mjs';
+
 export const COMPAT_SCENES = Object.freeze(['romance', 'business', 'friendship']);
 
 /** 场景白名单（非法/缺省 ⇒ 情爱；绝不回显原始入参） */
@@ -121,7 +123,7 @@ export function writeSceneArchive(store, a) {
 /* ── 账号级权益（paid_plans 镜像判定；与服务端 compatSceneListed / compatKeyFor 同口径） ── */
 function _validAt(v, ts) { return !!v && ts < new Date(v).getTime(); }
 
-/** 全通（年卡/月订）有效期 ⇒ 不受场景限制 */
+/** 全通（旧 all_pass_* 年卡/月订）有效期 ⇒ ⚠️ E162 起仅为「历史位在场」探针，**不再**参与 accountSceneEntitled 判权（旧会员位降为只读回看） */
 export function allPassActive(plans, now) {
   const p = plans || {};
   const ts = now instanceof Date ? now.getTime() : Date.now();
@@ -153,22 +155,30 @@ export function scenePlanListed(plans, listKey, scene) {
 export function accountSceneEntitled(plans, kind, scene, ctx) {
   const p = plans || {};
   const now = (ctx && ctx.now) || new Date();
-  if (allPassActive(p, now)) return true;
+  // ✦ E162-刀一（主公军令 2026-12-03）：四档 SKU 精准判权接管——
+  //   · 旧会员位（all_pass_* / star_monthly_vip）**不再**视为会员（库内历史记录只读回看由服务端 replayOnly 承接）
+  //     ⇒ 根治「商道未付月报却显示已解锁」串台；
+  //   · VIP 年度全通 ⇒ once / monthly / yearly 全通；全站月卡 ⇒ once / monthly（年报仅 VIP）；
+  //   · 同对三场景包（resonance_bundle_pairs 精确命中双盘签名）⇒ once；
+  //   · 旧 $2.99/$29.99 场景名单位保留为「已购回看」判定（点击 ⇒ 服务端 replayOnly 复读，未命中 ⇒ 回墙）。
+  const tier = e162TierOf(p, now);
+  if (tier === 'vip_annual') return true;
   const sc = normalizePairScene(scene);
+  const sig = (ctx && ctx.comboSig) || '';
+  const bundleHit = !!sig && Array.isArray(p.resonance_bundle_pairs) && p.resonance_bundle_pairs.includes(sig);
   if (kind === 'once') {
+    if (tier === 'pass_monthly' || bundleHit) return true;
     if (p.compatibility_once !== true) return false;
-    const sig = (ctx && ctx.comboSig) || '';
     if (!sig) return false;
     const list = Array.isArray(p.compatibility_once_charts) ? p.compatibility_once_charts : [];
     // 🤝 E160-刀二：严格匹配「双盘签名＋场景」——旧账号位 true 名单空不再兜底情爱（杜绝月/年报已解锁而单次付费墙的脏态）
     return list.includes(compatEntitlementKey(sig, sc));
   }
   if (kind === 'monthly') {
+    if (tier === 'pass_monthly') return true;
     if (p.compatibility_monthly_report === true && scenePlanListed(p, COMPAT_SCENE_PLAN_LISTS.monthly, sc)) return true;
   } else if (kind === 'yearly') {
     if (p.compatibility_yearly_report === true && scenePlanListed(p, COMPAT_SCENE_PLAN_LISTS.yearly, sc)) return true;
   }
-  const svOk = p.star_monthly_vip === true
-    && (Number(p.star_monthly_compatibility_used) || 0) < (Number(p.star_monthly_compatibility_allowance) || 0);
-  return svOk;
+  return false;
 }

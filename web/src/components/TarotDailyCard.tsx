@@ -21,6 +21,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载文案（军令逐字六语）
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131/e148 闸门守备）
 import { wealthChartSigOf } from '../lib/wealthChartSig.mjs';
+// @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
+import { e162T, e162SkuTitle } from '../lib/e162Sku.mjs';
 
 type Lang = 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
 
@@ -179,10 +181,17 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
         <div data-testid="e161-tarot-loading" lang={lang} style={{ fontSize: '12px', color: '#9a9ab8', overflowWrap: 'anywhere', lineHeight: 1.55 }}>{autoGenT(lang, 'auto_gen_tarot')}</div>
       )}
 
+      {/* ✦ E162-刀一（主公军令 2026-12-03）：非会员今日塔罗锁——$1.99 单卖退役；每日塔罗为会员礼遇（tarot_member_upsell 六语），
+          点击 ⇒ 购买全站月卡（$19.99；月卡/VIP 配额内每日免费，单次 $4.99 / 三场景包含首日塔罗 1/3 次由服务端配额闸判定） */}
+      {phase === 'locked' && (
+        <div data-testid="e162-tarot-upsell" lang={lang} className="ks-e162-copy" style={{ fontSize: '12px', color: '#c9b98a', lineHeight: lang === 'th' ? 1.55 : 1.5, overflowWrap: 'anywhere', marginBottom: '8px' }}>
+          ✦ {e162T('tarot_member_upsell', lang)}
+        </div>
+      )}
       {phase === 'locked' && (
         <button
           data-testid="tarot-daily-buy"
-          onClick={() => onPurchase('tarot_daily_once')}
+          onClick={() => onPurchase('kindred_pass_monthly')}
           style={{
             display: 'block', width: '100%', padding: '10px 14px', borderRadius: '10px',
             border: '1px solid rgba(212,175,55,0.45)', background: 'rgba(212,175,55,0.1)',
@@ -190,7 +199,7 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
             minHeight: '44px', textAlign: 'center', whiteSpace: 'normal', lineHeight: 1.4,
           }}
         >
-          {L_BUY[lang] || L_BUY.en}
+          <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>✦ {e162SkuTitle('kindred_pass_monthly', lang) || 'Kindred Pass Monthly · $19.99/mo'}</span>
         </button>
       )}
 
@@ -209,7 +218,7 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
               filter: 'grayscale(1)', opacity: 0.72,
             }}
           >
-            🔒 {L_BUY[lang] || L_BUY.en}
+            <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>🔒 {e162SkuTitle('kindred_pass_monthly', lang) || 'Kindred Pass Monthly · $19.99/mo'}</span>
           </button>
           <div data-testid="e158-tarot-gate-hint" style={{ marginTop: '8px', fontSize: '12px', color: '#c9b98a', lineHeight: lang === 'th' ? 1.55 : 1.5, overflowWrap: 'anywhere' }}>
             ✦ {gate.hint}

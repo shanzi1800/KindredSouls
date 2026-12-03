@@ -32,7 +32,7 @@ import WealthInsightCard from '../components/WealthInsightCard';
 import HappinessCard from '../components/HappinessCard';
 // ⚖️ E157：合规定位声明六语字典（页尾常驻小字）
 // @ts-ignore —— 纯 JS 六语字典单源
-import { resT } from '../lib/resonanceI18n.mjs';
+import { resT, splitReopenLabel } from '../lib/resonanceI18n.mjs';
 import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载/重试/失败文案（军令逐字六语）
 // @ts-ignore —— 纯 JS 装配核
 import { buildWealthCardPayload, sunSignOfDate } from '../lib/happinessCardPayload.mjs';
@@ -48,6 +48,8 @@ import { markRecentReport } from '../lib/soulRecentReport.mjs';
 //    提示行，独立纯函数模块抽离（改 B 坏 A 工程病灶物理拔除；零 i18n 新键）。
 // @ts-ignore —— paywallPriceContract.mjs 为纯 JS 逻辑核（形状由 E142 闸门守备）
 import { wealthReportButtonLabel, vipUnlockedHintLabel } from '../lib/paywallPriceContract.mjs';
+// @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
+import { e162T, e162SkuTitle, e162TierOf, e162FyEarlyLabel, e162InFyRolloverWindow, e162WealthTitle } from '../lib/e162Sku.mjs';
 // 🐾 Gate 45-B：报告尾「灵宠认领」独立 CTA（E34 D5 白名单构造，禁业务线字段外泄）
 import AdoptFamiliarCTA from '../components/AdoptFamiliarCTA';
 import SoulChronicleCard from '../components/SoulChronicleCard'; // 🆕 E145-刀四：灵魂成长年鉴卡
@@ -1032,14 +1034,16 @@ interface WealthReportPageProps {
   onNavigate: (path: string) => void;
 }
 
-// 🛡️ KindredSouls 战时黄金文案防弹装甲:6国语言至尊跃迁提示
+// 🛡️ KindredSouls 战时黄金文案防弹装甲:6国语言升级提示
+// ✦ E162-刀一/刀五（主公军令 2026-12-03；真页 W 段实锤残留）：旧 $99.99 终极 VIP＋『宇宙生日年鉴 / Solar Return』旧抬头退役
+//    ⇒ 改指 VIP 年度全通 $119.99/年（财年卷财富年报 ＋ 缘分三场景年报最多 5 份）；六语同步（铁律 15）。
 const UPGRADE_HINTS: Record<string, string> = {
-  zh: "您的至尊全通通道已开启。由于您已成功解锁基础格局,现可获得直接跃迁【$99.99/年 终极 VIP】的宇宙特权,全盘解锁未来 12 个月『宇宙生日年鉴』与所有高阶算法。",
-  en: "Your supreme all-access channel is active. Having unlocked your basic chart, you now hold the cosmic privilege to upgrade directly to [$99.99/Year Ultimate VIP], fully revealing the next 12 months of your 'Solar Return Almanac' and all high-tier algorithms.",
-  fr: "Votre canal d'accès suprême est activé. Ayant débloqué votre thème de base, vous disposez du privilège cosmique de passer directement au [VIP Ultime à 99,99 $/an], révélant l'Almanach du Retour Solaire des 12 prochains mois.",
-  es: "Su canal supremo de acceso total está activo. Habiendo desbloqueado su carta básica, ahora tiene el privilegio cósmico de actualizar directamente a [VIP Definitivo de $99.99/año], revelando su Almanaque de Retorno Solar.",
-  th: "ช่องทางเข้าถึงระดับสูงสุดของคุณเปิดใช้งานแล้ว ข้อมูลพื้นฐานได้รับการปลดล็อกแล้ว ตอนนี้คุณได้รับสิทธิ์ในการอัปเกรดเป็น [$99.99/ปี Ultimate VIP] เพื่อเปิดเผย 'สมุดบันทึกโซลาร์รีเทิร์น' ในอีก 12 เดือนข้างหน้า",
-  vi: "Kênh truy cập tối cao của bạn đã được kích hoạt. Sau khi mở khóa lá số cơ bản, bạn có đặc quyền vũ trụ để nâng cấp trực tiếp lên [VIP Tối Thượng $99.99/Năm], tiết lộ 'Niên Giám Solar Return' cho 12 tháng tới.",
+  zh: "您的财富深报已解锁。升级【VIP 年度全通 · $119.99/年】即可开启财富年度报告（财年卷）与缘分三场景年度报告最多 5 份，尽享全部高阶算法。",
+  en: "Your wealth deep report is unlocked. Upgrade to VIP Annual All-Access ($119.99/yr) to open your fiscal-year wealth annual report and up to 5 resonance annual reports, with every high-tier algorithm.",
+  fr: "Votre rapport richesse approfondi est débloqué. Passez au VIP Annuel Intégral ($119,99/an) pour ouvrir votre bilan annuel richesse (exercice fiscal) et jusqu'à 5 bilans annuels de résonance, avec tous les algorithmes avancés.",
+  es: "Su informe profundo de riqueza está desbloqueado. Mejore al VIP Anual Total ($119,99/año) para abrir su informe anual de riqueza (ejercicio fiscal) y hasta 5 informes anuales de resonancia, con todos los algoritmos avanzados.",
+  th: "รายงานความมั่งคั่งเจาะลึกของคุณปลดล็อกแล้ว อัปเกรดเป็นสมาชิก VIP รายปี ($119.99/ปี) เพื่อเปิดรายงานประจำปีความมั่งคั่ง (ตามปีงบประมาณ) และรายงานประจำปีความสัมพันธ์สูงสุด 5 ฉบับ พร้อมอัลกอริทึมขั้นสูงทั้งหมด",
+  vi: "Báo cáo tài chính chuyên sâu của bạn đã được mở khóa. Nâng cấp lên VIP Toàn Quyền Năm ($119.99/năm) để mở báo cáo năm tài chính (theo năm tài chính) và tối đa 5 báo cáo năm quan hệ, cùng toàn bộ thuật toán cao cấp.",
 };
 
 // 🛡️ E24⑤/P0-1: 请求坐标唯一真源 = URL 参数**同步直读**（派生顺序：URL 显式参数 → 组件 state 兜底）。
@@ -1102,9 +1106,14 @@ export const wealthEntitledFor = (
   // 月卡 5 次配额（与后端同源：只看余量，不再以 resets_at 判「订阅有效」—— 后端跨月自动归零）
   const starQuotaOk = p.star_monthly_vip === true
     && (Number(p.star_monthly_wealth_used) || 0) < (Number(p.star_monthly_wealth_allowance) || 0);
-  if (type === 'once') return p.wealth_once === true || apValid || apmValid;
-  if (type === 'monthly') return p.wealth_monthly_report === true || starQuotaOk || apValid || apmValid;
-  return p.wealth_yearly_report === true || starQuotaOk || apValid || apmValid;
+  // ✦ E162-刀一（主公军令 2026-12-03）：四档 SKU 精准判权接管——旧会员位（all_pass_* / star_monthly_vip）不再视为会员；
+  //   VIP 年度全通 ⇒ once/monthly/yearly 全通；全站月卡 ⇒ once/monthly（年报仅 VIP）；
+  //   旧 $2.99/$29.99 位仅作「已购回看」（服务端 replayOnly 复读，未命中 ⇒ 回墙）。
+  const tier = e162TierOf(p, new Date(now));
+  if (tier === 'vip_annual') return true;
+  if (type === 'once') return tier === 'pass_monthly' || p.wealth_once === true;
+  if (type === 'monthly') return tier === 'pass_monthly' || p.wealth_monthly_report === true;
+  return p.wealth_yearly_report === true;
 };
 
 // ── Component ──
@@ -1235,6 +1244,15 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const [yearlyCardsReady, setYearlyCardsReady] = useState<boolean>(false); // 年报是否完成
   const [monthlyCardsReady, setMonthlyCardsReady] = useState<boolean>(false); // 🛠️ V369-fix: 初始 false杜绝金属框闪现——首个text chunk到达时挂载
   const [sacredText, setSacredText] = useState<string>(''); // 🛠️ V40: 唯一天书正文状态
+  // ✦ E162-刀六：财富年报 5.1–6.30 跨年窗——服务端 meta.e162_rollover=true ⇒ 已自动滚入新财年（横幅 wealth_fy_rollover_badge）
+  const [e162FyRollover, setE162FyRollover] = useState(false);
+  const e162Tier = e162TierOf(paidPlans || {});
+  const e162Vip = e162Tier === 'vip_annual';
+  const e162Pass = e162Tier === 'pass_monthly';
+  const e162InRolloverWindow = e162InFyRolloverWindow(new Date());
+  // ✦ E162-刀二（主公军令 2026-12-03）：已付费报告仅「当次新支付回跳自动出稿」瞬间默认展开；刷新/跨页返回/重登 ⇒ 一律折叠为
+  //   「✦ <报告名> · 已解锁 ｜ 展开重温 ▼」（点击展开零重调 AI；生成中恒展开）
+  const [e162WealthFold, setE162WealthFold] = useState<'' | 'once' | 'monthly' | 'yearly'>('');
   // 🛡️ E24⑤/P0-2: 画布所有权门控——sacredText 唯一画布当前归属的 report type。
   // 跨 type（monthly/yearly）发起新请求时换主；旧 type 的所有迟到写入（流式 chunk / 容错提取 /
   // sanitized 覆盖 / [DONE] 终稿 / fallback 打字机 / 内存命中回放）一律凭门禁丢弃，
@@ -1947,7 +1965,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
 
   // ⚖️ E130（主公军令 2026-11-09）：all_pass_monthly 入列——$9.99 全通月订挂回
   //    本付费墙（后端 STRIPE_PRICE_MAP/沙盒分流 E129 已备，前端入口归位）。
-  const handlePurchase = async (plan: 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly' | 'wealth_once' | 'wealth_monthly_report' | 'wealth_yearly_report', forceToken?: string) => {
+  const handlePurchase = async (plan: 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly' | 'wealth_once' | 'wealth_monthly_report' | 'wealth_yearly_report' | 'kindred_pass_monthly' | 'kindred_vip_annual', forceToken?: string) => {
 
     // ── 绿色通道:测试账号不走 OAuth / Stripe,直接跳免费报告页 ──
     if (new URLSearchParams(window.location.search).get('free_access') === '1') {
@@ -2035,6 +2053,18 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
         });
         setTimeout(() => { checkPaidStatus(); }, 800);
         generateWealthReport(plan === 'wealth_yearly_report' ? 'yearly' : 'monthly', true);
+      } else if (plan === 'kindred_pass_monthly' || plan === 'kindred_vip_annual') {
+        // ✦ E162-刀一：全站月卡 / VIP 付讫——乐观合并权益快照（新会员位）＋档位会话键（月卡 ⇒ 月报；VIP ⇒ 月报＋年报）
+        //   ＋800ms 权威回读；先天深报未出 ⇒ 立即出稿（会员含财富深报）。
+        const _e162Store = (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null;
+        try { markWealthTierSessionUnlocked(_e162Store, 'monthly'); if (plan === 'kindred_vip_annual') markWealthTierSessionUnlocked(_e162Store, 'yearly'); } catch { /* 无痕模式 */ }
+        onceChartUnlockedRef.current = true;
+        setPaidPlans((prev: any) => {
+          const base = (prev && typeof prev === 'object' && !Array.isArray(prev)) ? prev : {};
+          return Object.assign({}, base, plan === 'kindred_vip_annual' ? { kindred_vip_annual: true } : { kindred_pass_monthly: true });
+        });
+        setTimeout(() => { checkPaidStatus(); }, 800);
+        if (reportData && !reportData.insight) loadWealthData(birthDate, lang, token ?? undefined);
       } else if (plan === 'all_pass_monthly') {
         // ⚖️ E130（主公军令 2026-11-09）：全通月订付讫——乐观合并权益快照＋800ms
         //    权威回读（全通是权益卡非单报告，不自动生成；整页门
@@ -2202,7 +2232,7 @@ async function smoothAppendText(text: string, setSacredTextFn: (t: string) => vo
   }
   return current;
 }
-const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force = false) => {
+const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force = false, e162EarlyFy = false) => {
     // 🛡️ V219f: key 必须基于 URL 稳定值,绝不依赖组件 state(birthDate/lang 初始化期为空或波动会导致锁 key 失配、5 个并发请求叠加)
     const _urlP = new URLSearchParams(window.location.search);
     const _stableBirth = _urlP.get('birth') || birthDate || '';
@@ -2275,6 +2305,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
     // 💎 E131-B：once 档直出 —— loading 态必须置 'wealth_once'（金属框挂载判据
     //   `reportLoading === 'wealth_once'` 由此点亮；流帧到 100 字后双保险接管）
     setReportLoading(type === 'monthly' ? 'wealth_monthly' : (type === 'once' ? 'wealth_once' : 'wealth_yearly'));
+    setE162WealthFold(type); // ✦ E162-刀二：当次出稿（含付讫回跳自动生成）⇒ 默认展开
     setWealthReport('');
     setE161WealthFailed('');
     setStreamedOnce(false);
@@ -2367,7 +2398,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
             ..._ksGreenAuthHeader(), // 🛡️ E32: 绿道需管理员令牌
           },
           signal: abortRef.current.signal, // V244: 接入 fresh AbortController
-          body: JSON.stringify({ birthDate: _stableBirth, birthTime: _bp.birthTime, lat: _bp.lat, lon: _bp.lon, tz: _bp.tz, lang: _stableLang, reportType: type, nocache: _noCache, free_access: isGreenChannelRef.current ? 1 : 0 }), // 🛡️ E24⑤/P0-1: URL 直读，绝不退回 Bangkok 默认 state
+          body: JSON.stringify({ birthDate: _stableBirth, birthTime: _bp.birthTime, lat: _bp.lat, lon: _bp.lon, tz: _bp.tz, lang: _stableLang, reportType: type, nocache: _noCache, free_access: isGreenChannelRef.current ? 1 : 0, ...(e162EarlyFy ? { e162_early_fy: true } : {}) }), // ✦ E162-刀六：提前启封新财年 // 🛡️ E24⑤/P0-1: URL 直读，绝不退回 Bangkok 默认 state
         });
 
         // 🛡️ V491/WP-1·F4: 400 等非 2xx 响应绝不能当 SSE 读(旧缺陷=静默空白)——先解析 JSON 错误体再决定
@@ -2543,6 +2574,8 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                   if (parsed.meta.highLatitudeNotice && parsed.meta.highLatitudeNotice.notice) {
                     setHlNotice(String(parsed.meta.highLatitudeNotice.notice));
                   }
+                  // ✦ E162-刀六：跨年窗自动滚入新财年 ⇒ 财富横幅 wealth_fy_rollover_badge
+                  if (type === 'yearly') setE162FyRollover(!!(parsed.meta && parsed.meta.e162_rollover));
                   // 🛠️ V368-fix: 废除 meta 即挂载空框架——改为首个真实 text chunk 到达时才挂载(见下方 parsed.text 分支)，避免空金属框架闪现
                 } else if (parsed.text) {
                   // 🔍 军师调试日志:看数据到底长啥样
@@ -2719,6 +2752,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           referrer: 'standalone',
           reportType: type,
           includeInsight: false,
+          ...(e162EarlyFy ? { e162_early_fy: true } : {}), // ✦ E162-刀六：提前启封新财年
           free_access: isGreenChannelRef.current ? 1 : 0, // 🛍️ E24⑥
         }),
       });
@@ -2728,7 +2762,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         console.error('[WealthReport] API error:', res.status, errData);
         if (res.status === 402) {
           await handlePurchase(
-            type === 'monthly' ? 'wealth_monthly_report' : (type === 'once' ? 'wealth_once' : 'wealth_yearly_report')
+            type === 'monthly' ? 'kindred_pass_monthly' : (type === 'once' ? 'wealth_once' : 'kindred_vip_annual') // ✦ E162-刀一：月报归月卡 / 年报归 VIP
           );
           return;
         }
@@ -2784,6 +2818,14 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   };
 
   const currentLang = (lang || 'en').split('-')[0] as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
+  const e162ReopenParts = React.useMemo(() => splitReopenLabel(currentLang), [currentLang]);
+  const e162WealthBar = (kind: 'once' | 'monthly' | 'yearly') => (
+    <button type="button" className="ks-e158-bar ks-e162-copy" lang={currentLang} data-testid={`e162-wealth-bar-${kind}`} onClick={() => setE162WealthFold(kind)} aria-expanded="false">
+      <span className="ks-e158-bar-title">✦ {e162WealthTitle(kind, currentLang)} · <span className="ks-e158-bar-unlocked">{e162ReopenParts[0]}</span></span>
+      <span className="ks-e158-bar-reopen">{e162ReopenParts[1]}</span>
+    </button>
+  );
+  // ✦ E162-刀二：财富页三档报告折叠条渲染器（currentLang 之后声明）
   // 🤝 E156：财富幸福坐标卡入参（memo ⇒ 父级重渲染不重绘 Canvas；个人称呼缺省「我」）
   const e156WealthCard = React.useMemo(() => buildWealthCardPayload({
     lang: currentLang, name: '', sunSign: sunSignOfDate(birthDate),
@@ -3476,8 +3518,9 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
               //  already_paid 复购免付重击）⇒ 会话键解锁（跨 reload 存续）；重置
               //  沙盒演练联动清键。green channel 语义原样保留。
               const _e1421SessStore = (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null;
-              const _canMonthly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'monthly');
-              const _canYearly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'yearly');
+              // ✦ E162-刀一：会员档计入（月卡 ⇒ 月报；VIP ⇒ 月报＋年报）；旧 $2.99/$29.99 单卖退役，未购 ⇒ 购买月卡 / VIP
+              const _canMonthly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'monthly') || e162Pass || e162Vip;
+              const _canYearly = _greenChannel || isWealthTierSessionUnlocked(_e1421SessStore, 'yearly') || e162Vip;
               return (
                 <>
                   {/* 🛡️ E74（主公亲令 2026-10-19）: 双按钮统一 flex 排版 —— PC 宽屏一行两颗、
@@ -3488,8 +3531,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
                         {reportLoading === 'wealth_monthly' ? '⏳...' : (wealthReportButtonLabel('wealth_monthly', currentLang, true) || t('wealthReport.monthlyReport'))}
                       </button>
                     ) : (
-                      <button data-testid="wealth-upgrade-open-monthly" onClick={() => openUpgradePaywall('wealth_monthly_report')} disabled={!!reportLoading} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(212,175,55,0.4)', background: reportLoading ? '#444' : 'rgba(212,175,55,0.1)', color: '#D4AF37', fontSize: '12px', fontWeight: 600, cursor: reportLoading ? 'not-allowed' : 'pointer' }}>
-                        {wealthReportButtonLabel('wealth_monthly', currentLang, false) || t('wealthReport.unlockMonthly')}
+                      <button data-testid="wealth-upgrade-open-monthly" className="ks-e162-copy" onClick={() => handlePurchase('kindred_pass_monthly')} disabled={!!reportLoading} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(212,175,55,0.4)', background: reportLoading ? '#444' : 'rgba(212,175,55,0.1)', color: '#D4AF37', fontSize: '12px', fontWeight: 600, cursor: reportLoading ? 'not-allowed' : 'pointer' }}>
+                        <span style={{ overflowWrap: 'anywhere' }}>{e162SkuTitle('kindred_pass_monthly', currentLang) || t('wealthReport.unlockMonthly')}</span>
                       </button>
                     )}
                     {_canYearly ? (
@@ -3497,11 +3540,22 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
                         {reportLoading === 'wealth_yearly' ? '⏳...' : (wealthReportButtonLabel('wealth_yearly', currentLang, true) || t('wealthReport.yearlyReport'))}
                       </button>
                     ) : (
-                      <button data-testid="wealth-upgrade-open-yearly" onClick={() => openUpgradePaywall('wealth_yearly_report')} disabled={!!reportLoading} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(129,216,208,0.4)', background: reportLoading ? '#444' : 'rgba(129,216,208,0.1)', color: '#81D8D0', fontSize: '12px', fontWeight: 600, cursor: reportLoading ? 'not-allowed' : 'pointer' }}>
-                        {wealthReportButtonLabel('wealth_yearly', currentLang, false) || t('wealthReport.unlockYearly')}
+                      <button data-testid="wealth-upgrade-open-yearly" className="ks-e162-copy" onClick={() => handlePurchase('kindred_vip_annual')} disabled={!!reportLoading} style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(129,216,208,0.4)', background: reportLoading ? '#444' : 'rgba(129,216,208,0.1)', color: '#81D8D0', fontSize: '12px', fontWeight: 600, cursor: reportLoading ? 'not-allowed' : 'pointer' }}>
+                        <span style={{ overflowWrap: 'anywhere' }}>{e162Pass ? e162T('annual_vip_only_hint', currentLang) : (e162SkuTitle('kindred_vip_annual', currentLang) || t('wealthReport.unlockYearly'))}</span>
                       </button>
                     )}
                   </div>
+                  {/* ✦ E162-刀六：5.1–6.30 跨年窗——已自动滚入新财年 ⇒ 横幅；VIP 持旧财年卷且尚未滚入 ⇒ 「提前启封新财年蓝图」入口（请求 e162_early_fy=true） */}
+                  {e162FyRollover && (
+                    <div data-testid="e162-fy-rollover-badge" className="ks-e162-copy" lang={currentLang} style={{ marginTop: '8px', padding: '8px 10px', borderRadius: '10px', border: '1px solid rgba(212,175,55,.35)', background: 'rgba(212,175,55,.06)', fontSize: '11px', color: '#E9D8A6', lineHeight: 1.55, textAlign: 'left', overflowWrap: 'anywhere' }}>
+                      ✦ {e162T('wealth_fy_rollover_badge', currentLang)}
+                    </div>
+                  )}
+                  {e162Vip && e162InRolloverWindow && !e162FyRollover && _canYearly && (sacredText && sacredText.length > 100) && reportLoading !== 'wealth_yearly' && (
+                    <button type="button" data-testid="e162-fy-early-unlock" className="ks-e162-copy" onClick={() => generateWealthReport('yearly', true, true)} style={{ display: 'block', width: '100%', marginTop: '8px', padding: '9px 12px', borderRadius: '10px', border: '1px solid rgba(212,175,55,.6)', background: 'linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.4 }}>
+                      ✨ {e162FyEarlyLabel(currentLang)}
+                    </button>
+                  )}
                   {(_canMonthly && _canYearly) ? (
                     <div style={{ fontSize: '10px', color: '#81D8D0', marginTop: '4px', textAlign: 'center' }}>✨ {vipUnlockedHintLabel(currentLang) || t('wealthReport.vipFree')}</div>
                   ) : (
@@ -3547,7 +3601,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         {/* 💎 E59: 月报长卷**双重闸门** —— ① 画布主权归属 monthly；② 持月报档权益（支付完成前严禁展示）
             ⚠️ 权益闸门**后置**于 loading 子句：保持画布主权门控表达式逐字不变
               （e24f 闸门 C1 以该表达式为唯一定位锚点，前置会使其失配）。 */}
-        {canvasOwnerRef.current === 'monthly' && (reportLoading === 'wealth_monthly' || monthlyCardsReady) && _entMonthly && (
+        {canvasOwnerRef.current === 'monthly' && (reportLoading === 'wealth_monthly' || monthlyCardsReady) && _entMonthly && ((reportLoading === 'wealth_monthly' || e162WealthFold === 'monthly') ? (
           <SacredYearlyReportBox
             key={_stableMemKey || 'monthly-pending'}
             rawStreamText={sacredText}
@@ -3556,7 +3610,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
             lang={currentLang}
             reportType="monthly"
           />
-        )}
+        ) : e162WealthBar('monthly'))}
 
         {/* 🛠️ V40: 双通道极简打字机--年报渲染
             ⚠️ V473-fix(2026-09-27): 本渲染块曾被整段误包进 JSX 注释(自 V200c 清史后某提交起)，
@@ -3686,10 +3740,11 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
               .replace(/<fe0f>/gi, '').replace(/<unknown>/gi, '')
               .replace(/\\n/g, '');
 
+            if (reportLoading !== 'wealth_yearly' && e162WealthFold !== 'yearly') return e162WealthBar('yearly'); // ✦ E162-刀二：折叠态
             return (
               // 🛠️ V50: 一行顶所有--星光呼吸灯+暗金光晕+追光器+归顶+章节硬插五合一
               <SacredYearlyReportBox
-                key={_stableMemKey || 'yearly-pending'}
+            key={_stableMemKey || 'yearly-pending'}
                 rawStreamText={cleaned || ''}
                 yearlyCardsReady={yearlyCardsReady}
                 realSunSign={trueZodiac || '双鱼座'}
@@ -3716,6 +3771,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         {/* 💎 先天财富DNA报告渲染 */}
         {(() => {
           if (reportLoading === 'wealth_once' || (wealthReportText && wealthReportText.length > 100)) {
+            if (reportLoading !== 'wealth_once' && e162WealthFold !== 'once') return e162WealthBar('once'); // ✦ E162-刀二：折叠态
             const trueZodiac = getTrueZodiacByDate(birthDate);
             const displayText = wealthReportText || sacredText || '';
 

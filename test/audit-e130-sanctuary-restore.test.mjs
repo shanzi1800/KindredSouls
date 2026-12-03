@@ -62,7 +62,7 @@ test('E130-01 对话舱神圣净土：零收银组件引用＋两文件已删（
 /* ═══════════ E130-02 财富 $4.99 先天报告全链在位 ═══════════ */
 test('E130-02 财富 $4.99 先天报告全链在位（E129 零误伤复核）', () => {
   // WealthReportPage：付费墙门＋解锁＋生成三面
-  assert.ok(WEALTH_PAGE.includes("if (type === 'once') return p.wealth_once === true"), 'wealthEntitledFor once 档权益门');
+  assert.ok(WEALTH_PAGE.includes("if (type === 'once') return tier === 'pass_monthly' || p.wealth_once === true;"), 'wealthEntitledFor once 档权益门');   // 🔴 后继化 E162-刀一：once ＝ 单次精确键或全站月卡
   assert.ok(WEALTH_PAGE.includes("generateWealthReport('once')"), '$4.99 付讫自动生成先天报告');
   assert.ok(WEALTH_PAGE.includes("plan === 'wealth_once'"), 'handlePurchase wealth_once 分支');
   assert.ok(WEALTH_PAGE.includes('<WealthPaywall'), '付费墙组件挂载');
@@ -75,12 +75,14 @@ test('E130-02 财富 $4.99 先天报告全链在位（E129 零误伤复核）', 
 });
 
 /* ═══════════ E130-03 $9.99 all_pass_monthly 入口（E132 主公军令 2026-11-10 翻面：退役） ═══════════ */
-test('E130-03（E132 翻面）$9.99 全通月订前端入口退役：唯一 $9.99/月＝双引擎星运特权卡', () => {
-  assert.ok(PAYWALL.includes("'wealth_once' | 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly'"), 'WealthPlan 类型四档（类型留存＝在期权益判定不破）');
+test('E130-03（E132 翻面；🔴 后继化 E162-刀一）$9.99 星卡/$99.99 年卡前端入口退役：月卡 $19.99 / VIP $119.99 四档 SKU', () => {
+  assert.ok(PAYWALL.includes("'kindred_pass_monthly' | 'kindred_vip_annual'"), 'WealthPlan 类型含四档新 SKU（旧类型留存＝在期权益判定不破）');
   // 🔄 E132（主公军令 2026-11-10）：与双引擎星运特权卡同价重复 ⇒ 入口退役（负向断言）
   assert.ok(!PAYWALL.includes("onPurchase('all_pass_monthly')"), '全通月订按钮接线已退役（禁同价双卡）');
   assert.ok(!PAYWALL.includes('apmDesc'), 'apm 文案键已随卡退役（六语同步）');
-  assert.ok((PAYWALL.match(/onPurchase\('star_monthly_vip'\)/g) || []).length === 1, '双引擎星运特权卡在位（保留钦定卡）');
+  assert.equal((PAYWALL.match(/onPurchase\('star_monthly_vip'\)/g) || []).length, 0, '🔴 后继化 E162-刀一：$9.99 星卡退役（旧会员位不再放行）');
+  assert.equal((PAYWALL.match(/onPurchase\('kindred_pass_monthly'\)/g) || []).length, 1, '全站月卡在位');
+  assert.equal((PAYWALL.match(/onPurchase\('kindred_vip_annual'\)/g) || []).length, 1, 'VIP 年卡在位');
   assert.ok(WEALTH_PAGE.includes("'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly'"), 'handlePurchase 类型含 all_pass_monthly');
   assert.ok(WEALTH_PAGE.includes("plan === 'all_pass_monthly'"), '付讫乐观合并分支');
   // 后端结算能力留存（E129-刀五 server 面——剥离仅及前端入口）
@@ -119,8 +121,8 @@ test('E130-06（E132 翻面）付费墙六语零 apm 键残留＋双引擎卡六
     // 🔄 E132：全通月订卡退役 ⇒ 六语零 apm/apmDesc 残留（单语漏删＝铁律 15 病）
     assert.ok(!m[1].includes('apm:'), `I18N[${lang}] 零 apm 键残留`);
     assert.ok(!m[1].includes('apmDesc:'), `I18N[${lang}] 零 apmDesc 键残留`);
-    // 保留卡（双引擎星运特权卡）六语 9.99 金额面仍在
-    assert.ok(m[1].includes('9.99'), `I18N[${lang}] 双引擎卡金额面 9.99（USD 美元符恒形态）`);
+    // 🔴 后继化 E162-刀一：$9.99 星卡退役 ⇒ 六语零 9.99 / 99.99 旧会员价签（月卡/VIP 标题走 lib/i18n/e162I18n.mjs 四档字典）
+    assert.ok(!/(?<![0-9])9\.99/.test(m[1].replace(/\/\/[^\n]*/g, '')), `I18N[${lang}] 旧会员价签 9.99/99.99 须清零（注释不计；$19.99 月卡不计）`);
   }
 });
 

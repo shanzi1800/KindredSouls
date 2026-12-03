@@ -56,42 +56,36 @@ test('E85-①-3 当次付款返回自动揭晓（解锁＋自动流式）', () =
 
 test('E85-②-1 年鉴六语统一词条（军令原文给定，永久带金额）', () => {
   const app = read('web/src/App.tsx');
-  const dict = app.slice(app.indexOf('const L_ALMANAC_BTN'), app.indexOf('function AIInsightBlock'));
-  assert.ok(dict.length > 300, 'L_ALMANAC_BTN 六语字典缺失');
-  // 六语全在（zh/en/fr/es/th/vi 各含月报＋年报双词条）
+  // 🔴 后继化 E162-刀一/刀五：年鉴词条迁六语字典单源 lib/i18n/e162I18n.mjs（月卡 $19.99 / VIP $119.99 永久带金额；旧 $2.99/$29.99 零售退役）
+  const dict = read('lib/i18n/e162I18n.mjs');
+  assert.ok(dict.length > 300, 'E162 六语字典缺失');
   for (const k of ['zh:', 'en:', 'fr:', 'es:', 'th:', 'vi:']) {
     assert.ok(dict.includes(k), `年鉴字典缺 ${k}`);
   }
-  // 军令给定锚点抽检（zh 全锁＋en/th 抽检）
-  // 🔴 后继化（E158-刀五，主公军令 2026-11-26）：「姻缘月报/年报」全站退役 ⇒ 情爱档「解锁情爱月报/年报」；
-  //    fr/es 金额改欧洲小数逗号（与 paywallPriceContract 同口径）
-  assert.ok(dict.includes("'📅 解锁情爱月报 $2.99'"), 'zh 月报词条漂移违令');
-  assert.ok(dict.includes("'👑 解锁情爱年报 $29.99'"), 'zh 年报词条漂移违令');
-  assert.ok(dict.includes('Unlock Romance Monthly $2.99'), 'en 月报词条漂移违令');
-  assert.ok(dict.includes('Unlock Romance Annual $29.99'), 'en 年报词条漂移违令');
-  assert.ok(dict.includes('ปลดล็อกรายเดือนความรัก $2.99'), 'th 月报词条漂移违令');
-  assert.equal(dict.split('\n').filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l)).join('\n').includes('姻缘'), false, '「姻缘」字眼退役（E158-刀五；注释不计）');
-  // 金额永久呈现：12 键全带 $2.99 / $29.99（fr/es 为 $2,99 / $29,99）
-  const moneyCount = (dict.match(/\$2[.,]99/g) || []).length;
-  const yearCount = (dict.match(/\$29[.,]99/g) || []).length;
-  assert.ok(moneyCount >= 6 && yearCount >= 6, '六语月报/年报金额未全覆盖');
+  assert.ok(app.includes("e162SkuTitle('kindred_pass_monthly', lang)") && app.includes("e162SkuTitle('kindred_vip_annual', lang)"), '年鉴按钮未走四档字典');
+  assert.ok(!app.includes('L_ALMANAC_BTN'), '旧年鉴词条退役');
+  // 金额永久呈现：六语月卡 $19.99 / VIP $119.99（fr/es 逗号形态；fr 金额后置）
+  const moneyCount = (dict.match(/\$?\s?19[.,]99/g) || []).length;
+  const yearCount = (dict.match(/\$?\s?119[.,]99/g) || []).length;
+  assert.ok(moneyCount >= 6 && yearCount >= 6, `六语月卡/VIP 金额未全覆盖（月 ${moneyCount} / 年 ${yearCount}）`);
 });
 
 test('E85-②-2 「(已解锁)」覆盖态退役＋按钮统一待解锁购买样式', () => {
   const app = read('web/src/App.tsx');
-  // 审计口径＝年鉴渲染区（🎂 {lang 年鉴卡到渲染容器末端）的**按钮文案**，
+  // 审计口径＝年鉴渲染区（🎂 年鉴卡 ⇒ 🔴 后继化 E162-刀五：✦ 关系星轨年鉴 data-testid="e158-almanac" 到渲染容器末端）的**按钮文案**，
   // 注释与状态变量名（sessionUnlocked）不在射程（军令禁现的是按钮覆盖态文案）。
   // 🔴 E91 语义演进：原结束锚 {TXT.signOut…} 随「退出登录」按钮退役而消失——迁 ks-report-cursor。
-  const iAlmRender = app.indexOf('🎂 {lang');
+  const iAlmRender = app.indexOf('data-testid="e158-almanac">');
   const iSignOut = app.indexOf('ks-report-cursor', iAlmRender);
   assert.ok(iAlmRender > 0 && iSignOut > iAlmRender, '年鉴渲染区定位失败');
   const renderSeg = app.slice(iAlmRender, iSignOut);
   for (const banned of ['生成情感月报', '生成情感年报', '已解锁', 'Unlocked', 'VIP 尊享', 'VIP free access', '解锁情感月报', '解锁年度报告']) {
     assert.ok(!renderSeg.includes(banned), `年鉴按钮「${banned}」覆盖态残留违令`);
   }
-  // 按钮渲染恒取 L_ALMANAC_BTN（无权益分支文案切换）
-  assert.ok((app.match(/L_ALMANAC_BTN\[lang\] \|\| L_ALMANAC_BTN\.en\)\.monthly/g) || []).length >= 1, '月报按钮未走统一词条');
-  assert.ok((app.match(/L_ALMANAC_BTN\[lang\] \|\| L_ALMANAC_BTN\.en\)\.yearly/g) || []).length >= 1, '年报按钮未走统一词条');
+  // 🔴 后继化 E162-刀一/刀五：按钮渲染走四档 SKU 六语字典（月卡 kindred_pass_monthly / VIP kindred_vip_annual）；旧 $2.99/$29.99 年鉴词条退役
+  assert.ok(renderSeg.includes("e162SkuTitle('kindred_pass_monthly', lang)"), '月报按钮未走四档字典');
+  assert.ok(renderSeg.includes("e162SkuTitle('kindred_vip_annual', lang)"), '年报按钮未走四档字典');
+  assert.ok(!app.includes('L_ALMANAC_BTN'), '旧年鉴词条 L_ALMANAC_BTN 退役后不得残留');
 });
 
 /* ─── ③ 合盘板块零残留 ─── */
@@ -107,7 +101,8 @@ test('E85-③-2 付费揭晓区纯净结构：洞察塔罗 → 灵宠卡 → 年
   const app = read('web/src/App.tsx');
   const iTarot = app.indexOf('tarotCard && (');
   const iAdopt = app.indexOf('{insight && c1 && (');
-  const iAlm = app.indexOf('L_ALMANAC_BTN[lang]');
+  // 🔴 后继化 E162-刀五：年鉴区锚 ⇒ data-testid="e158-almanac"
+  const iAlm = app.indexOf('data-testid="e158-almanac">');
   assert.ok(iTarot > 0 && iAdopt > iTarot, '灵宠卡未置于 AI 洞察＋塔罗之后');
   assert.ok(iAlm > iAdopt, '年鉴未置于灵宠卡之后（军令纯净结构顺序违令）');
   // 灵宠卡挂载条件：洞察在场＋真实出生城市（E34 D5 白名单纪律不变）

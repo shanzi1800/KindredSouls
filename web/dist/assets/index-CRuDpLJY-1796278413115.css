@@ -3153,6 +3153,13 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 .ks-e158-bar[lang="th"], .ks-e158-bar[lang="th"] * { line-height: 1.55; overflow-wrap: anywhere; }
 .ks-e158-fold { min-width: 0; }
 
+/* ✦ E162-刀八（主公军令 2026-12-03）：四档 SKU / 封卷横幅 / 财年徽标 / 折叠条六语受控折行——
+   法/西/泰/越长文案在 390px 内宽零横向溢出；泰语沿全局 line-height 1.55 惯例。 */
+.ks-e162-copy { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.ks-e162-copy * { overflow-wrap: anywhere; }
+html[lang="th"] .ks-e162-copy, html[lang="th"] .ks-e162-copy * { line-height: 1.55; overflow-wrap: anywhere; }
+.ks-e162-copy[lang="th"], .ks-e162-copy[lang="th"] * { line-height: 1.55; overflow-wrap: anywhere; }
+
 /* ✦ E159-刀五（主公军令 2026-11-27）：昵称输入框 placeholder 零裁切——
    en/es/vi 精简措辞＋字号 12px（移动端 11.5px），259px 内宽六语 100% 完整展示。 */
 .ks-e159-nickname-input::placeholder { font-size: 12px; letter-spacing: 0; }

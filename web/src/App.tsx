@@ -33,6 +33,10 @@ import { supabase } from './lib/supabase';
 import { SUPABASE_REST_URL } from './lib/supabase';
 // 🤝 E159-刀一：三场景权益纯逻辑核（会话解锁/购买场景/归档槽位/账号级镜像判定）
 import { sessionSceneUnlocked, markSessionSceneUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from './lib/compatSceneEntitlement.mjs';
+// @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
+import { e162T, e162SkuTitle, e162TierOf, e162SealRenewLabel, e162ClearDirtyKeys } from './lib/e162Sku.mjs';
+/** 🛍️ E162-刀一：付讫即解锁本场景会话并回场自动出稿（单次深报）的三档新 SKU */
+const E162_SESSION_SKUS = ['resonance_bundle_3', 'kindred_pass_monthly', 'kindred_vip_annual'];
 /* 🏆 E105→E106（主公军令 2026-10-30）：命盘金卡导出＋骨架承接。
    🧹 E106-刀二（主公军令 2026-10-30）：E105 伴读共鸣状态机 import 物理拔除——
    全站交互收拢铁律（主公钦定）：所有交流/专业解答/互动信息全部归首页与选定灵宠，
@@ -277,7 +281,7 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
         // 💳 E148-刀三：tarot_daily_once 付讫按盘落库 —— 单人盘签名随收银请求上送
         //   （E131 同通道；铸签读模块级镜像 _e148LastForm——与 TarotDailyCard 查看请求
         //    同源同签：镜像值即该卡 props 真源，防付讫后 402 死锁）
-        body: JSON.stringify(Object.assign(plan === 'compatibility_once'
+        body: JSON.stringify(Object.assign((plan === 'compatibility_once' || plan === 'resonance_bundle_3')
           ? Object.assign({ plan }, (() => { const c = compatComboSigOf(_e148LastForm.d1, _e148LastForm.d2, _e148LastForm.t1, _e148LastForm.t2, _e148LastForm.c1, _e148LastForm.c2); return c ? { combo_sig: c } : {}; })())
           : plan === 'tarot_daily_once'
           ? Object.assign({ plan }, (() => { const f = _e148LastForm; const s = f.c1 ? wealthChartSigOf(f.d1, f.t1 || '12:00', f.c1.lat, f.c1.lon, f.c1.tz) : ''; return s ? { chart_sig: s } : {}; })())
@@ -291,7 +295,7 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
         sessionStorage.setItem('ks_payment_success', '1');
         // 🤝 E161-刀一（主公军令 2026-12-02）：登录态沙盒付讫 ⇒ 回场前预落「本次购买场景」会话解锁
         //   （E159 旧链只有 paid 旁路/匿名链预落 ⇒ 回场首帧必闪付费墙；与 E160 名单落盘「签名#场景」同口径）
-        try { if (plan === 'compatibility_once') markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+        try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
         // 🔴 E87-③（主公军令 2026-10-25）：月报/年报付讫 ⇒ 落报告路由标记——冷启动
         //    自动分诊到对应报告生成（不再误触 once 洞察自动链）。
         try {
@@ -335,7 +339,7 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
             sessionStorage.setItem('ks_payment_success', '1');
             if (plan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');
             // 🤝 E159-刀一：只标记本次购买所属场景（情爱同写 E85 旧键；商道/挚友 ⇒ 撤回上一行旧字面误写的情爱键）
-            try { if (plan === 'compatibility_once') markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+            try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
           } catch { /* noop */ }
           window.location.reload();
         }
@@ -852,19 +856,11 @@ function EngineCard({ item }: { item: { key: string; label: string; e: Compatibi
 }
 
 /* ── AI Insight (button-triggered + Auth + Stripe Paywall) ── */
-/* 🎂 E85-②（主公军令 2026-10-24）：宇宙生日年鉴双按钮六语统一词条——永久带金额呈现；
+/* ✦ E85-②（主公军令 2026-10-24）：宇宙生日年鉴双按钮六语统一词条——永久带金额呈现；
    ✦ E158-刀五（主公军令 2026-11-26）：「姻缘月报/年报」退役 ⇒ 情爱档改「解锁情爱月报 / 解锁情爱年报」
    （与字典 btn_monthly_romance / btn_annual_romance 同文，E158 闸门逐语对账）；商道/挚友走 resAlmanacBtn；
    取消「(已解锁)」覆盖态与「生成情感月报/年报」免费文案态（军令原文给定，
    行为按权益分流：已购/VIP 点击＝生成，未购点击＝购买）。 */
-const L_ALMANAC_BTN: Record<string, { monthly: string; yearly: string }> = {
-  zh: { monthly: '📅 解锁情爱月报 $2.99', yearly: '👑 解锁情爱年报 $29.99' },
-  en: { monthly: '📅 Unlock Romance Monthly $2.99', yearly: '👑 Unlock Romance Annual $29.99' },
-  fr: { monthly: '📅 Mensuel · Amour $2,99', yearly: '👑 Annuel · Amour $29,99' },
-  es: { monthly: '📅 Mensual · Amor $2,99', yearly: '👑 Anual · Amor $29,99' },
-  th: { monthly: '📅 ปลดล็อกรายเดือนความรัก $2.99', yearly: '👑 ปลดล็อกรายปีความรัก $29.99' },
-  vi: { monthly: '📅 Báo Cáo Tháng Tình Ái $2.99', yearly: '👑 Báo Cáo Năm Tình Ái $29.99' },
-};
 
 /* 🐾 E133-ROMANCE-PAYWALL-PARITY 刀一（主公军令 2026-11-10）：姻缘付费墙灵宠孵化前置
  *    拦截 Toast 六语自容字典（E121+ 零新 i18n 键先例——familiar.needUnlock 为财富线
@@ -966,7 +962,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     if (_text) { setE158ReportKind(_kind); setReportText(_text); setRevealedParas(Number.POSITIVE_INFINITY); }
     else setReportText(null);
     setE161ReportFailed(null);
-    setE158Active('once');
+    setE158Active('none'); // ✦ E162-刀二：切坐标 ⇒ 一律折叠
     if (sessionSceneUnlocked(sessionStorage, e156Scene)) { setShowPaywall(false); if (!e161RestoreOnce()) triggerInsight(); } // 🤝 E161-刀三：已解锁场景优先本地归档回填（零请求）
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e156Scene]);
@@ -1109,18 +1105,23 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //    零重复计费/零重复请求、绝不重新上锁）。reportText 管线原样保留（E90/E96/E97/E98 状态机不动），仅叠加
   //    e158ReportKind（当前长卷档位）＋归档（按场景存月/年报全文；刷新/付讫回场原样回填）＋ e158Active。
   const [e158ReportKind, setE158ReportKind] = useState<'monthly' | 'yearly'>('monthly');
-  const [e158Active, setE158Active] = useState<'once' | 'tarot' | 'monthly' | 'yearly'>(() => {
+  const [e158Active, setE158Active] = useState<'none' | 'once' | 'tarot' | 'monthly' | 'yearly'>(() => {
     // 今日塔罗付讫回场 ⇒ 焦点落塔罗（一次性信号，读后即焚）
     try { const v = sessionStorage.getItem('ks_e158_focus_panel'); sessionStorage.removeItem('ks_e158_focus_panel'); if (v === 'tarot') return 'tarot'; } catch { /* 无痕模式 */ }
-    return 'once';
+    // ✦ E162-刀二（主公军令 2026-12-03）：已付费报告仅在「当次新支付回跳自动出稿」瞬间默认展开——
+    //   冷启动无付讫信号 ⇒ 'none'（全部折叠为「已解锁 · 展开重温」条，点击展开零重调 AI）
+    try { if (sessionStorage.getItem('ks_payment_success') === '1' || sessionStorage.getItem('ks_paid_report_type')) return 'once'; } catch { /* 无痕模式 */ }
+    return 'none';
   });
   const [e158TarotDone, setE158TarotDone] = useState(false);
+  // ✦ E162-刀五：缘分年报 12 个月封卷元数据（服务端 annualSealed：{ period_start, period_end, renewEligible, sealed }）
+  const [e162Seal, setE162Seal] = useState<{ period_start?: string; period_end?: string; renewEligible?: boolean; sealed?: boolean } | null>(null);
   // 已归档档位（渲染用；月/年报各自独立折叠条——四付费报告区恒可逐一重温）
   const [e158Archived, setE158Archived] = useState<{ monthly: boolean; yearly: boolean }>({ monthly: false, yearly: false });
   const e158ArchiveRef = useRef<{ scene: string; monthly?: string; yearly?: string; last: 'monthly' | 'yearly' }>({ scene: e156Scene, last: 'monthly' });
   const e158ReopenParts = React.useMemo(() => splitReopenLabel(lang), [lang]);
   // 今日塔罗未呈牌（未购/探测中）⇒ 焦点回落单次深度报告（塔罗保持购买引导态，不进折叠）
-  const e158Panel: 'once' | 'tarot' | 'monthly' | 'yearly' = (e158Active === 'tarot' && !e158TarotDone) ? 'once' : e158Active;
+  const e158Panel: 'none' | 'once' | 'tarot' | 'monthly' | 'yearly' = (e158Active === 'tarot' && !e158TarotDone) ? 'once' : e158Active; // ✦ E162-刀二：'none' ⇒ 四区全折叠
   React.useEffect(() => {
     // 刷新/付讫回场：本场景已生成的月/年报原样回填（零请求）
     try {
@@ -1183,6 +1184,11 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
       return accountSceneEntitled(paidPlansLocal, kind, e156Scene, { comboSig: compatComboSigOf(d1, d2, t1, t2, c1, c2) || undefined });
     } catch { return false; }
   };
+  // ✦ E162-刀一：会员档探针（paid_plans 镜像；旧会员位不再视为会员）
+  const e162Tier = e162TierOf(paidPlansLocal || {});
+  const e162Member = e162Tier === 'pass_monthly' || e162Tier === 'vip_annual';
+  const e162Pass = e162Tier === 'pass_monthly';
+  const e162Vip = e162Tier === 'vip_annual';
   const e159OwnedLabel = (kind: 'monthly' | 'yearly'): string | null => {
     if (!e159KindUnlocked(kind)) return null;
     return '✓ ' + resReportTitle(lang, e156Scene, kind) + ' · ' + resT(lang, 'btn_unlocked_view');
@@ -1200,6 +1206,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //    🧹 E85-③：旧「支付后自动生成 once 合盘四段深报」的二段链随合盘板块退役。
   useEffect(() => {
     if (pendingInsightTrigger) {
+      setE158Active('once'); // ✦ E162-刀二：当次新支付回跳自动出稿 ⇒ 默认展开
       // 🤝 E159-刀一：只解锁「本次购买所属场景」（购买场景键优先，回落当前场景；情爱同写 E85 旧键）
       try { markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156Scene); } catch { /* noop */ }
       setSessionUnlocked(true);
@@ -1760,7 +1767,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                     else if (plan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
                     else if (plan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
                     // 🤝 E159-刀一：只标记本次购买所属场景（情爱同写 E85 旧键；商道/挚友 ⇒ 撤回上方旧字面误写的情爱键）
-                    try { if (plan === 'compatibility_once') markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+                    try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
                   } catch { /* noop */ }
                   window.location.reload();
                 },
@@ -1872,7 +1879,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   };
   // 🛍️ E39-C→🧹 E85（主公军令 2026-10-24）：两档报告生成（monthly 姻缘月报 / yearly 姻缘年报）。
   //    once 合盘四段深报随「合盘」板块整体退役；交付改纯文本段落（张量画布渲染链已下架）。
-  const generateReport = async (type: 'monthly' | 'yearly') => {
+  const generateReport = async (type: 'monthly' | 'yearly', e162Renew = false) => {
     if (reportLoading) return;
     setReportLoading(type);
     setReportText(null);
@@ -1916,6 +1923,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           d1, d2, lang,
           bazi, zodiac, iching, tarot,
           reportType: type,
+          ...(e162Renew ? { e162_renew: true } : {}), // ✦ E162-刀五：距 period_end ≤30 天续卷 ⇒ 显式绕过封卷命中
           // 🤝 E156：场景＋称呼随三档报告上送（romance ⇒ 服务端叠加层为空 ⇒ prompt 逐字节不变）
           scene: e156Scene, nameA: e156NameA, nameB: e156NameB,
           // 🛡️ Gate 43：请求推演进度帧（服务端不支持/中间件拦截 ⇒ 自动回退 JSON，前端无缝降级）
@@ -1953,6 +1961,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
       }
       if (data.insight) {
         setReportText(data.insight);
+        setE162Seal(type === 'yearly' && data.annualSealed && typeof data.annualSealed === 'object' ? data.annualSealed : (type === 'yearly' ? null : e162Seal)); // ✦ E162-刀五：封卷元数据（续卷成稿 ⇒ 服务端回传新卷）
         // 🏆 E112-刀二（主公军令 2026-11-01）：姻缘月报/年报生成成功 ⇒ 写「最近解锁
         //    报告」凭证（tier 按 generateReport 的 type 落档：monthly→$2.99 月报 /
         //    yearly→$29.99 年报）——对话舱首语第一击直接切入 30 天情感天气或
@@ -2197,6 +2206,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                 // 🤝 E160-刀二（主公军令 2026-11-29）：重置升级——三场景月/年报归档槽＋报告缓存＋付讫信号一并清（两存储）
                 for (const _s of COMPAT_SCENES) { try { sessionStorage.removeItem(sceneArchiveKey(_s)); localStorage.removeItem(sceneArchiveKey(_s)); } catch (_) { /* noop */ } }
                 for (const _k of ['ks_e158_report_archive', 'ks_compat_report_tarot', 'ks_e158_focus_panel', 'ks_e160_paid_kind', 'ks_payment_success', 'ks_paid_report_type']) { try { sessionStorage.removeItem(_k); } catch (_) { /* noop */ } }
+                // 🛍️ E162-刀一：历史脏解锁键清单（E162_DIRTY_STORAGE_KEYS 真源）两存储一并清
+                try { e162ClearDirtyKeys(sessionStorage); e162ClearDirtyKeys(localStorage); } catch (_) { /* noop */ }
                 // 🤝 E160-刀二：再清服务端账号级权益（单次/月报/年报/今日塔罗＋各名单）⇒ 三场景复位 100% 一致
                 //   （E159 旧版只清本地 ⇒ 服务端仍判「月/年报已购」脏态）。
                 try {
@@ -2299,7 +2310,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
               同族同源；金卡导出/灵宠认领/生日年鉴保持框外独立模块（E85 纯净结构顺序零变）。 */}
           {/* ✦ E158-刀七（主公军令 2026-11-26）：单活手风琴——单次深度报告区（金属框＋场景切换＋坐标卡＋
               合规声明＋金卡导出＋灵宠认领）整体入折；收起态＝黑金折叠条，重开零请求零重复计费。 */}
-          <E158Fold id="once" active={e158Panel === 'once'} onReopen={() => e158Reopen('once')} title={TXT.aiTitle[lang] || TXT.aiTitle.en} reopenLabel={e158ReopenParts[1]} unlockedLabel={e158ReopenParts[0]} lang={lang}>
+          {/* ✦ E162-刀二：深报尚无成稿（生成中/付费墙/failed）⇒ once 区不可折叠为「重温」条；有成稿且 'none' ⇒ 折叠 */}
+          <E158Fold id="once" active={e158Panel === 'once' || !insight} onReopen={() => e158Reopen('once')} title={TXT.aiTitle[lang] || TXT.aiTitle.en} reopenLabel={e158ReopenParts[1]} unlockedLabel={e158ReopenParts[0]} lang={lang}>
           <div data-testid="compat-once-metal-frame" style={{
             marginTop: '4px', padding: '20px 16px', borderRadius: '22px',
             background: 'linear-gradient(170deg, #0e1028 0%, #0a0c1e 40%, #0D0D1A 100%)',
@@ -2413,41 +2425,56 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
             />
           )}
           </E158Fold>
-          {/* 🎂 E85-②/③（主公军令 2026-10-24）：宇宙生日年鉴（付费揭晓区纯净结构收尾）——
-              双按钮六语统一「解锁情爱月报 $2.99 / 解锁情爱年报 $29.99」永久带金额呈现（✦ E158-刀五场景命名），
-              取消「(已解锁)」覆盖态与「生成情感月报/年报」文案态；行为按权益分流
-              （已购/VIP 点击＝生成，未购点击＝购买）。
-              🧹 合盘张量画布（CompatReportCanvas）与推演进度卡（SynastryProgress）渲染退役，
-              月报/年报交付＝纯文本段落呈现（服务端 payload 契约不动，后端封仓零改动）。 */}
+          {/* ✦ E162-刀五（主公军令 2026-12-03）：关系星轨年鉴（原 E85 宇宙生日年鉴；蛋糕图标 → ✦ 暗金星标）——
+              月报归全站月卡（$19.99/月）、年报归 VIP 年度全通（$119.99/年）；月卡点年报 ⇒ annual_vip_only_hint 优雅引导升级。
+              已购/会员点击＝生成（零重复计费），未购点击＝购买（沙盒收银台/Stripe 同链）。
+              🧹 合盘张量画布（CompatReportCanvas）与推演进度卡（SynastryProgress）渲染退役，月报/年报交付＝纯文本段落呈现。 */}
           {insight && (
             <div className="ks-glass-card" style={{ marginTop: '20px', padding: '16px' }} data-testid="e158-almanac">
-              <div style={{ fontSize: '13px', color: 'var(--ks-text-gold, #F5D08A)', fontWeight: 700, marginBottom: '8px' }}>
-                🎂 {lang === 'zh' ? '宇宙生日年鉴' : lang === 'en' ? 'Your Solar Return Almanac' : lang === 'es' ? 'Tu Almanaque Solar' : lang === 'fr' ? 'Ton Almanach Solaire' : lang === 'th' ? 'ปฏิทินสุริยะของคุณ' : 'Nhật Ký Mặt Trời'}
+              <div className="ks-e162-copy" data-testid="e162-almanac-title" style={{ fontSize: '13px', color: 'var(--ks-text-gold, #F5D08A)', fontWeight: 700, marginBottom: '8px', overflowWrap: 'anywhere' }}>
+                ✦ {e162T('almanac_card_title', lang)}
               </div>
-              <div style={{ fontSize: '11px', color: '#E9D8A6', marginBottom: '8px', lineHeight: 1.5 }}>
-                {/* 🔴 E141-六语单语纯净锁（主公军令 2026-11-16）：zh 副标题去 Solar Return 英文残留
-                    （钦定文案「基于您的太阳返照盘生成」）；th/vi 同步纯语化（原文内嵌 Solar Return 英文词）。 */}
-                {lang === 'zh' ? '基于您的太阳返照盘生成，推演未来12个月的命运蓝图' : lang === 'en' ? "Based on your Solar Return, a 12-month destiny blueprint unfolds." : lang === 'es' ? 'Basado en tu Retorno Solar, un mapa de 12 meses se despliega.' : lang === 'fr' ? 'Basé sur votre Retour Solaire, une carte de 12 mois se dévoile.' : lang === 'th' ? 'อิงจากวงรอบดวงอาทิตย์ของคุณ แผนชะตา 12 เดือนจะปรากฏ' : 'Dựa trên chu kỳ Mặt Trời của bạn, bản đồ 12 tháng được vẽ nên.'}
+              <div className="ks-e162-copy" style={{ fontSize: '11px', color: '#E9D8A6', marginBottom: '8px', lineHeight: 1.5 }}>
+                {/* ✦ E162-刀五（主公军令 2026-12-03）：年鉴卡改名「关系星轨年鉴」（almanac_card_title/subtitle 六语字典真源）；
+                    副标题去单盘返照语系（E141 纯净锁沿袭：th/vi 零英文残留） */}
+                <span className="ks-e162-copy">{e162T('almanac_card_subtitle', lang)}</span>
               </div>
               {/* 📅 月报按钮：E87-②（主公军令 2026-10-25）——账号级权益旁路退役
                   （曾致未付直调生成接口被后端按当次权益判定拒绝、报「生成报告失败」）。
                   点击一律先走购买链：沙盒收银台/already_paid 由 handlePurchaseWithToken
                   统一收口，付讫回场经 ks_paid_report_type 自动生成对应报告。 */}
               <button
-                onClick={() => { if (e158AlmanacClick('monthly')) return; handlePurchase('compatibility_monthly_report'); }}
+                onClick={() => { if (e158AlmanacClick('monthly')) return; handlePurchase('kindred_pass_monthly'); }} // ✦ E162-刀一：月报归全站月卡
                 disabled={!!reportLoading}
                 style={{ display: 'block', width: '100%', marginBottom: '8px', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(212,175,55,0.4)', background: reportLoading ? '#444' : 'rgba(212,175,55,0.1)', color: '#D4AF37', fontSize: '13px', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer' }}
               >
-                {reportLoading === 'monthly' ? '⏳...' : (e159OwnedLabel('monthly') || (e156IsScene ? resAlmanacBtn(lang, e156Scene, 'monthly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).monthly))}
+                {reportLoading === 'monthly' ? '⏳...' : (e159OwnedLabel('monthly') || (e162Member ? resReportTitle(lang, e156Scene, 'monthly') : (e162SkuTitle('kindred_pass_monthly', lang) || 'Kindred Pass Monthly · $19.99/mo')))}
               </button>
               {/* 👑 年报按钮：E87-② 同令——购买先行，付讫回场自动生成年报 */}
               <button
-                onClick={() => { if (e158AlmanacClick('yearly')) return; handlePurchase('compatibility_yearly_report'); }}
+                onClick={() => { if (e158AlmanacClick('yearly')) return; handlePurchase('kindred_vip_annual'); }} // ✦ E162-刀一：年报归 VIP（月卡 ⇒ 优雅引导升级）
                 disabled={!!reportLoading}
                 style={{ display: 'block', width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(192,132,252,0.45)', background: reportLoading ? '#444' : 'rgba(192,132,252,0.1)', color: '#D8B4FE', fontSize: '13px', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer' }}
               >
-                {reportLoading === 'yearly' ? '⏳...' : (e159OwnedLabel('yearly') || (e156IsScene ? resAlmanacBtn(lang, e156Scene, 'yearly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).yearly))}
+                {reportLoading === 'yearly' ? '⏳...' : (e159OwnedLabel('yearly') || (e162Vip ? resReportTitle(lang, e156Scene, 'yearly') : (e162Pass ? e162T('annual_vip_only_hint', lang) : (e162SkuTitle('kindred_vip_annual', lang) || 'VIP Annual All-Access · $119.99/yr'))))}
               </button>
+              {/* ✦ E162-刀五：缘分年报 12 个月封卷——有效期内同 (pairFingerprint+scene) 命中原卷秒开（AI 0 · 配额 0 · 逐字）；距 period_end ≤30 天且 VIP 有效 ⇒ 续卷入口 */}
+              {e162Seal && (
+                <div data-testid="e162-annual-sealed" lang={lang} className="ks-e162-copy" style={{ marginTop: '10px', padding: '10px 12px', borderRadius: '12px', border: '1px solid rgba(212,175,55,.35)', background: 'rgba(212,175,55,.06)', fontSize: '12px', color: '#E9D8A6', lineHeight: 1.55, overflowWrap: 'anywhere' }}>
+                  ✦ {e162T('annual_sealed_banner', lang)}
+                  {e162Seal.renewEligible && (
+                    <button
+                      type="button"
+                      data-testid="e162-annual-renew"
+                      disabled={!!reportLoading}
+                      onClick={() => generateReport('yearly', true)}
+                      style={{ display: 'block', width: '100%', marginTop: '8px', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(212,175,55,.6)', background: 'linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer', whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                    >
+                      ✨ {e162SealRenewLabel(lang)}
+                    </button>
+                  )}
+                </div>
+              )}
               {/* ✦ E158-刀七：场景月/年报收起态——黑金折叠条（全文已在本页生成 ⇒ 点击原地重开，零请求零重复计费） */}
               {(['monthly', 'yearly'] as const).filter((k) => k !== e158ReportKind && e158Archived[k]).map((k) => (
                 <button key={k} type="button" className="ks-e158-bar" lang={lang} data-testid={`e158-bar-${k}`} onClick={() => e158Reopen(k)} aria-expanded="false">

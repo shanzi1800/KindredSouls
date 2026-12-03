@@ -142,7 +142,7 @@ test('E158-3 刀二：$4.99 未解锁 ⇒ 付费墙态今日塔罗门禁（零�
   const gateSeg = between(TAROT_CARD, "{phase === 'gate' && gate && (", "{phase === 'limit' && (");
   assert.ok(gateSeg.includes('data-testid="tarot-daily-buy"'), '门禁态沿用同一购买按钮 testid');
   assert.ok(gateSeg.includes('disabled\n') && gateSeg.includes('aria-disabled="true"') && gateSeg.includes("cursor: 'not-allowed'"), '置灰不可点');
-  assert.ok(gateSeg.includes('🔒 {L_BUY[lang] || L_BUY.en}'), '锁标');
+  assert.ok(gateSeg.includes("🔒 {e162SkuTitle('kindred_pass_monthly', lang) || 'Kindred Pass Monthly · $19.99/mo'}"), '锁标');   // 🔴 后继化 E162-刀一：$1.99 塔罗单卖退役 ⇒ 会员锁（月卡标题）
   assert.ok(gateSeg.includes('data-testid="e158-tarot-gate-hint"') && gateSeg.includes('{gate.hint}'), '门禁提示');
   assert.ok(gateSeg.includes("lineHeight: lang === 'th' ? 1.55 : 1.5") && gateSeg.includes("overflowWrap: 'anywhere'"), '提示泰语 1.55/anywhere');
   // 探测 effect 依赖 gate（撤除 ⇒ 同一挂载放行）
@@ -274,29 +274,18 @@ test('E158-5 刀四：22 张 × 商道/挚友 × 六语牌义独立语境（零�
 });
 
 /* ═══════ 五之二 · 刀五：月/年报命名三场景对齐 ═══════ */
-test('E158-6 刀五：付费墙＋年鉴两处月/年报命名三场景一对一对齐（价格永驻）；「姻缘月报/年报」「关系月报/年报」全站退役；商道/挚友入口与生成内核显式绑定 scene', () => {
-  assert.ok(PAYWALL.includes("import { resT, resReportBtn } from '../lib/resonanceI18n.mjs';"), '付费墙引渡字典');
-  assert.ok(PAYWALL.includes("const monthlyBtn = resReportBtn(lang, e156Scene, 'monthly');") && PAYWALL.includes("const yearlyBtn = resReportBtn(lang, e156Scene, 'yearly');"), '付费墙月/年报按钮三场景走字典');
-  assert.ok(PAYWALL.includes('`📅 ${monthlyBtn}`') && PAYWALL.includes('`👑 ${yearlyBtn}`'), '按钮渲染前缀不动');
-  assert.equal(PAYWALL.includes('monthlyBtn:'), false, '付费墙内联 monthlyBtn/yearlyBtn 旧词条退役');
-  // 年鉴：情爱档 L_ALMANAC_BTN ＝ 字典情爱键＋金额（六语逐语对账，零双源漂移）；商道/挚友走 resAlmanacBtn
-  const dict = between(APP, 'const L_ALMANAC_BTN', 'function AIInsightBlock');
-  const LITERAL = {
-    zh: ['📅 解锁情爱月报 $2.99', '👑 解锁情爱年报 $29.99'],
-    en: ['📅 Unlock Romance Monthly $2.99', '👑 Unlock Romance Annual $29.99'],
-    fr: ['📅 Mensuel · Amour $2,99', '👑 Annuel · Amour $29,99'],
-    es: ['📅 Mensual · Amor $2,99', '👑 Anual · Amor $29,99'],
-    th: ['📅 ปลดล็อกรายเดือนความรัก $2.99', '👑 ปลดล็อกรายปีความรัก $29.99'],
-    vi: ['📅 Báo Cáo Tháng Tình Ái $2.99', '👑 Báo Cáo Năm Tình Ái $29.99'],
-  };
+test('E158-6 刀五：付费墙＋年鉴两处月/年报命名三场景一对一对齐（价格永驻）；「姻缘月报/年报」「关系月报/年报」全站退役；商道/挚友入口与生成内核显式绑定 scene', async () => {
+  // 🔴 后继化 E162-刀一/刀五：付费墙月/年报按钮退役 ⇒ 三档（三场景包/月卡/VIP）走四档 SKU 六语字典；年鉴卡「关系星轨年鉴」字典单源，旧 L_ALMANAC_BTN/$2.99/$29.99 词条退役
+  assert.ok(PAYWALL.includes("import { resT } from '../lib/resonanceI18n.mjs';") && PAYWALL.includes("import { e162SkuTitle, e162Perks } from '../lib/e162Sku.mjs';"), '付费墙引渡字典');
+  assert.ok(PAYWALL.includes('e162Tiers.map((tier) => {') && PAYWALL.includes('e162SkuTitle(tier.plan, lang)'), '付费墙三档按钮走四档 SKU 字典');
+  assert.equal(PAYWALL.includes('monthlyBtn'), false, '付费墙内联 monthlyBtn/yearlyBtn 旧词条退役');
+  const I162 = await import(new URL('../lib/i18n/e162I18n.mjs', import.meta.url).href);
   for (const L of LANGS) {
-    const m = DICT.resT(L, 'btn_monthly_romance'), y = DICT.resT(L, 'btn_annual_romance');
-    assert.equal(LITERAL[L][0], `📅 ${m} $${['fr', 'es'].includes(L) ? '2,99' : '2.99'}`, `${L} 年鉴月报＝字典情爱月报＋金额`);
-    assert.equal(LITERAL[L][1], `👑 ${y} $${['fr', 'es'].includes(L) ? '29,99' : '29.99'}`, `${L} 年鉴年报＝字典情爱年报＋金额`);
-    for (const lit of LITERAL[L]) assert.ok(dict.includes(`'${lit}'`) || dict.includes(`"${lit}"`), `${L} 年鉴词条在位：${lit}`);
+    assert.ok(/(?:\$\s?19[.,]99|19[.,]99\s?\$)/.test(I162.e162T('sku_monthly_title', L)), `${L} 月卡标题带金额`);
+    assert.ok(/(?:\$\s?119[.,]99|119[.,]99\s?\$)/.test(I162.e162T('sku_vip_title', L)), `${L} VIP 标题带金额`);
   }
-  assert.ok(APP.includes("(e156IsScene ? resAlmanacBtn(lang, e156Scene, 'monthly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).monthly)"), '年鉴月报按钮三场景');
-  assert.ok(APP.includes("(e156IsScene ? resAlmanacBtn(lang, e156Scene, 'yearly') : (L_ALMANAC_BTN[lang] || L_ALMANAC_BTN.en).yearly)"), '年鉴年报按钮三场景');
+  assert.ok(APP.includes("✦ {e162T('almanac_card_title', lang)}") && APP.includes("e162SkuTitle('kindred_pass_monthly', lang)") && APP.includes("e162SkuTitle('kindred_vip_annual', lang)"), '年鉴按钮四档字典');
+  assert.ok(!APP.includes('L_ALMANAC_BTN'), '旧年鉴词条退役');
   for (const L of LANGS) {
     assert.equal(DICT.resAlmanacBtn(L, 'business', 'monthly'), `📅 ${DICT.resT(L, 'btn_monthly_business')} $${['fr', 'es'].includes(L) ? '2,99' : '2.99'}`);
     assert.equal(DICT.resAlmanacBtn(L, 'friendship', 'yearly'), `👑 ${DICT.resT(L, 'btn_annual_friendship')} $${['fr', 'es'].includes(L) ? '29,99' : '29.99'}`);
@@ -349,10 +338,10 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
   // 状态机（叠加在 reportText 管线之上，原状态机字面不动）
   for (const must of [
     "const [e158ReportKind, setE158ReportKind] = useState<'monthly' | 'yearly'>('monthly');",
-    "const [e158Active, setE158Active] = useState<'once' | 'tarot' | 'monthly' | 'yearly'>(() => {",
+    "const [e158Active, setE158Active] = useState<'none' | 'once' | 'tarot' | 'monthly' | 'yearly'>(() => {",   // 🔴 后继化 E162-刀二：增 'none'（已付费报告默认折叠）
     "sessionStorage.getItem('ks_e158_focus_panel')",
     "const [e158TarotDone, setE158TarotDone] = useState(false);",
-    "const e158Panel: 'once' | 'tarot' | 'monthly' | 'yearly' = (e158Active === 'tarot' && !e158TarotDone) ? 'once' : e158Active;",
+    "const e158Panel: 'none' | 'once' | 'tarot' | 'monthly' | 'yearly' = (e158Active === 'tarot' && !e158TarotDone) ? 'once' : e158Active;",   // 🔴 后继化 E162-刀二：增 'none'
     "sessionStorage.getItem('ks_e158_report_archive')",
     "sessionStorage.setItem('ks_e158_report_archive', JSON.stringify(a));",
     'setE158ReportKind(type);\n    setE158Active(type);',
@@ -361,7 +350,7 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
   ]) assert.ok(APP.includes(must), `刀七状态机缺：${must.slice(0, 60)}`);
   assert.ok(APP.indexOf('setReportLoading(type);\n    setReportText(null);') < APP.indexOf('setE158ReportKind(type);\n    setE158Active(type);'), '抢焦点发生在既有生成起点之后（管线不动）');
   // 单次深度报告区入折（金属框→灵宠认领整段；E133/E155/E157 既有顺序字面不动）
-  const iOpen = APP.indexOf('<E158Fold id="once" active={e158Panel === \'once\'} onReopen={() => e158Reopen(\'once\')}');
+  const iOpen = APP.indexOf('<E158Fold id="once" active={e158Panel === \'once\' || !insight} onReopen={() => e158Reopen(\'once\')}');   // 🔴 后继化 E162-刀二：无成稿时 once 区不折叠为重温条（active 增 || !insight）
   const iFrame = APP.indexOf('<div data-testid="compat-once-metal-frame"');
   const iAdopt = APP.indexOf('{insight && c1 && (', iFrame);
   const iClose = APP.indexOf('</E158Fold>');
@@ -378,8 +367,8 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
   assert.ok(APP.includes('<div data-testid="e158-fold-report" style={e158Panel === e158ReportKind ? undefined : { display: \'none\' }}>'), '长卷壳：收起不卸载');
   assert.ok(APP.includes('const e158ReopenParts = React.useMemo(() => splitReopenLabel(lang), [lang]);'), '折叠条文案走字典');
   // 年鉴按钮：同档已生成 ⇒ 先拦截原地重开，再走购买链（购买链字面不动）
-  assert.ok(APP.includes("onClick={() => { if (e158AlmanacClick('monthly')) return; handlePurchase('compatibility_monthly_report'); }}"), '月报按钮：已生成 ⇒ 重开，否则购买');
-  assert.ok(APP.includes("onClick={() => { if (e158AlmanacClick('yearly')) return; handlePurchase('compatibility_yearly_report'); }}"), '年报按钮：已生成 ⇒ 重开，否则购买');
+  assert.ok(APP.includes("onClick={() => { if (e158AlmanacClick('monthly')) return; handlePurchase('kindred_pass_monthly'); }}"), '月报按钮：已生成 ⇒ 重开，否则购买');   // 🔴 后继化 E162-刀一：月报归全站月卡
+  assert.ok(APP.includes("onClick={() => { if (e158AlmanacClick('yearly')) return; handlePurchase('kindred_vip_annual'); }}"), '年报按钮：已生成 ⇒ 重开，否则购买');   // 🔴 后继化 E162-刀一：年报归 VIP
   // 今日塔罗：收起态在组件内（已呈牌且他区抢焦点）；牌名＋正逆位随行
   assert.ok(TAROT_CARD.includes("accordion?: { collapsed: boolean; onReopen: () => void; reopenLabel: string } | null;"), '手风琴 prop');
   assert.ok(TAROT_CARD.includes("if (accordion && accordion.collapsed && phase === 'done' && data) {"), '仅已呈牌才折叠（未购保持购买引导态）');
@@ -396,17 +385,18 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
 });
 
 /* ═══════ 八 · 零越界 ═══════ */
-test('E158-9 零越界：沙盒态与定价不动；零新页面/零独立对话窗；E157 护栏与称呼原样锁在位（🔴 后继化 E161：支付回跳零点击自动生成已奉军令解封执行 ⇒ 封存守卫顺延 e162）', () => {
+test('E158-9 零越界：沙盒态与定价不动；零新页面/零独立对话窗；E157 护栏与称呼原样锁在位（🔴 后继化 E161/E162：封存守卫顺延 e163）', () => {
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_once, '$4.99', '$4.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_monthly_report, '$2.99', '月报 $2.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.compatibility_yearly_report, '$29.99', '年报 $29.99 不变');
   assert.equal(SB.SANDBOX_PLAN_PRICE.tarot_daily_once, '$1.99', '今日塔罗 $1.99 不变');
   // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
   // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
-  for (const bad of ['e162', 'E162', "'/resonance'", '/invite/', "window.open("]) {
+  // 🔴 后继化（E162 实施于「商业化终局架构与全站体验收口」军令 2026-12-03；下一役封存窗 e162→e163）
+  for (const bad of ['e163', 'E163', "'/resonance'", '/invite/', "window.open("]) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
   }
-  for (const bad of ['e162', 'E162', "'/resonance'", '/invite/']) {
+  for (const bad of ['e163', 'E163', "'/resonance'", '/invite/']) {
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }
   // 既有管线不动（钉死字面抽检）
