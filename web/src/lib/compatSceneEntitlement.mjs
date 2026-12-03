@@ -90,6 +90,18 @@ export function clearSessionScenes(store) {
   _del(store, PURCHASE_SCENE_KEY);
 }
 
+/**
+ * ✦ E162.5-刀一（主公军令 2026-12-03）：同对三场景包付讫 ⇒ 情爱 / 商道 / 挚友三场景**同时**落会话解锁
+ *   （与服务端 e162GrantPayload('resonance_bundle_3') 三场景 single_report 落库同口径）。
+ *   只写会话解锁键——月报 / 年报归档槽零触碰（三场景包严禁映射月/年报）。
+ */
+export function markSessionBundleUnlocked(store) {
+  const list = COMPAT_SCENES.slice();
+  _set(store, SESSION_SCENES_KEY, JSON.stringify(list));
+  _set(store, ROMANCE_UNLOCK_KEY, '1');
+  return true;
+}
+
 /** 记下「本次购买所属场景」（付讫回场按此落解锁；跨 reload 存续） */
 export function rememberPurchaseScene(store, scene) {
   _set(store, PURCHASE_SCENE_KEY, normalizePairScene(scene));

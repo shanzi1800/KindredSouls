@@ -64,7 +64,7 @@ test('E161.5-2 刀二/三 · server 情爱四章节管线锚点：callAI 4000＋
   assert.ok(block.length > 3000, '四章节管线块过短（抽取错位？）');
   // 缓存键：刀三升版（|e160|e1615v2）＋ 永久缓存读取（无时间下界）＋ 复读守卫
   assert.ok(block.includes('const cacheKey = `${d1 || \'\'}|${d2 || \'\'}|${lang}|${reportType}${_e1615Salt}${ROMANCE_ONCE_CACHE_VER}`;'), '缓存键须吃 ROMANCE_ONCE_CACHE_VER');
-  assert.equal(LIB.ROMANCE_ONCE_CACHE_VER, '|e160|e1615v2', '缓存版本后缀须为军令 v2 形制');
+  assert.equal(LIB.ROMANCE_ONCE_CACHE_VER, '|e160|e1615v3', '缓存版本后缀须为军令 v2 形制（🔴 后继化 E162.5 刀五：温和递增 v3＝6 个月走势次月起算）');
   assert.ok(block.includes('const since = e160CacheSince(reportType, Date.now());'), '未走 e160CacheSince（永久缓存承接）');
   assert.ok(block.includes('e160CacheReadUrl(SB_URL_E1615, cacheKey, since)'), '未走 e160CacheReadUrl');
   assert.ok(block.includes('_e161Flight = e161OnceFlightJoin(cacheKey);') && block.includes('_e161Flight.done(_e1615Text);'), '前后端单飞锁未承接（E161）');
@@ -176,11 +176,11 @@ test('E161.5-4 刀四 · 六语章节标题逐字＝军令钦定字典；解析/
 /* ═══════ 四 · 闸门接线 ═══════ */
 test('E161.5-5 闸门接线：test:astro 含本闸门（128 段）＋入编位（e161 后、e40 前）＋真页验收脚本在场', () => {
   const segs = PKG.split('"test:astro":')[1].split('"test:')[0].split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数须为 128（E161.5 入编后 127→128；实为 ${segs.length}）`);
+  assert.equal(segs.length, 130, `军规链段数须为 128（E161.5 入编后 127→128；实为 ${segs.length}）`);   // 🔴 后继化（E162.5 入编）：129→130
   const i = segs.findIndex((s) => s.includes('audit-e1615-'));
   assert.ok(i > 0, '本闸门未入编');
   assert.ok(segs[i - 1].includes('audit-e161-'), '本闸门须插在 e161 之后');
-  assert.ok(segs[i + 1].includes('audit-e162-') && segs[i + 2].includes('audit-e40-'), '本闸门须居 e162 之前、e40 之前（🔴 后继化 E162 入编：e162 紧随其后）');
+  assert.ok(segs[i + 1].includes('audit-e162-') && segs[i + 2].includes('audit-e1625-') && segs[i + 3].includes('audit-e40-'), '本闸门须居 e162 之前、e40 之前（🔴 后继化 E162 入编：e162 紧随其后）');   // 🔴 后继化（E162.5 入编）：e1625 入编后 e40 顺移至 i+3
   assert.equal(segs[i].includes('audit-e1615-romance-deep-report.test.mjs'), true);
   assert.ok(read('scripts/e1615-verify.mjs').includes('E161.5'), '真页验收脚本缺失');
 });

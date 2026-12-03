@@ -396,7 +396,7 @@ function betweenE159(src, a, b) {
 /* ═══════ 六 · 刀一/五：前端隔离与直达态（App/CSS/字典 字面） ═══════ */
 test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达态 + 单箭头', () => {
   const must = [
-    'import { sessionSceneUnlocked, markSessionSceneUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from \'./lib/compatSceneEntitlement.mjs\';',
+    'import { sessionSceneUnlocked, markSessionSceneUnlocked, markSessionBundleUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from \'./lib/compatSceneEntitlement.mjs\';',
     'data-testid="e159-scene-switch-paywall"',
     'testId="e156-pills-paywall"',
     'const e159SwitchGuardRef = React.useRef(false);',

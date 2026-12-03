@@ -231,7 +231,8 @@ test('E137-09 免责专章：六语 terms 第 4 节身心健康免责含 FDA/TGA
     assert.ok(sec.p.includes('FDA'), `terms[${l}] 须含 FDA 合规锚`);
     assert.ok(sec.p.includes('TGA'), `terms[${l}] 须含 TGA 合规锚`);
     const joined = doc.sections.map((s) => s.p).join('\n');
-    assert.ok(joined.includes('29.99') || joined.includes('29,99'), `terms[${l}] 退款 SKU 面承袭不破`);
+    // ⚖️ E162.5-刀三后继化：退款 SKU 面 ⇒ 新四档（$19.99 月卡 / $119.99 VIP；旧 $29.99 年报退役）
+    assert.ok(/(?:\$19\.99|\$19,99).*(?:\$119\.99|\$119,99)/.test(joined), `terms[${l}] 退款 SKU 面承袭不破（E162.5 四档）`);
   }
 });
 
@@ -240,7 +241,7 @@ test('E137-10 军规链段数：package.json test:astro 全链 105 段（e137 �
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数须 105（E137 入编后 104→105；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 130, `军规链段数须 105（E137 入编后 104→105；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
   const joined = segs.join(' && ');
   const iE136 = joined.indexOf('audit-e136');
   const iE137 = joined.indexOf('audit-e137-astro-seasonal-wellness');

@@ -11,6 +11,7 @@ export const COMPAT_SCENE_PLAN_LISTS: { readonly monthly: string; readonly yearl
 export function readSessionScenes(store: KVLike | null | undefined): string[];
 export function sessionSceneUnlocked(store: KVLike | null | undefined, scene: string): boolean;
 export function markSessionSceneUnlocked(store: KVLike | null | undefined, scene: string): boolean;
+export function markSessionBundleUnlocked(store: KVLike | null | undefined): boolean;
 export function clearSessionScenes(store: KVLike | null | undefined): void;
 export function rememberPurchaseScene(store: KVLike | null | undefined, scene: string): void;
 export function readPurchaseScene(store: KVLike | null | undefined): PairScene | null;

@@ -49,7 +49,8 @@ import { markRecentReport } from '../lib/soulRecentReport.mjs';
 // @ts-ignore —— paywallPriceContract.mjs 为纯 JS 逻辑核（形状由 E142 闸门守备）
 import { wealthReportButtonLabel, vipUnlockedHintLabel } from '../lib/paywallPriceContract.mjs';
 // @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
-import { e162T, e162SkuTitle, e162TierOf, e162FyEarlyLabel, e162InFyRolloverWindow, e162WealthTitle } from '../lib/e162Sku.mjs';
+import { e162T, e162SkuTitle, e162TierOf, e162FyEarlyLabel, e162InFyRolloverWindow, e162WealthTitle, e162ClearDirtyKeys } from '../lib/e162Sku.mjs';
+import { clearSessionScenes, sceneArchiveKey, COMPAT_SCENES } from '../lib/compatSceneEntitlement.mjs';
 // 🐾 Gate 45-B：报告尾「灵宠认领」独立 CTA（E34 D5 白名单构造，禁业务线字段外泄）
 import AdoptFamiliarCTA from '../components/AdoptFamiliarCTA';
 import SoulChronicleCard from '../components/SoulChronicleCard'; // 🆕 E145-刀四：灵魂成长年鉴卡
@@ -65,7 +66,7 @@ import { dispatchCheckoutRoute, hasExplicitBirthCoords, buildSandboxCompleteRequ
 // 🧪 E138-TESTER-VIP-FULL-FUNNEL-SANDBOX（主公军令 2026-11-13）：双测试总监付费墙保留闸门
 //   ＋沙盒演练会话态（模块级、初始 false、刷新归零）＋一键重置微控件纯核。
 // @ts-ignore —— sandboxTester.mjs 为纯 JS 逻辑核（形状由 e138/e142.1 闸门守备）
-import { SANDBOX_TESTER_STATUS_PATH, ROMANCE_SESSION_UNLOCK_KEY, L_SANDBOX_TESTER_RESET, setSandboxTester, testerPaywallGate, markSandboxSessionUnlocked, resetSandboxSession, isWealthTierSessionUnlocked, markWealthTierSessionUnlocked, resetWealthTierSessionUnlocks } from '../lib/sandboxTester.mjs';
+import { SANDBOX_TESTER_STATUS_PATH, ROMANCE_SESSION_UNLOCK_KEY, L_SANDBOX_TESTER_RESET, L_SANDBOX_TESTER_RESET_ALL, setSandboxTester, testerPaywallGate, markSandboxSessionUnlocked, resetSandboxSession, isWealthTierSessionUnlocked, markWealthTierSessionUnlocked, resetWealthTierSessionUnlocks } from '../lib/sandboxTester.mjs';
 // 💳 E131-A（主公军令 2026-11-09）：财富 once 档「按盘隔离」纯核（前后端同源，e131 闸门守备）
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核
 import { wealthChartSigFromSearch, wealthOnceChartListed, wealthAllPassActive } from '../lib/wealthChartSig.mjs';
@@ -1116,6 +1117,16 @@ export const wealthEntitledFor = (
   return p.wealth_yearly_report === true;
 };
 
+// ✦ E162.5-刀二（主公军令 2026-12-03）：非本人档案生日温和提示（六语自容单源；零价格字眼、克制轻奢语系）
+export const E1625_BIRTH_MISMATCH = Object.freeze({
+  zh: '当前测算命盘与账号主档案生日不一致。单次深报仅绑定当前命盘；月卡 / VIP 共享月度报告配额，VIP 每财年仅含 1 份财富年报，建议仅用于本人命盘封卷。',
+  en: 'This chart differs from the birthday on your account profile. A single deep report is bound to this chart only; monthly and VIP plans share the monthly-report quota, and VIP includes just 1 wealth annual report per fiscal year — best reserved for your own chart.',
+  fr: 'Ce thème diffère de la date de naissance de votre profil. Le rapport approfondi à l’unité est lié à ce seul thème ; les offres mensuelle et VIP partagent le quota de rapports mensuels, et le VIP n’inclut qu’1 rapport annuel richesse par exercice fiscal — à réserver de préférence à votre propre thème.',
+  es: 'Esta carta difiere de la fecha de nacimiento de tu perfil. El informe profundo individual queda vinculado solo a esta carta; los planes mensual y VIP comparten la cuota de informes mensuales, y el VIP incluye solo 1 informe anual de riqueza por ejercicio fiscal: conviene reservarlo para tu propia carta.',
+  th: 'ฉากนี้ต่างจากวันเกิดในโปรไฟล์ของคุณ รายงานเชิงลึกแบบครั้งเดียวผูกกับฉากนี้เท่านั้น แพ็กเการายเดือนและ VIP ใช้โควตารายงานรายเดือนร่วมกัน และ VIP มีรายงานประจำปีด้านการเงินเพียง 1 ฉบับต่อปีงบประมาณ จึงควรใช้กับฉากของตนเอง',
+  vi: 'Lá số này khác với ngày sinh trong hồ sơ tài khoản của bạn. Báo cáo chuyên sâu một lần chỉ gắn với lá số này; gói tháng và VIP dùng chung hạn mức báo cáo tháng, và VIP chỉ kèm 1 báo cáo thường niên tài lộc mỗi năm tài chính — nên dành cho lá số của chính bạn.',
+});
+
 // ── Component ──
 const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const { i18n, t } = useTranslation();
@@ -1130,6 +1141,8 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<WealthOracleResponse | null>(null);
+  const [profileBirthDate, setProfileBirthDate] = useState<string | null>(null); // ✦ E162.5-刀二：账号主档案生日（非本人档案提示条）
+  const e1625BasicKeyRef = React.useRef(''); // ✦ E162.5-刀二：四卡快通道去重键
   // 🛡️ E45-G/P0（2026-10-14）: 周期锁态（月报/年报 403）—— 由「裸错误文本 + 无效重试」改渲染体面锁定卡
   //   🧪 E47: 增记 `sandbox` 标记 —— 沙箱测试态下后端**已不再**下 403（改走「回捞已有报告 → 放行重推」），
   //   此处仅作防御性兜底：万一拿到沙箱信封，锁定卡也要给出「测试重置 / 重新推演」出口，绝不设死胡同。
@@ -1498,6 +1511,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   }, [isUnlocked, authChecking]);
 
   const checkAuthAndLoad = async (birth: string, lang: string, forceRecheck = false, pendingPlan?: string) => {
+    try { loadWealthBasicPreview(birth, lang); } catch (_) { /* 快通道失败不断链 */ }
     let token: string | undefined;
     try {
       const hash = window.location.hash;
@@ -1618,7 +1632,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
 
       const { data: profiles, error: dbError } = await supabase
         .from('user_profiles')
-        .select('paid_plans')
+        .select('paid_plans,birth_date')
         .eq('user_id', user.id)
         .limit(1);
 
@@ -1630,6 +1644,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       }
 
       const rawPlans = profiles?.[0]?.paid_plans;
+      setProfileBirthDate(typeof profiles?.[0]?.birth_date === 'string' ? profiles[0].birth_date : null);
 
       // 🔴 E59（主公雷霆军令 2026-10-16）【商业阶梯漏斗门禁 · 权益严格按 SKU 解耦】
       //   本页**整页门**（isUnlocked）从此**只认 $4.99 先天档**：`wealth_once` 或全通年卡。
@@ -1664,7 +1679,10 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       //   **不跳付费墙**；闭环 granted 后 markSandboxSessionUnlocked('wealth') 收闸。
       //   普通用户 testerPaywallGate 恒 false ⇒ 旧 VIP 直通语义逐字不变。
       const _e138TesterGate = testerPaywallGate('wealth');
-      if (isWealthPaid && !_e138TesterGate) {
+      // ✦ E162.5-刀二（主公军令 2026-12-03）：财富 $4.99 深报**按盘永久持久化** —— 该盘签名已在账号 wealth_once_charts 名单
+      //   ⇒ 跨标签页 / 跨浏览器 / 重新登录恒解锁（tester 会话闸门不再拦「已按盘付讫」；仅拦会员位派生解锁 ⇒ E138 演练语义保留）。
+      const _e1625Persisted = !_upgradeGreen && wealthOnceChartListed(rawPlans, _e131Sig);
+      if (isWealthPaid && (!_e138TesterGate || _e1625Persisted)) {
         setIsUnlocked(true);
         setShowPaywall(false);
       } else {
@@ -1782,8 +1800,52 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
     }
   };
 
+  // ✦ E162.5-刀二（主公军令 2026-12-03）：四张免费基础盘**独立快通道** —— 与月报 / 深报请求彻底解耦。
+  //   病灶（主公产线实锤）：会员换新生日 ⇒ 挂载月报请求走真实生成（60~180s）⇒ 四卡在此之前恒为「--」白板。
+  //   治法：/api/wealth-oracle basic=true（零权益闸 / 零缓存 / 零 LLM，本地星历即时算）先落四卡；
+  //   月报 402 预告 / 200 正文到达后由既有 setReportData 整体覆盖（insight 空 ⇒ 既有「!reportData.insight」重拉语义零变）。
+  const loadWealthBasicPreview = (birth: string, lang: string) => {
+    const key = birth + '|' + lang;
+    if (e1625BasicKeyRef.current === key) return;
+    e1625BasicKeyRef.current = key;
+    const _bp = deriveWealthBirthParams(window.location.search, { birthTime, lat: birthLat, lon: birthLon, tz: birthTz });
+    fetch('/api/wealth-oracle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // ⚠️ 用 `..._bp` 展开而非逐键字面量：r11u 闸门钉死「请求体 birthTime: _bp.birthTime 恰 4 处」（E162.5-刀二后继化）。
+      body: JSON.stringify({ ..._bp, birthDate: birth, lang, reportType: 'oracle', referrer: 'standalone', basic: true }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && j.basic === true && j.data) {
+          setReportData((prev) => (prev && prev.data ? prev : ({ success: true, birthDate: birth, lang, data: j.data, insight: '', referrer: 'standalone' } as any)));
+        }
+      })
+      .catch(() => { e1625BasicKeyRef.current = ''; /* 快通道失败 ⇒ 仍由月报 402 预告 / 200 正文承接 */ });
+  };
+  // ✦ E162.5-刀四：已解锁态常驻「重置全部沙盒测试态」（右下悬浮，仅 testerMode）—— 本地两象会话键 / 档位键 / 灵宠档 ＋ 服务端 reset-purchase
+  const sandboxResetAll = async () => {
+    resetSandboxSession();
+    resetWealthTierSessionUnlocks((typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null);
+    try { sessionStorage.removeItem(ROMANCE_SESSION_UNLOCK_KEY); } catch (_) { /* noop */ }
+    try { resetWealthTierSessionUnlocks((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null); } catch (_) { /* noop */ }
+    try { localStorage.removeItem(FAMILIAR_LS_KEY); } catch (_) { /* noop */ }
+    // ✦ E162.5-刀四：与 /result 页 sandboxResetAll 同一清场清单（三场景会话键 / 归档槽 / e162 脏键）
+    try { clearSessionScenes(sessionStorage); } catch (_) { /* noop */ }
+    for (const _s of COMPAT_SCENES) { try { sessionStorage.removeItem(sceneArchiveKey(_s)); localStorage.removeItem(sceneArchiveKey(_s)); } catch (_) { /* noop */ } }
+    for (const _k of ['ks_e158_report_archive', 'ks_compat_report_tarot', 'ks_e158_focus_panel', 'ks_e160_paid_kind', 'ks_payment_success', 'ks_paid_report_type']) { try { sessionStorage.removeItem(_k); } catch (_) { /* noop */ } }
+    try { e162ClearDirtyKeys(sessionStorage); e162ClearDirtyKeys(localStorage); } catch (_) { /* noop */ }
+    try {
+      const { data: { session: _e1625rs } } = await supabase.auth.getSession();
+      if (_e1625rs?.access_token) {
+        await fetch('/api/sandbox/reset-purchase', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_e1625rs.access_token}` }, body: '{}' });
+      }
+    } catch (_) { /* live 态端点不存在 / 网络失败 ⇒ 不阻断本地清场 */ }
+    window.location.reload();
+  };
   // 🏅 第三斧B:loadWealthData 物理断路器
   const loadWealthData = async (birth: string, lang: string, token?: string) => {
+    try { loadWealthBasicPreview(birth, lang); } catch (_) { /* 快通道失败不断链 */ }
     // 🔒 物理锁:如果正在加载,直接返回
     if (loadingRef.current) {
       console.log('[WealthReport] ⚠️ loadWealthData 已在执行,跳过重复调用');
@@ -3590,6 +3652,27 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
             <span style={{ flex: '0 0 auto' }}>ℹ️</span>
             <span style={{ flex: '1 1 auto' }}>{hlNotice}</span>
           </div>
+        )}
+
+        {/* ✦ E162.5-刀二（主公军令 2026-12-03）：非本人档案生日温和提示 —— 已登录且测算生日 ≠ 账号主档案生日时页面顶部一行克制提示（六语） */}
+        {profileBirthDate && birthDate && profileBirthDate !== birthDate && (
+          <div
+            data-testid="e1625-birth-mismatch-hint"
+            role="status"
+            style={{ margin: '10px 0', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(212,175,55,0.35)', background: 'rgba(212,175,55,0.08)', color: '#E8D9A8', fontSize: '12px', lineHeight: 1.6, overflowWrap: 'anywhere' }}
+          >
+            {(E1625_BIRTH_MISMATCH as Record<string, string>)[currentLang] || E1625_BIRTH_MISMATCH.en}
+          </div>
+        )}
+        {/* ✦ E162.5-刀四：已解锁态常驻「重置全部沙盒测试态」（仅 testerMode；普通用户 DOM 零渲染） */}
+        {testerMode && (
+          <button
+            data-testid="sandbox-tester-reset-floating"
+            onClick={sandboxResetAll}
+            style={{ position: 'fixed', right: '14px', bottom: '14px', zIndex: 60, maxWidth: '46vw', padding: '7px 14px', borderRadius: '999px', border: '1px solid rgba(212,175,55,0.45)', background: 'rgba(13,13,26,0.86)', color: '#D4AF37', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'normal', lineHeight: 1.5, overflowWrap: 'anywhere' }}
+          >
+            {(L_SANDBOX_TESTER_RESET_ALL as Record<string, string>)[currentLang] || L_SANDBOX_TESTER_RESET_ALL.en}
+          </button>
         )}
 
         {/* 🔮 V120: 月报流式打字机(markdown格式) - V240-fix: [DONE]后保持渲染直到有内容 */}

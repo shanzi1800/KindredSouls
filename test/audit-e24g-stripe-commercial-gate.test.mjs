@@ -106,8 +106,9 @@ function extractServerPureFns(src) {
     'compatibilityEntitledByType', 'requiredPlanForCompat', 'compatibilityPeriodLock',
     'compatibilityDailyRateLimit', 'compatibilityCounterDelta',
   ];
-  const make = new Function(`${code}\nreturn { ${names.join(', ')} };`);
-  return make();
+  // 🔴 后继化 E162.5：planHasAccess 引入会员档判定 e162TierOf（VIP 年卡 / 全站月卡防重付安全网）⇒ 注入内核真源
+  const make = new Function('e162TierOf', `${code}\nreturn { ${names.join(', ')} };`);
+  return make(E162K.e162TierOf);
 }
 
 // ── 从 WealthReportPage.tsx 抽取前端分档函数（剥外层花括号，免类型剥离）──

@@ -113,10 +113,10 @@ test('E99-③-2 live/探测失败 ⇒ 旧登录墙链逐字保留（fail-safe）
 
 test('E99-③-3 三档 onGranted 落 per-session 临时权益（本地签发军令原文）', () => {
   // once ⇒ per-session 解锁（E85-① 语义复用）
-  assert.ok(APP.includes("if (plan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');"), 'once 档临时权益缺失');
+  assert.ok(APP.includes("if (_gPlan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');"), 'once 档临时权益缺失');   // 🔴 后继化（E162.5 入编）：onGranted 改按收银台回传的实际模拟档位 _gPlan 判
   // 月/年 ⇒ 报告路由标记（E87-③ 分诊语义复用）
-  assert.ok(APP.includes("else if (plan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');"), '月报档临时权益缺失');
-  assert.ok(APP.includes("else if (plan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');"), '年报档临时权益缺失');
+  assert.ok(APP.includes("else if (_gPlan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');"), '月报档临时权益缺失');
+  assert.ok(APP.includes("else if (_gPlan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');"), '年报档临时权益缺失');
 });
 
 test('E99-③-4 付讫回场收墙（匿名链无 checkPaidStatus ⇒ 必须在承接位收墙）', () => {

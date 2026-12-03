@@ -72,6 +72,11 @@ export function resetWealthTierSessionUnlocks(store) {
 }
 
 /* ── 「🔄 重置沙盒演练」微控件文案（六语自容单源；E128 六语对齐红线——两模块共用）── */
+export const L_SANDBOX_TESTER_RESET_ALL = Object.freeze({
+  zh: '🧹 重置全部沙盒测试态', en: '🧹 Reset all sandbox test state', es: '🧹 Reiniciar todo el estado de prueba sandbox',
+  fr: '🧹 Réinitialiser tout l’état de test sandbox', th: '🧹 รีเซ็ตสถานะทดสอบแซนด์บ็อกซ์ทั้งหมด', vi: '🧹 Đặt lại toàn bộ trạng thái thử nghiệm sandbox',
+});
+
 export const L_SANDBOX_TESTER_RESET = Object.freeze({
   zh: '🔄 重置沙盒演练（恢复付费墙）',
   en: '🔄 Reset Sandbox Rehearsal (restore paywalls)',

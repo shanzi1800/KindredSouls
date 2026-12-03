@@ -134,7 +134,8 @@ test('E138-05 WealthReportPage：tester-status 探测＋testerPaywallGate(wealth
   assert.ok(page.includes("from '../lib/sandboxTester.mjs'"), '须导入 sandboxTester 纯核');
   assert.ok(page.includes('SANDBOX_TESTER_STATUS_PATH'), '须探测 tester-status 端点');
   assert.ok(page.includes("testerPaywallGate('wealth')"), 'checkPaidStatus 须闸 wealth 象');
-  assert.ok(page.includes('if (isWealthPaid && !_e138TesterGate)'), 'VIP 在库也须过 tester 闸（付费墙保留）');
+  assert.ok(page.includes('if (isWealthPaid && (!_e138TesterGate || _e1625Persisted))'), 'VIP 在库也须过 tester 闸（付费墙保留）；' + // 🔴 后继化（E162.5 入编）：$4.99 按盘持久化命中（_e1625Persisted）亦放行
+    '$4.99 once 名单命中 ⇒ 新会话仍解锁（E162.5-刀二）');
   assert.ok(page.includes("setSandboxTester(!!(_tsJ && _tsJ.tester))"), '探测真值须注入纯核');
   // granted 解锁双点：applyWealthGrant（already_paid/沙盒共用）＋runUpgradeSandboxPay（升阶档）
   const iGrant = page.indexOf("markSandboxSessionUnlocked('wealth')");
@@ -204,7 +205,7 @@ test('E138-09 军规链段数：package.json test:astro 全链 106 段（e138 �
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数须 106（E138 入编后 105→106；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 130, `军规链段数须 106（E138 入编后 105→106；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
   const joined = segs.join(' && ');
   const iE137 = joined.indexOf('audit-e137-astro-seasonal-wellness');
   const iE138 = joined.indexOf('audit-e138-tester-vip-funnel-sandbox');

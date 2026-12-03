@@ -234,7 +234,7 @@ test('E124-S13 链位自保：e124 入编（e120 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数须为 93（E124 入编后 92→93；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 130, `军规链段数须为 93（E124 入编后 92→93；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
   const iE124 = segs.findIndex((s) => s.includes('audit-e124-lifestyle-muse'));
   const iE120 = segs.findIndex((s) => s.includes('audit-e120-mood-amulet'));
   const iCap = segs.findIndex((s) => s.includes('audit-e40-compat'));

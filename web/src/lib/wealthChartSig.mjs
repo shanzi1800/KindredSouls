@@ -19,6 +19,7 @@
  *      绝不以默认盘冒充真实出生地写入权益名单。
  * ═══════════════════════════════════════════════════════════════════════════
  */
+import { e162TierOf } from './e162Sku.mjs';
 
 /** 盘签名名单容量上限（防 jsonb 无限膨胀；与 server.js::WEALTH_CHART_SIG_MAX 同值） */
 export const WEALTH_CHART_SIG_MAX = 50;
@@ -57,7 +58,9 @@ export function wealthOnceChartListed(paidPlans, chartSig) {
   return list.indexOf(chartSig) !== -1;
 }
 
-/** 有效全通判定（年卡/月订，任一在期即真；与 wealthEntitledFor 的 ap/apm 口径一致） */
+/** 有效全通判定（年卡/月订，任一在期即真；与 wealthEntitledFor 的 ap/apm 口径一致）
+ *  ✦ E162.5（主公军令 2026-12-03）：四档新会员位（VIP 年卡 / 全站月卡）计入有效全通——财富页整页门第二闸
+ *    （盘签名名单 ∪ 有效全通）此前只认旧 all_pass_* 位 ⇒ 新 SKU 会员恒见 $4.99 墙。年报闸不在此（wealthEntitledFor('yearly') 独立把守）。 */
 export function wealthAllPassActive(paidPlans, nowMs) {
   const p = (paidPlans && typeof paidPlans === 'object' && !Array.isArray(paidPlans)) ? paidPlans : {};
   const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
@@ -68,7 +71,8 @@ export function wealthAllPassActive(paidPlans, nowMs) {
   };
   const ap = p.all_pass_yearly === true && exp(p.all_pass_expires_at) > now;
   const apm = p.all_pass_monthly === true && exp(p.all_pass_monthly_expires_at) > now;
-  return ap || apm;
+  const _e1625T = e162TierOf(p, now);
+  return ap || apm || _e1625T === 'vip_annual' || _e1625T === 'pass_monthly';
 }
 
 /**

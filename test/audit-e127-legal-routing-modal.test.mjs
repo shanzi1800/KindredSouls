@@ -19,7 +19,7 @@
  *   E127-07 policy-page CSS fixed 全屏覆盖锚（z-120——条款页与首页文档流互斥）；
  *   E127-08 弹窗军令规格锚：z-[150] 毛玻璃遮罩＋暗金边框＋✕＋已阅读按钮＋Esc；
  *   E127-09 跨模块防串流锚：WealthPage 弹窗零姻缘组件引用＋弹窗纯展示零路由；
- *   E127-10 退款政策 SKU 六语对齐：$29.99 年度报告补齐（4.99/2.99/29.99/99.99
+ *   E127-10 退款政策 SKU 六语对齐：🔴 后继化 E162.5（2026-12-03）⇒ 新四档 $4.99/$9.99/$19.99/$119.99（旧 4.99/2.99/29.99/99.99 价签退役
  *           全六语在位）＋支付联系句六语逐语对齐（主公「全语言对齐」红线）；
  *   E127-11 邮箱域迁移锚：六语全文档 support@kindredsouls.online 在位、
  *           旧域 .com.au 全绝迹；滚动槽黑金滑轨锚——.ks-legal-scroll 与
@@ -185,7 +185,7 @@ test('E127-09 跨模块防串流锚：财富弹窗零姻缘引用＋弹窗纯展
 });
 
 /* ═══════════ E127-10 退款政策 SKU 六语对齐（E128 军令）═══════════ */
-test('E127-10 退款政策 SKU 六语对齐：$29.99 年度报告补齐＋支付联系句全语在位', () => {
+test('E127-10 退款政策 SKU 六语对齐：E162.5 新四档（$4.99/$9.99/$19.99/$119.99）＋旧价签零残留＋取消规则＋支付联系句', () => {
   // 退款节标题锚（六语各取本语节名）
   const REFUND_H = {
     zh: '退款政策', en: 'Refund Policy', fr: 'remboursement',
@@ -196,16 +196,17 @@ test('E127-10 退款政策 SKU 六语对齐：$29.99 年度报告补齐＋支付
     const sec = terms.sections.find((s) => s.h.includes(hMark));
     assert.ok(sec, `terms[${lang}] 须有退款政策节`);
     // SKU 面全量：fr 用逗号小数（4,99$），其余用点小数（4.99）
-    //   🆕 E129-刀五（军令 2026-11-09）：$9.99 全通月订入 SKU 面（铁律 15 六语同步）
-    const amounts = lang === 'fr'
-      ? ['4,99$', '2,99$', '29,99$', '9,99$', '99,99$']
-      : ['4.99', '2.99', '29.99', '9.99', '99.99'];
-    for (const a of amounts) {
-      assert.ok(sec.p.includes(a), `terms[${lang}] 退款政策须含 ${a}（SKU 面全量对齐）`);
+    //   ⚖️ E162.5-刀三（主公军令 2026-12-03）：退款政策对齐新四档 SKU（$4.99 单次 / $9.99 三场景包 / $19.99 月卡 / $119.99 VIP）；
+    //   旧零售价签（$2.99 / $29.99 / $99.99 及旧 $9.99 全通月订表述）六语零残留；fr/es 价签「前置 $＋小数逗号」（E162 同形）。
+    const skuNew = (lang === 'fr' || lang === 'es') ? ['$4,99', '$9,99', '$19,99', '$119,99'] : ['$4.99', '$9.99', '$19.99', '$119.99'];
+    for (const a of skuNew) {
+      assert.ok(sec.p.includes(a), `terms[${lang}] 退款政策须含 ${a}（E162.5 四档 SKU 全量对齐）`);
     }
-    // $29.99 年度报告专项军令锚（主公实锤漏报）
-    assert.ok(sec.p.includes('29.99') || sec.p.includes('29,99'), `terms[${lang}] 退款政策须含 $29.99 年度报告（主公军令）`);
-    // 支付联系句六语逐语对齐（杜绝只改单语的历史病）
+    for (const old of ['2.99', '2,99', '29.99', '29,99', '99.99', '99,99']) {
+      assert.ok(!sec.p.includes(old), `terms[${lang}] 退款政策须零旧价签 ${old} 残留（E162.5 退役）`);
+    }
+    assert.ok(/ACL|Australian Consumer Law|Loi|Luật|กฎหมายคุ้มครองผู้บริโภค/.test(sec.p), `terms[${lang}] 退款政策须声明不排除 ACL 权利`);
+    assert.ok(/cance|取消|r[ée]sili|ยกเลิก|hủy/i.test(sec.p), `terms[${lang}] 退款政策须写明订阅随时取消规则`);
     assert.ok(sec.p.includes('support@kindredsouls.online'), `terms[${lang}] 退款政策须含支付联系邮箱`);
   }
 });
@@ -251,7 +252,7 @@ test('E127-S10 链位自保：e127 入编（e126 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数须为 96（E127 入编后 95→96；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 130, `军规链段数须为 96（E127 入编后 95→96；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
   const iE127 = segs.findIndex((s) => s.includes('audit-e127-legal-routing-modal'));
   const iE126 = segs.findIndex((s) => s.includes('audit-e126-geo-locale'));
   const iCompat = segs.findIndex((s) => s.includes('audit-e40-compat'));

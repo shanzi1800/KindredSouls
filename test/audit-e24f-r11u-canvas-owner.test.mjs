@@ -105,7 +105,8 @@ function runChecks(srcRaw) {
   // 🔒 E49（2026-10-14）：第 4 处为 familiarLead 懒初始化内的**挂载签名校验** ——
   //   认领档按盘隔离须在首帧读取时派生当前盘特征（useState 初始化器早于渲染层 const
   //   ⇒ 无法复用 _familiarBp，必须独立调用同一纯函数，fallback 形状逐字相同）⇒ 3 → 4。
-  if (callSites !== 4) fails.push(`A2: deriveWealthBirthParams(window.location.search) 调用须恰 4 处（2 请求路径 + 1 渲染层灵宠入参 + 1 挂载签名校验），实为 ${callSites}`);
+  // ✦ 🔴 后继化（E162.5 入编）：刀二 basic 快通道预载（loadWealthBasicPreview）新增 1 条请求路径（同 URL 同源直读 + 同 fallback 形状）⇒ 4 → 5。
+  if (callSites !== 5) fails.push(`A2: deriveWealthBirthParams(window.location.search) 调用须恰 5 处（2 请求路径 + 1 basic 快通道预载 + 1 渲染层灵宠入参 + 1 挂载签名校验），实为 ${callSites}`);
 
   // ── A3: 四处请求体（loadWealthData / 流式主请求 / 流式 fallback / 旧非流式）一律 _bp.*；
   //     裸 state 读只允许作为 fallback 入参（恰 3 处：上述 2 处 + E34-B5 渲染层 1 处） ──
@@ -117,7 +118,8 @@ function runChecks(srcRaw) {
     ['tz: birthTz', /tz:\s*birthTz\b/g],
   ]) {
     const c = countMatches(src, re);
-    if (c !== 3) fails.push(`A3b: 「${k}」只允许作为 deriveWealthBirthParams 的 fallback 入参出现恰 3 处，实为 ${c}`);
+    // 🔴 后继化（E162.5 入编）：刀二 basic 快通道预载同形 fallback 入参 ⇒ 恰 3 → 4（语义不变：裸 state 读只允许作为 fallback 入参）
+    if (c !== 4) fails.push(`A3b: 「${k}」只允许作为 deriveWealthBirthParams 的 fallback 入参出现恰 4 处，实为 ${c}`);
   }
 
   // ── B1: canvasOwnerRef 声明 + 两处认领 ──

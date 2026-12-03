@@ -32,7 +32,7 @@ import type { CityRecord } from './hooks/useCitySearch';
 import { supabase } from './lib/supabase';
 import { SUPABASE_REST_URL } from './lib/supabase';
 // 🤝 E159-刀一：三场景权益纯逻辑核（会话解锁/购买场景/归档槽位/账号级镜像判定）
-import { sessionSceneUnlocked, markSessionSceneUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from './lib/compatSceneEntitlement.mjs';
+import { sessionSceneUnlocked, markSessionSceneUnlocked, markSessionBundleUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from './lib/compatSceneEntitlement.mjs';
 // @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
 import { e162T, e162SkuTitle, e162TierOf, e162SealRenewLabel, e162ClearDirtyKeys } from './lib/e162Sku.mjs';
 /** 🛍️ E162-刀一：付讫即解锁本场景会话并回场自动出稿（单次深报）的三档新 SKU */
@@ -107,7 +107,7 @@ import { romanceSectionIndex } from '../../lib/resonance/romanceOnceI18n.mjs';
 //   身份探测（服务端白名单判定，名单零下发）＋「🔄 重置沙盒演练」白名单专属微控件。
 //   romance 付费墙保留闸门＝E85-① 既有 per-session 契约（sessionUnlocked，新测算必现墙）。
 // @ts-ignore —— sandboxTester.mjs 为纯 JS 逻辑核（形状由 e138 闸门守备）
-import { SANDBOX_TESTER_STATUS_PATH, ROMANCE_SESSION_UNLOCK_KEY, L_SANDBOX_TESTER_RESET, setSandboxTester, resetSandboxSession } from './lib/sandboxTester.mjs';
+import { SANDBOX_TESTER_STATUS_PATH, ROMANCE_SESSION_UNLOCK_KEY, L_SANDBOX_TESTER_RESET, L_SANDBOX_TESTER_RESET_ALL, setSandboxTester, resetSandboxSession } from './lib/sandboxTester.mjs';
 // 🎨 E83：星际黑金设计令牌（深空曜石底 / 流光毛玻璃 / 星轨进度条 / 三级排版）——
 //    全站奢华重构唯一真源，先于 App.css 载入，供其覆盖具体页面样式。
 import './styles/celestial-tokens.css';
@@ -291,16 +291,21 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
       // ✦ E84（主公军令 2026-10-22）「付费即刻呈现」：沙盒/兑换授予后落支付成功标志再刷新——
       //    复用 ks_payment_success → ResultPage → pendingInsightTrigger → 自动流式生成链，
       //    消灭「付完 $4.99 还要再点一次『生成 AI 洞察』按钮」的商业漏斗断点。
-      const route = dispatchCheckoutRoute(data, { origin: window.location.origin, onGranted: () => {
+      const route = dispatchCheckoutRoute(data, { origin: window.location.origin, onGranted: (_e1625GrantedPlan?: string) => {
         sessionStorage.setItem('ks_payment_success', '1');
+// ✦ E162.5-刀一（主公军令 2026-12-03）：收银台四档切换后的「实际模拟档位」优先（收银台回传形参），缺省沿唤起时 plan —— 否则服务端按三场景包落库、前端却只标记购买场景（商道/挚友仍见付费墙）。
+        const _gPlan = (typeof _e1625GrantedPlan === 'string' && _e1625GrantedPlan) ? _e1625GrantedPlan : plan;
+
         // 🤝 E161-刀一（主公军令 2026-12-02）：登录态沙盒付讫 ⇒ 回场前预落「本次购买场景」会话解锁
         //   （E159 旧链只有 paid 旁路/匿名链预落 ⇒ 回场首帧必闪付费墙；与 E160 名单落盘「签名#场景」同口径）
-        try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+        try { if (_gPlan === 'compatibility_once' || E162_SESSION_SKUS.includes(_gPlan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+        // ✦ E162.5-刀一（主公军令 2026-12-03）：同对三场景包付讫 ⇒ 三场景同时落会话解锁（商道/挚友零付费墙、零点击自动生成）
+        try { if (_gPlan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }
         // 🔴 E87-③（主公军令 2026-10-25）：月报/年报付讫 ⇒ 落报告路由标记——冷启动
         //    自动分诊到对应报告生成（不再误触 once 洞察自动链）。
         try {
-          if (plan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
-          else if (plan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
+          if (_gPlan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
+          else if (_gPlan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
         } catch { /* noop */ }
         window.location.reload();
       } });
@@ -340,6 +345,8 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
             if (plan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');
             // 🤝 E159-刀一：只标记本次购买所属场景（情爱同写 E85 旧键；商道/挚友 ⇒ 撤回上一行旧字面误写的情爱键）
             try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+        // ✦ E162.5-刀一（主公军令 2026-12-03）：同对三场景包付讫 ⇒ 三场景同时落会话解锁（商道/挚友零付费墙、零点击自动生成）
+        try { if (plan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }
           } catch { /* noop */ }
           window.location.reload();
         }
@@ -991,7 +998,12 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //   切商道付讫回场首帧算出 false（商道尚未入名单），付讫效应写名单后 setSessionUnlocked(true) 值不变
   //   ⇒ memo 永不重算 ⇒ 付费墙常驻（「付两次才解锁」）。直读零 memo ⇒ 名单一写即生效。
   void sessionUnlockedTick;
-  const sessionUnlocked = (() => { void sessionUnlockedTick; try { return sessionSceneUnlocked(sessionStorage, e156Scene); } catch { return false; } })();
+  const sessionUnlocked = (() => { void sessionUnlockedTick; try { return sessionSceneUnlocked(sessionStorage, e156Scene); } catch { return false; } })()
+    // ✦ E162.5（主公军令 2026-12-03 · 真页 Y 段实锤）：会员档（VIP 年卡 / 全站月卡）⇒ 当次会话视作已解锁——
+    //   付费墙明牌「任意双人 × 三场景单次深报」＋服务端 e162ReportAccess 会员分支早已放行；旧写法只认会话存储
+    //   ⇒ 会员新会话恒见 $4.99 墙，点击「解锁」更会在 live 下真实下单（create-checkout 旧 planHasAccess 不识新 SKU）。
+    //   非会员 once / 三场景包仍沿 E85-① 当次会话契约（零变）。
+    || (e162TierOf(paidPlansLocal || {}) !== 'free');
   // 🧪 E138（主公军令 2026-11-13）：测试总监态（服务端 tester-status 真值；普通用户恒 false
   //    ⇒ 重置微控件零渲染零泄漏）。
   const [testerMode, setTesterMode] = useState(false);
@@ -1608,6 +1620,10 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
 
       // 兼容性检查（与 create-checkout 服务端逻辑一致）
       const isCompatibilityPaid = (() => {
+        // ✦ E162.5（主公军令 2026-12-03）：会员档（VIP 年卡 / 全站月卡）⇒ once 必放行——与服务端
+        //   e162ReportAccess 会员分支同口径。旧判据只认 once/monthly/yearly 旧键名单 ⇒ 新 SKU 会员在
+        //   /result 新盘仍见付费墙且零自动生成（真页 Y 段实测）；会员位在期与否以 e162TierOf 过期判定为准。
+        if (e162TierOf(planMap) !== 'free') return true;
         // 直接放行：key === true 或字符串形式
         // 🤝 E159-刀一（主公军令 2026-11-27）：直通键改按「场景 + 双盘签名」判定（情爱裸签名/裸位兼容存量；
         //    商道/挚友须名单命中）——一次付费只解锁购买的那个场景；全通/星月卡配额仍走下方既有分支。
@@ -1760,14 +1776,18 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                 sessionId: '',
                 url: '',
                 lang,
-                onGranted: () => {
+                onGranted: (_e1625GrantedPlan?: string) => {
                   try {
+                    // ✦ E162.5-刀一（主公军令 2026-12-03）：收银台四档切换后的「实际模拟档位」优先（收银台回传形参），缺省沿唤起时 plan —— 否则服务端按三场景包落库、前端却只标记购买场景（商道/挚友仍见付费墙）。
+                    const _gPlan = (typeof _e1625GrantedPlan === 'string' && _e1625GrantedPlan) ? _e1625GrantedPlan : plan;
                     sessionStorage.setItem('ks_payment_success', '1');
-                    if (plan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');
-                    else if (plan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
-                    else if (plan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
+                    if (_gPlan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');
+                    else if (_gPlan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
+                    else if (_gPlan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
                     // 🤝 E159-刀一：只标记本次购买所属场景（情爱同写 E85 旧键；商道/挚友 ⇒ 撤回上方旧字面误写的情爱键）
-                    try { if (plan === 'compatibility_once' || E162_SESSION_SKUS.includes(plan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+                    try { if (_gPlan === 'compatibility_once' || E162_SESSION_SKUS.includes(_gPlan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
+        // ✦ E162.5-刀一（主公军令 2026-12-03）：同对三场景包付讫 ⇒ 三场景同时落会话解锁（商道/挚友零付费墙、零点击自动生成）
+        try { if (_gPlan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }
                   } catch { /* noop */ }
                   window.location.reload();
                 },
@@ -2127,6 +2147,24 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   // Stripe paywall — logged in but not paid
   // 🎯 明牌流：先弹价格，用户愿意付费才登录
   // ── 付费墙：优先显示（无论登录状态）──
+  // ✦ E162.5-刀四（主公军令 2026-12-03）：「重置全部沙盒测试态」——已解锁态常驻（右下悬浮，仅 testerMode）。
+  //    与付费墙态微控件同一清场清单（本地会话键/归档槽/灵宠档＋服务端 reset-purchase：月报/年报/单次/今日塔罗＋名单）。
+  const sandboxResetAll = async () => {
+    resetSandboxSession();
+    try { sessionStorage.removeItem(ROMANCE_SESSION_UNLOCK_KEY); } catch (_) { /* noop */ }
+    try { clearSessionScenes(sessionStorage); } catch (_) { /* noop */ }
+    try { localStorage.removeItem(FAMILIAR_LS_KEY); } catch (_) { /* noop */ }
+    for (const _s of COMPAT_SCENES) { try { sessionStorage.removeItem(sceneArchiveKey(_s)); localStorage.removeItem(sceneArchiveKey(_s)); } catch (_) { /* noop */ } }
+    for (const _k of ['ks_e158_report_archive', 'ks_compat_report_tarot', 'ks_e158_focus_panel', 'ks_e160_paid_kind', 'ks_payment_success', 'ks_paid_report_type']) { try { sessionStorage.removeItem(_k); } catch (_) { /* noop */ } }
+    try { e162ClearDirtyKeys(sessionStorage); e162ClearDirtyKeys(localStorage); } catch (_) { /* noop */ }
+    try {
+      const { data: { session: _e1625rs } } = await supabase.auth.getSession();
+      if (_e1625rs?.access_token) {
+        await fetch('/api/sandbox/reset-purchase', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${_e1625rs.access_token}` }, body: '{}' });
+      }
+    } catch (_) { /* live 态端点不存在/网络失败 ⇒ 不阻断本地清场 */ }
+    window.location.reload();
+  };
   // 🔴 E85-①（主公军令 2026-10-24）：当次测算会话未解锁（sessionUnlocked=false）⇒
   //    /result 底部 100% 呈现 $4.99 付费墙——账号级旧权益（paidStatus=true）不得跨次白送，
   //    严禁出现「跳过付费墙直接出报告」与孤立「生成 AI 洞察」按钮。
@@ -2585,6 +2623,16 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
               抽屉/「我在这里，想问什么随时点我」浮动条，只留报告正文＋金卡导出＋
               灵宠认领带路回跳（伴读组件文件保留备复活，未挂载）。 */}
         </div>
+      )}
+      {/* ✦ E162.5-刀四：已解锁态常驻「重置全部沙盒测试态」（仅 testerMode；普通用户 DOM 零渲染） */}
+      {testerMode && (
+        <button
+          data-testid="sandbox-tester-reset-floating"
+          onClick={sandboxResetAll}
+          style={{ position: 'fixed', right: '14px', bottom: '14px', zIndex: 60, maxWidth: '46vw', padding: '7px 14px', borderRadius: '999px', border: '1px solid rgba(212,175,55,0.45)', background: 'rgba(13,13,26,0.86)', color: '#D4AF37', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'normal', lineHeight: 1.5, overflowWrap: 'anywhere' }}
+        >
+          {(L_SANDBOX_TESTER_RESET_ALL as Record<string, string>)[lang] || L_SANDBOX_TESTER_RESET_ALL.en}
+        </button>
       )}
     </div>
   );

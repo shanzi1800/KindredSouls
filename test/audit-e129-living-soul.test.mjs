@@ -245,8 +245,9 @@ test('E129-10 退款政策六语 $9.99 全通月订逐语对齐（fr 逗号形�
     assert.ok(doc, `terms[${lang}] 命中`);
     const sec = doc.sections.find((s) => refundH.test(s.h));
     assert.ok(sec, `terms[${lang}] 退款政策节在位`);
-    const price = lang === 'fr' ? '9,99' : '9.99';
-    assert.ok(sec.p.includes(price), `terms[${lang}] 退款政策须含 ${price} 全通月订（铁律 15 六语对齐）`);
+    // ⚖️ E162.5-刀三后继化：$9.99 现为「同对三场景包」（旧全通月订退役）；fr/es 价签「前置 $＋小数逗号」
+    const price = (lang === 'fr' || lang === 'es') ? '9,99' : '9.99';
+    assert.ok(sec.p.includes(price), `terms[${lang}] 退款政策须含 ${price}（E162.5 四档 SKU 之 $9.99 三场景包）`);
     assert.ok(sec.p.includes('support@kindredsouls.online'), `terms[${lang}] 支付联系句邮箱在位`);
   }
 });
@@ -256,7 +257,7 @@ test('E129-S10 链位自保：e129 入编（e127 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 129, `军规链段数下界（E131 入编后 98→99；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129
+  assert.equal(segs.length, 130, `军规链段数下界（E131 入编后 98→99；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
   const iE129 = segs.findIndex((s) => s.includes('audit-e129-living-soul'));
   const iE127 = segs.findIndex((s) => s.includes('audit-e127-legal-routing-modal'));
   const iCompat = segs.findIndex((s) => s.includes('audit-e40-compat'));

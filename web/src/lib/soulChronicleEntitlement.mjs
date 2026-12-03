@@ -1,6 +1,8 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  * 🏆 E145-刀四 SOUL-CHRONICLE-ENTITLEMENT（军令 2026-11-19）：灵魂成长年鉴纯核
+ * ✦ E162.5-刀四（主公军令 2026-12-03）：权益升级认新 SKU —— VIP 年卡 ⇒ 双模块；全站月卡 ⇒ 单模块（姻缘）；
+ *   下方旧四档（$29.99 年报 / 旧月订 streak / 旧年卡）降为只读兼容，历史已购用户权益不回缩。
  * ═══════════════════════════════════════════════════════════════════════════
  * 军令钦定（立即开通＋按权益免费解锁——替主人「沉淀生命资产」）：
  *   · 权益四档（严格落码校验，fail-closed）：
@@ -16,6 +18,8 @@
  *    与组件输出零价格字眼（权益态只用「已解锁/待解锁」中性词）。
  * ═══════════════════════════════════════════════════════════════════════════
  */
+
+import { e162TierOf } from './e162Sku.mjs';
 
 /** 语言白名单（六语闭集） */
 export const CHRONICLE_LOCALES = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
@@ -52,7 +56,7 @@ export const L_CHRONICLE_STATE = Object.freeze({
  * 灵魂成长年鉴权益四档判定（与 wealthEntitledFor 同口径的「在期」校验）
  * @param {object|null} paidPlans user_profiles.paid_plans（jsonb 原档）
  * @returns {{romance: boolean, wealth: boolean, basis: string|null}}
- *   basis: 'love_yearly' | 'wealth_yearly' | 'monthly_streak6' | 'all_pass_yearly' | null
+ *   basis: 'kindred_vip_annual' | 'kindred_pass_monthly' | 'love_yearly' | 'wealth_yearly' | 'monthly_streak6' | 'all_pass_yearly' | null
  */
 export function chronicleEntitlementFor(paidPlans) {
   const none = { romance: false, wealth: false, basis: null };
@@ -60,6 +64,11 @@ export function chronicleEntitlementFor(paidPlans) {
   if (!p) return none;
   const now = Date.now();
   const expOk = (v) => !v || new Date(v).getTime() > now; // 缺失 ⇒ 视为永续（同 wealthEntitledFor 口径）
+  // ✦ E162.5-刀四（主公军令 2026-12-03）：新四档订阅正式接入（旧键 ①~④ 仅保留只读兼容）——
+  //   VIP 年度全通（kindred_vip_annual 在期）⇒ 双模块；全站月卡（kindred_pass_monthly 在期）⇒ 单模块（姻缘）。
+  const e162Tier = e162TierOf(p, new Date(now));
+  if (e162Tier === 'vip_annual') return { romance: true, wealth: true, basis: 'kindred_vip_annual' };
+  if (e162Tier === 'pass_monthly') return { romance: true, wealth: false, basis: 'kindred_pass_monthly' };
   // ④ $99.99 年度全通（在期）⇒ 双模块
   if (p.all_pass_yearly === true && expOk(p.all_pass_expires_at)) {
     return { romance: true, wealth: true, basis: 'all_pass_yearly' };

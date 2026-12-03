@@ -13773,42 +13773,42 @@ const _E88_YEARLY_LANG_LOCK = Object.freeze({
 
 const _E88_YEARLY_CHAPTERS = Object.freeze({
   zh: Object.freeze([
-    '第一章 · 年度双盘星轨总括：宇宙天机总括',
+    '第一章 · 年度双盘星轨总括', // ✦ E162.5-刀六：去「：宇宙天机总括」冗余后缀（六语同删）
     '第二章 · 未来12个月流年月度演变全景',
     '第三章 · 双人关系四大硬核维度推演',
     '第四章 · 全年三大命运十字路口',
     '第五章 · 易经流年大卦与年度开运调频指南',
   ]),
   en: Object.freeze([
-    'Chapter 1 · Annual Dual-Chart Star Track: The Cosmic Overview',
+    'Chapter 1 · Annual Dual-Chart Star Track',
     'Chapter 2 · The 12-Month Monthly Evolution Panorama',
     'Chapter 3 · Four Hard-Core Relationship Dimensions',
     'Chapter 4 · Three Destiny Crossroads of the Year',
     'Chapter 5 · I Ching Annual Hexagram & Luck Tuning Guide',
   ]),
   es: Object.freeze([
-    'Capítulo 1 · Trayectoria Estelar Anual de las Dos Cartas: Panorama Cósmico',
+    'Capítulo 1 · Trayectoria Estelar Anual de las Dos Cartas',
     'Capítulo 2 · Panorama de Evolución Mensual de 12 Meses',
     'Capítulo 3 · Cuatro Dimensiones Duras de la Relación',
     'Capítulo 4 · Tres Encrucijadas del Destino del Año',
     'Capítulo 5 · Hexagrama Anual del I Ching y Guía de Sintonía',
   ]),
   fr: Object.freeze([
-    'Chapitre 1 · Trajectoire Stellaire Annuelle des Deux Thèmes : Le Panorama Cosmique',
+    'Chapitre 1 · Trajectoire Stellaire Annuelle des Deux Thèmes',
     'Chapitre 2 · Panorama de l’Évolution Mensuelle sur 12 Mois',
     'Chapitre 3 · Quatre Dimensions Dures de la Relation',
     'Chapitre 4 · Trois Carrefours du Destin de l’Année',
     'Chapitre 5 · Hexagramme Annuel du I Ching et Guide d’Accordage',
   ]),
   th: Object.freeze([
-    'บทที่ 1 · วงโคจรดาวประจำปีของสองแผนภูมิ: ภาพรวมจักรวาล',
+    'บทที่ 1 · วงโคจรดาวประจำปีของสองแผนภูมิ',
     'บทที่ 2 · พาโนรามา 12 เดือนแห่งการหมุนเวียนรายเดือน',
     'บทที่ 3 · สี่มิติหลักของความสัมพันธ์',
     'บทที่ 4 · สามทางแยกแห่งโชคชะตาของปี',
     'บทที่ 5 · ยี่จิงรายปีและคู่มือปรับคลื่นดวง',
   ]),
   vi: Object.freeze([
-    'Chương 1 · Quỹ Đạo Sao Năm của Hai Lá Số: Toàn Cảnh Vũ Trụ',
+    'Chương 1 · Quỹ Đạo Sao Năm của Hai Lá Số',
     'Chương 2 · Toàn Cảnh Tiến Hóa 12 Tháng',
     'Chương 3 · Bốn Chiều Khía Căn Bản của Mối Quan Hệ',
     'Chương 4 · Ba Ngã Rẽ Số Phận của Năm',
@@ -14013,6 +14013,9 @@ function buildCompatYearlyFiveChapterPrompt(d1, d2, lang, extras) {
     `10. [TAROT THREAD — annual soul archetype, close Chapter 5 with exactly ONE sentence, rendered naturally in the report language] ${_e94ThreadZh} / ${_e94ThreadEn}`,
     // 🛡️ E100-①（主公军令 2026-10-29）：终章闭环守卫（Ending Seal Guard）——
     //    泰语年报终章断头于年度牌解读处、无庄重结案加持。与月报第 11 条同构。
+    // ✦ E162.5-刀六（主公军令 2026-12-03）：单语纯净锁强化（一句话规则）＋ 年度灵魂原型牌串联句只出现一次（禁尾段连排两遍）
+    '12. [MONOLINGUAL — ONE-LINE RULE, MANDATORY] Every sentence, label, sub-heading and one-line statement must be written purely in the report language. In a non-English body never mix in English words (a Chinese body writes 一句话 in Chinese, never "one-line"; a Thai / Vietnamese / French / Spanish body never borrows English sentence fragments). Only the data-lock proper nouns and the fixed signature line may stay in their given form.',
+    '13. [TAROT THREAD — EXACTLY ONCE, MANDATORY] The annual soul-archetype card sentence (rule 10) must appear EXACTLY ONE time in the whole report — only as the closing sentence of Chapter 5, immediately before the signature line. Never repeat or paraphrase it in Chapter 2, Chapter 4 or anywhere else, and never print it twice in a row.',
     '11. [ENDING SEAL GUARD — MANDATORY] Whatever the total length, the report MUST end with a complete final paragraph: a solemn year-closing blessing for the couple (2-3 sentences, closed punctuation), followed by the fixed signature line "✦ SOUL OS" as the very last line. Never end mid-sentence; never omit the signature line.',
   ];
   // 🔴 E92-①③：八字地支硬锁＋代词温度规范（缺 ⇒ 不注入，绝不伪造）
@@ -14095,6 +14098,25 @@ function _e108LockQuarterRanges(text, windowStart) {
 //   🔴 纯函数零外部依赖（VM 抽取消费者可整函数搬运）；仅施 zh 通路
 //   （en/es/fr/th/vi 各语 caution/lucky 为本语合法词，严禁误洗）。
 // ═══════════════════════════════════════════════════════════════
+// ✅ E162.5-刀六（主公军令 2026-12-03）：年度灵魂原型牌串联句确定性去重 —— 命中 ≥2 次时只保留最后一次（第五章收束句位），
+//   其余（第二章 / 第四章 / 尾段连排的重复）整句剔除；零命中 / 单命中 ⇒ 逐字节不变（幂等）。纯函数零外部依赖。
+function _e1625TarotThreadOnce(text) {
+  if (typeof text !== 'string' || !text) return text;
+  const pats = [
+    /(?:你们的|你們的)?年度灵魂原型牌【[^】\n]{0,40}】，将为每一次流月指引注入贯穿全年的精神主轴[。.!！]?/g,
+    /Your annual soul-archetype card [^\n.!?]{0,200}?growth\./g,
+  ];
+  let out = text;
+  for (const rx of pats) {
+    const hits = [];
+    rx.lastIndex = 0;
+    for (let m = rx.exec(out); m; m = rx.exec(out)) { hits.push([m.index, m.index + m[0].length]); if (m[0].length === 0) rx.lastIndex++; }
+    if (hits.length < 2) continue;
+    for (let i = hits.length - 2; i >= 0; i--) out = out.slice(0, hits[i][0]) + out.slice(hits[i][1]);
+    out = out.replace(/[ \t]*\n[ \t]*\n[ \t]*\n+/g, '\n\n');
+  }
+  return out;
+}
 function _e141ZhPurityWash(text) {
   if (typeof text !== 'string' || !text) return text;
   // 🛡️ CJK 语境门：纯外语文本零触碰（en/fr/es/th/vi 各语 caution/lucky 为本语
@@ -14985,6 +15007,11 @@ function planHasAccess(plans, target, now) {
   const p = plans || {};
   const ts = now instanceof Date ? now : new Date();
   if (p[target] === true) return true;
+  // ✦ E162.5（主公军令 2026-12-03 · 防重复扣款安全网）：四档新会员位——VIP 年卡覆盖全档；
+  //   全站月卡覆盖 once 族＋月报（年报不覆盖 ⇒ 年报购买键直呼 VIP，仍属合法新单）。缺此判 ⇒ 会员点「解锁」在 live 下被真实下单。
+  const _e1625Tier = e162TierOf(p, ts);
+  if (_e1625Tier === 'vip_annual') return true;
+  if (_e1625Tier === 'pass_monthly' && !/yearly/.test(String(target))) return true;
   const ap = p.all_pass_yearly === true && (!p.all_pass_expires_at || ts < new Date(p.all_pass_expires_at));
   // 🆕 E129-刀五：全通月订（订阅期内全档覆盖——含 once；到期即失效不可白嫖）
   const apm = p.all_pass_monthly === true && (!p.all_pass_monthly_expires_at || ts < new Date(p.all_pass_monthly_expires_at));
@@ -15090,7 +15117,11 @@ function wealthAllPassActive(plans, now) {
   const ts = now instanceof Date ? now : new Date(now);
   const ap = p.all_pass_yearly === true && (!p.all_pass_expires_at || ts < new Date(p.all_pass_expires_at));
   const apm = p.all_pass_monthly === true && (!p.all_pass_monthly_expires_at || ts < new Date(p.all_pass_monthly_expires_at));
-  return ap || apm;
+  // ✦ E162.5（主公军令 2026-12-03 · 防重复扣款安全网）：四档新会员位（VIP 年卡 / 全站月卡）视作有效全通——
+  //   create-checkout「换盘重购」放行判据引用本函数；缺此判 ⇒ 会员新盘点「解锁」被当作合法新单真实下单。
+  //   年报闸不在此函数（e162ReportAccess 的 VIP_ONLY 分支独立把守：月卡年报仍拒）。
+  const _e1625T = e162TierOf(p, ts);
+  return ap || apm || _e1625T === 'vip_annual' || _e1625T === 'pass_monthly';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -17814,6 +17845,16 @@ app.post('/api/wealth-oracle', async (req, res) => {
     const lat = _coord.lat;
     const lon = _coord.lon;
 
+    // ✦ E162.5-刀二（主公军令 2026-12-03）：四张免费基础盘**独立快通道** —— basic=true ⇒ 零权益闸 / 零缓存 / 零 LLM，
+    //   本地星历即时算出「八字 / 星座 / 易经 / 塔罗」四卡数据即返（与 402 预告 data 同源 buildWealthMetaFull，零新泄漏面）。
+    //   病灶（主公产线实锤）：会员换新生日 ⇒ 挂载月报请求走真实生成（60~180s）⇒ 四卡在此之前恒为「--」白板。
+    if (req.body && req.body.basic === true) {
+      let _e1625Basic = null;
+      try { _e1625Basic = buildWealthMetaFull(birthDate, lang).result.data; } catch (e) { console.warn('[E162.5] basic preview build failed:', e.message); }
+      if (!_e1625Basic) return res.status(500).json({ success: false, error: 'basic preview failed' });
+      return res.json({ success: true, birthDate, lang, data: _e1625Basic, insight: '', preview: true, basic: true, referrer: 'standalone' });
+    }
+
     // ═══ 军师缓存键:wealth:{生日}:{语言}:{类型} ═══
     const reportType = req.body.reportType || 'oracle';
     // 🛡️ V483c: 支持 `nocache` —— 线上真值复验必须能「强制 MISS」走真实生成链。
@@ -18705,6 +18746,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         // 🛡️ E141-六语单语纯净锁 终帧收口（zh 通路：caution/lucky 标签串码 → 钦定中文
         //    成对标签；三连星号原始 Markdown 泄漏 → 「」规范高亮。幂等；非 zh 零触碰）。
         if (_e94IsZh) insight = _e141ZhPurityWash(insight);
+        if (reportType === 'yearly') insight = _e1625TarotThreadOnce(insight); // ✅ E162.5-刀六：年度灵魂原型牌串联句只留一次（确定性兜底）
         // 🤝 E156：商道/挚友 终帧纯净锁（禁词/单语确定性清洗；情爱零触碰）
         if (_e156Overlay) {
           const _e156Washed = washSceneReport(insight, lang);
@@ -18936,7 +18978,7 @@ app.use('/api/ai-advisor', async (req, res) => {
     //   四章逐一对齐情爱付费墙 4 大卖点（lib/resonance/romanceOnceI18n.mjs 六语标题锁死＝server Prompt 与 web 渲染同源）。
     //   硬锁并存：E160 出生时空 DATA LOCK ＋ E156/E158 称呼逐字原样锁（未逐字命中 ⇒ 带违规点名重试恰一次）＋ E157 合规护栏
     //   ＋ 去凶/反宿命论禁词锁 ＋ 6 语单语纯净锁（缺章亦触发重试恰一次）。
-    //   🔴 刀三：缓存键升版 ROMANCE_ONCE_CACHE_VER（|e160|e1615v2）⇒ 历史 4 句旧缓存永久作废；定稿仍走 E160 永久缓存
+    //   🔴 刀三：缓存键升版 ROMANCE_ONCE_CACHE_VER（|e160|e1615v2 ⇒ ✦ E162.5-刀五 温和递增 v3：6 个月走势次月起算，旧「当月起算」缓存作废）⇒ 历史 4 句旧缓存永久作废；定稿仍走 E160 永久缓存
     //   （e160CacheSince('compatibility') ⇒ null ⇒ 无时间下界，隔天重载逐字秒回、AI 调用 0）；商道/挚友/财富/月年报键零触碰。
     //   🔴 商道/挚友由上方 E156 分支先行 return；下方「旧逻辑」自此仅剩非 compatibility 的历史兜底形态（字面封仓不动）。
     if (reportType === 'compatibility') {
@@ -18984,7 +19026,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       const _e1615BirthBlock = e160BirthTruthBlock(_e1615Syn);
       // 第三章时间轴：真实时钟起算的 6 个自然月（只给月份序，不做任何预测性断言）
       const _e1615Now = new Date();
-      const _e1615Months = Array.from({ length: 6 }, (_, i) => { const d = new Date(_e1615Now.getFullYear(), _e1615Now.getMonth() + i, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+      const _e1615Months = Array.from({ length: 6 }, (_, i) => { const d = new Date(_e1615Now.getFullYear(), _e1615Now.getMonth() + 1 + i, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
       const _e1615User = [
         '[DATA LOCK — treat as ground truth; cite nothing beyond it]',
         `Reader (address as "you"): ${_e1615RN.nameA}. Partner (third person, by name): ${_e1615RN.nameB}.`,
@@ -19005,7 +19047,8 @@ app.use('/api/ai-advisor', async (req, res) => {
         (_e1615Tarot && typeof _e1615Tarot.meaning === 'string' && _e1615Tarot.meaning.trim().length >= 20)
           ? `Tarot meaning (authoritative): ${_e1615Clip(_e1615Tarot.meaning, 900)}`
           : '',
-        `Chapter three time axis — the next six calendar months starting from this month: ${_e1615Months.join(', ')}.`,
+        // ✦ E162.5-刀五（主公军令 2026-12-03）：时间轴起算点对齐 —— 锁定测算当月的**下一个自然月 1 日**起完整 6 个月（与缘分年报「次月起 12 个月」口径一致；当前月余韵仅可一句轻带过渡）
+        `Chapter three time axis — the next six calendar months starting from NEXT month (the first calendar month after the reading month; the remainder of the current month may be touched on in ONE brief transitional sentence only): ${_e1615Months.join(', ')}.`,
         _e1615SynBlock ? `Synastry tensor (Swiss Ephemeris):\n${_e1615SynBlock}` : 'Synastry tensor: unavailable — do NOT cite any planetary aspect, sign, Ascendant or house.',
         _e1615BirthBlock,
         _e1615Degraded
