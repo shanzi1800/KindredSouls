@@ -2844,3 +2844,9 @@ html[lang="th"] .ks-e162-copy, html[lang="th"] .ks-e162-copy * { line-height: 1.
 .insight-result .ks-romance-sec:first-child { margin-top: 0; }
 /* 泰语（lang=th）：深报与坐标卡全局强制挂载（军令刀四：overflow-wrap: anywhere; line-height: 1.55） */
 html[lang="th"] .insight-result, html[lang="th"] .insight-result * { line-height: 1.55; overflow-wrap: anywhere; } /* 坐标卡自带 .ks-hcard[lang="th"] 同规格规则 */
+
+/* ✦ E163-刀七（主公军令 2026-12-04）：灵宠对话框六语 1:1 对齐——泰语强制受控换行；法/西/越胶囊内边距受控换行 */
+html[lang="th"] :is(.ks-chat-pill, .ks-chat-badge, .ks-chat-bond, .ks-chat-bubble, .ks-chat-status-text, .ks-chat-name) { overflow-wrap: anywhere; line-height: 1.55; word-break: break-word; }
+html[lang="fr"] .ks-chat-pill, html[lang="es"] .ks-chat-pill, html[lang="vi"] .ks-chat-pill { padding: 6px 9px; line-height: 1.45; }
+/* 🔴 E163 真页血训：泰语胶囊只收内边距、不得压行高（1.45 会裁声调符号；行高恒由上条 1.55 规则统管） */
+html[lang="th"] .ks-chat-pill { padding: 6px 9px; }

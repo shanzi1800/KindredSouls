@@ -50,6 +50,17 @@ export const FOOD_REGION_PREFIXES = Object.freeze([
 ]);
 
 /**
+ * 🔴 后继化（E163 刀一）：方位/地名双义前缀——仅当后接餐饮词才剥离。
+ * 产线实锤：`往东北方向走` 被旧律剥成 `往方向走`（吞字病句）。
+ * 「潮汕清炖牛腩」「兰州牛肉面」「沙县小吃」等 e147 闸门用例逐字保留。
+ */
+export const FOOD_REGION_PREFIXES_AMBIGUOUS = Object.freeze([
+  '潮汕', '东北', '西北', '墨西哥', '兰州', '沙县', '顺德', '乐山', '柳州',
+]);
+/** 餐饮语境 lookahead（紧跟 0+ 空格后的餐饮词；宁宽勿误伤方位句） */
+const E163_FOOD_LOOKAHEAD = '(?:清炖|老火|寿喜|双皮奶|火锅|烧烤|小吃|料理|菜系|风味|口味|牛肉面|牛腩|牛肉|螺蛳|肠粉|河粉|云吞|馄饨|米线|烧腊|卤味|泡菜|拉面|烤鸭|剁椒|麻辣|糖水|早茶|夜宵|宵夜|菜|面|粉|汤|锅|肉|鱼|虾|蟹|鸡|鸭|鹅|炖|煮|炒|烤|蒸|卤|腊|腌|饭|粥|饼|包|饺|糕|糖|茶|酒|奶|酸|甜|咸|鲜|香|辣|麻|味|式|系|餐|饮|食)';
+
+/**
  * 刀二出流清洗：剥离餐饮地域前缀保留食材做法（幂等——多次清洗同结果）
  * @param {string} text 出流增量帧文本
  * @returns {string} 清洗后文本（坏形状 ⇒ 原文透传 fail-closed）
@@ -58,7 +69,12 @@ export function washFoodRegionPrefix(text) {
   if (typeof text !== 'string' || !text) return (typeof text === 'string' ? text : '');
   let out = text;
   for (const p of FOOD_REGION_PREFIXES) {
-    if (out.includes(p)) out = out.split(p).join('');
+    if (!out.includes(p)) continue;
+    if (FOOD_REGION_PREFIXES_AMBIGUOUS.includes(p)) {
+      out = out.replace(new RegExp(p + ' *(' + E163_FOOD_LOOKAHEAD + ')', 'g'), '$1');
+    } else {
+      out = out.split(p).join('');
+    }
   }
   // 剥离后残空格归一（「潮汕 清炖」→「清炖」；防双空格＋前导空格形态）
   if (out !== text) {

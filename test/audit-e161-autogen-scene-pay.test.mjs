@@ -219,11 +219,11 @@ const p2Iso = p1Iso;
 /* ═══════ 五 · 门禁与入编 ═══════ */
 test('E161-5 闸门接线：test:astro 含本闸门（127 段）＋入编位（e160 后、e40 前）＋真页验收脚本在场', () => {
   const segs = PKG.split('"test:astro":')[1].split('"test:')[0].split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 130, `军规链段数须为 127（E161 入编后 126→127；实为 ${segs.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130
+  assert.equal(segs.length, 131, `军规链段数须为 127（E161 入编后 126→127；实为 ${segs.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
   const i = segs.findIndex((s) => s.includes('audit-e161-'));
   assert.ok(i > 0, '本闸门未入编');
   assert.ok(segs[i - 1].includes('audit-e160-'), '本闸门须插在 e160 之后');
-  assert.ok(segs[i + 1].includes('audit-e1615-') && segs[i + 2].includes('audit-e162-') && segs[i + 3].includes('audit-e1625-') && segs[i + 4].includes('audit-e40-'), '本闸门须插在 e40 之前（E161.5/E162/E162.5 入编后继化：后继依次为 e1615、e162、e1625、e40）');   // 🔴 后继化（E162.5 入编）   // 🔴 后继化（E161.5 入编）// 🔴 后继化（E162 入编）
+  assert.ok(segs[i + 1].includes('audit-e1615-') && segs[i + 2].includes('audit-e162-') && segs[i + 3].includes('audit-e1625-') && segs[i + 4].includes('audit-e163-') && segs[i + 5].includes('audit-e40-'), '本闸门须插在 e40 之前（E161.5/E162/E162.5/E163 入编后继化：后继依次为 e1615、e162、e1625、e163、e40）');   // 🔴 后继化（E162.5 入编）   // 🔴 后继化（E161.5 入编）// 🔴 后继化（E162 入编）
   assert.equal(segs[i].includes('audit-e161-autogen-scene-pay.test.mjs'), true);
   assert.ok(read('scripts/e161-verify.mjs').includes('E161'), '真页验收脚本缺失');
 });

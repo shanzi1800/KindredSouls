@@ -262,7 +262,8 @@ test('E115 S7 刀三路由接线：deltaGuard 流中守卫＋reset 帧弃流重�
   assert.ok(route.includes('_e115PronounViolation(pronAcc, g115.partnerGender, lang)'), 'deltaGuard 须流中增量检测');
   assert.ok(route.includes("{ reset: true }"), '须发 reset 帧清空前端已显违规文本');
   // 🆕 E142.1 后继化：重试槽合并（代词/唤名违规共享一次重试槽，双闸防循环）
-  assert.ok(route.includes('(pronViolated || _e1421NameViolated) && !pronRetried && !_e1421NameRetried'), '重试须一次为限（防循环；E142.1 双闸合并槽）');
+  // 🆕 E163 后继化：E163 套话/语种偏移守卫并入同一重试槽（三闸合并，仍一次为限）
+  assert.ok(route.includes('(pronViolated || _e1421NameViolated || _e163Violated) && !pronRetried && !_e1421NameRetried'), '重试须一次为限（防循环；E142.1/E163 三闸合并槽）');
   assert.ok(route.includes('_e115RetryHint(lang, g115)'), '重试须以 user 轮注入纠错铁令');
   assert.ok(route.includes('pronoun-retry'), '重试 model 标记须留痕');
   // ② ctrl 替换（let）＋守卫 abort
@@ -290,7 +291,7 @@ test('E115 S8 链位自保：e115 入编（e114 后、e40-compat 前；全链 91
   assert.ok(i114 < i115 && i115 < iCap, 'E115 须按序排在 e114 之后、收口位之前（E 版本序铁律）');
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);
   assert.equal(iPy, segs.length - 1, 'python 峰值审计须恒为链尾');
-  assert.equal(segs.length, 130, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
+  assert.equal(segs.length, 131, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
   // i18n familiar 段键数基准：59 键不变（E115 服务端确定性推导，零新键）
   for (const l of LANGS) {
     const o = JSON.parse(read(`web/src/i18n/locales/${l}.json`));
@@ -376,7 +377,8 @@ test('E115 S11 FINAL-刀二三阶接线：genderCtx 贯通 prompt 红线与输�
     server.indexOf('function buildFamiliarChatSystemPrompt'),
     server.indexOf('\n}\n', server.indexOf('function buildFamiliarChatSystemPrompt'))
   );
-  assert.ok(fn.includes('recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction }'), '构造器签名须带 genderCtx 三阶终值参数（🏆 E118 后继化：+displayName；🏆 E123 后继化：+activeMood；🏆 E126 后继化：+geoZone；🏆 E129 后继化：+livingContext；🏆 E137 后继化：+wellnessRx；🏆 E139 后继化：+wealthBlockText；🆕 E142 后继化：+clientTime；🆕 E149 后继化：+emotionSignal+lastMicroAction）');
+  // 🆕 E163 后继化：+realtimeLock+localeLockHead（两可选置顶锁块，undefined ⇒ 零变）
+  assert.ok(fn.includes('recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead }'), '构造器签名须带 genderCtx 三阶终值参数（🏆 E118 后继化：+displayName；🏆 E123 后继化：+activeMood；🏆 E126 后继化：+geoZone；🏆 E129 后继化：+livingContext；🏆 E137 后继化：+wellnessRx；🏆 E139 后继化：+wealthBlockText；🆕 E142 后继化：+clientTime；🆕 E149 后继化：+emotionSignal+lastMicroAction；🆕 E163 后继化：+realtimeLock+localeLockHead）');
   assert.ok(fn.includes('const g115 = genderCtx || _e115ResolveGenderContext(mode)'), '构造器须 genderCtx 优先、第三阶兜底');
   // ② 红线块含违禁词显令（六语 forbidden 注入）
   const p = build('girlfriend', 'zh');

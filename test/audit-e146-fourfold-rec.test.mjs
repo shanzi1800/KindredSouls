@@ -81,9 +81,10 @@ test('E146-锁2c 时段四档（军令边界 06-10:59/11-16:59/17-23:59/00-05:59
 test('E146-锁2d 单次聚焦映射（intent 显式→场景/情绪映射→日首；未触发 null）', () => {
   assert.equal(FF.resolveRecFocus('outfit', false), 'outfit', '穿搭意图 ⇒ outfit');
   assert.equal(FF.resolveRecFocus('food', false), 'food', '吃喝意图 ⇒ food');
-  assert.equal(FF.resolveRecFocus('social', false), 'outfit', '社交约见 ⇒ outfit（穿搭先行）');
-  assert.equal(FF.resolveRecFocus('mood', false), 'food', '情绪波动 ⇒ food（温润抚慰）');
-  assert.equal(FF.resolveRecFocus(null, true), 'food', '日首破冰 ⇒ food（温润开嗓）');
+  // 🔴 后继化（E163 刀三）：social/mood/dayFirst 不再强推吃喝穿搭 ⇒ 静默（按需触发）
+  assert.equal(FF.resolveRecFocus('social', false), null, '社交约见 ⇒ null（E163：不再强推穿搭）');
+  assert.equal(FF.resolveRecFocus('mood', false), null, '情绪波动 ⇒ null（E163：不再强推吃喝）');
+  assert.equal(FF.resolveRecFocus(null, true), null, '日首破冰 ⇒ null（E163：不再强推吃喝）');
   assert.equal(FF.resolveRecFocus(null, false), null, '未触发 ⇒ null 静默');
   assert.equal(FF.resolveRecFocus('', false), null, '空意图 ⇒ null');
 });
@@ -135,10 +136,11 @@ test('E146-锁4a 触发形态 food 聚焦（四维真值行＋换饮理由＋单
 
 test('E146-锁4b 触发形态 outfit 聚焦（锚定同源嵌入＋场景版型律＋品牌红线＋聚焦互斥）', () => {
   const blk = FF.buildFourFoldPromptBlock('zh', {
-    dateISO: '2026-11-19', hour: 9, intent: 'social', dayFirst: false,
+    // 🔴 后继化（E163 刀三）：social 不再映射穿搭 ⇒ 以显式 outfit 意图验证触发形态
+    dateISO: '2026-11-19', hour: 9, intent: 'outfit', dayFirst: false,
     seasonMode: 'cool', natalElement: 'water', moonElement: null,
   });
-  assert.ok(blk.includes('本轮锁定：气场穿搭微调'), 'social ⇒ 本轮锁定穿搭（场景映射）');
+  assert.ok(blk.includes('本轮锁定：气场穿搭微调'), 'outfit ⇒ 本轮锁定穿搭');
   // 锚定句同源（E145 outfitDayAnchorLine 单一真源）
   assert.ok(blk.includes(SR.outfitDayAnchorLine('2026-11-19', 'zh')), '锚定句须与 E145 同源嵌入');
   assert.ok(blk.includes('气场穿搭微调（场景版型律）'), '场景版型微调律在');
@@ -164,9 +166,10 @@ test('E146-锁5 静默形态（未触发 ⇒ 纯克制铁令零真值零推荐�
   assert.ok(!blk.includes('时段侧重【'), '静默 ⇒ 严禁时段真值');
   assert.ok(!blk.includes('当日穿搭主锚定'), '静默 ⇒ 严禁穿搭锚定');
   assert.ok(!blk.includes('本轮锁定'), '静默 ⇒ 严禁聚焦锁');
-  // dayFirst 破冰 ⇒ 触发形态（军令触发面①）
+  // 🔴 后继化（E163 刀三）：dayFirst 破冰 ⇒ 同为静默形态（军令「闲聊只自然回应」）
   const first = FF.buildFourFoldPromptBlock('zh', { intent: null, dayFirst: true, seasonMode: 'cool', natalElement: 'balanced', moonElement: null, hour: 8 });
-  assert.ok(first.includes('本轮锁定：饮膳暖润调理'), '日首破冰 ⇒ food 聚焦触发');
+  assert.ok(!first.includes('本轮锁定'), '日首破冰 ⇒ 静默形态（E163：零聚焦）');
+  assert.ok(first.includes('默认不输出'), '日首破冰 ⇒ 克制铁令在');
 });
 
 /* ═══ 锁6：六语完整性＋泰/越长文本行宽防溢出 ═══ */
@@ -216,9 +219,9 @@ test('E146-锁7 server 挂载（三挂＋E145-刀二让位守卫）＋链位（1
   assert.ok(i145 > 0, 'e145 段须在链');
   assert.ok(i146 === i145 + 1, 'e146 须紧居 e145 之后（版本序铁律）');
   assert.ok(i40 > i146, 'e40-compat 须恒居 node 链尾');
-  assert.equal(chain.length, 130, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
+  assert.equal(chain.length, 131, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
   const nodeOnly = chain.filter((s) => !/python/.test(s));
-  assert.equal(nodeOnly.length, 129, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129
+  assert.equal(nodeOnly.length, 130, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130
   assert.ok(/python/.test(chain[chain.length - 1]), 'python 段须恒为总链尾');
   assert.equal(i40, segs.length - 1, 'e40 须恒 node 链尾');
 });

@@ -219,8 +219,8 @@ test('G1 链位：e152 居 e151 后 e40-compat 前＋全链 120 段＋node-only 
   const script = pkg.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 130, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
-  assert.equal(segs.length, 129, `node --test 段须 119（实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129
+  assert.equal(all.length, 131, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
+  assert.equal(segs.length, 130, `node --test 段须 119（实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129   // 🔴 后继化（E163 入编）：node-only 129→130
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i151 = names.indexOf('audit-e151-luxe-rebrand');

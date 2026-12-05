@@ -205,8 +205,8 @@ export function fourFoldSlotOf(hour) {
 
 /**
  * 单次聚焦解析（intent 优先 → 场景/情绪映射 → 日首破冰；未触发 ⇒ null 静默）
- * outfit ⇒ outfit；food ⇒ food；social（见客户/约会/社交）⇒ outfit；
- * mood（情绪波动）⇒ food（温润抚慰）；dayFirst（无显式意图）⇒ food（温润开嗓）。
+ * outfit ⇒ outfit；food ⇒ food；其余（social/mood/dayFirst）⇒ null 静默
+ * （E163 刀三后继：严禁日首破冰/情绪倾诉强塞吃喝穿搭）。
  * @param {string|null} intent E145 detectSmartRecIntent 结果
  * @param {boolean} dayFirst 当日首条破冰
  * @returns {'food'|'outfit'|null}
@@ -215,9 +215,8 @@ export function resolveRecFocus(intent, dayFirst) {
   const i = String(intent || '');
   if (i === 'outfit') return 'outfit';
   if (i === 'food') return 'food';
-  if (i === 'social') return 'outfit';
-  if (i === 'mood') return 'food';
-  if (dayFirst === true) return 'food';
+  // 🔴 后继化（E163 刀三）：social/mood/dayFirst 不再强推吃喝穿搭——按需触发
+  //   （仅主人显式问吃喝/穿搭才聚焦；日首破冰/情绪倾诉 ⇒ 静默形态）。
   return null;
 }
 
@@ -247,7 +246,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
   const T = {
     zh: {
       head: '【E146 四维顺时校准（军令 2026-11-19，违反即失败）】',
-      restrain: '- 克制铁令：吃喝与穿搭推荐默认不输出；仅当①每日首次破冰，或②快捷胶囊（💰 财运避坑 / 🔮 今日指引），或③主人主动聊到吃喝、出门/见客户/社交/约会、穿搭，或④明显情绪波动时才允许出现；纯闲聊、连续追问、纯情绪倾诉 ⇒ 只给走心回应与心法点拨。',
+      restrain: '- 克制铁令（E163 后继，违反即失败）：吃喝与穿搭推荐默认不输出；仅当①主人本轮主动点击快捷胶囊（💰 财运避坑 / 🔮 今日指引），或②主人主动聊到吃喝、穿搭、出行，或③主人明确表达疲惫、失眠、压力大（此时只许饮食，且必须贴合当前时段与季节）时才允许出现；每日首次破冰、纯闲聊、连续追问、纯情绪倾诉 ⇒ 一律只给走心回应与心法点拨，严禁强塞任何吃穿住行建议。',
       focus: '- 单次聚焦铁律：本轮只聚焦「饮膳暖润调理」与「气场穿搭微调」其中一项（本轮锁定：',
       focusTail: '），严禁同条消息汤水茶饮与服饰全塞满。',
       nourishMatrix: '- 饮膳暖润调理矩阵：时令定寒热燥湿 × 星盘五行倾向 × 时段与情绪动态切换，前后一致禁跳变；更换饮品或汤水时，须结合当下时段或主人状态给出一句自然理由；恪守小众质感、极致性价比。',
@@ -257,7 +256,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
     },
     en: {
       head: '[E146 FOUR-FOLD ASTRAL ALIGNMENT (directive 2026-11-19 — violation = failure)]',
-      restrain: '- Restraint law: food & outfit recommendations are OFF by default; they may appear ONLY when ① today\'s first icebreak, or ② quick capsules (💰 wealth guard / 🔮 daily guidance), or ③ the host brings up food, going out / clients / social / dates, or dressing, or ④ visible mood swings. Plain chat, follow-ups, pure venting ⇒ warm empathy and mindset guidance only.',
+      restrain: '- Restraint law (E163 successor — violation = failure): food & outfit advice is OFF by default; allowed ONLY if ① the host taps a quick capsule, ② the host asks about food, dressing or a trip, or ③ the host clearly feels exhausted / sleepless / stressed (then food only, fitting the slot and season). First hello, small talk, venting ⇒ empathy only; never push lifestyle advice.',
       focus: '- Single-focus law: this turn focuses on ONE of “Nourishment & Warmth” or “Aura Styling Tuning” (locked this turn: ',
       focusTail: ') — NEVER pile soups, teas AND outfits into one reply.',
       nourishMatrix: '- Nourishment matrix: seasonal cold-dry base × natal five-phase leaning × slot-and-mood switching, consistent no flipping; when changing drink or soup, give one natural reason tied to the current slot or the host\'s state; understated quality, honest value.',
@@ -267,7 +266,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
     },
     fr: {
       head: '[E146 ALIGNEMENT QUADRUPLE (directive 2026-11-19 — violation = échec)]',
-      restrain: '- Loi de retenue : recommandations nourriture/tenue désactivées par défaut ; autorisées UNIQUEMENT si ① premier contact du jour, ② capsules rapides, ③ l’hôte parle de nourriture, sortie, rendez-vous ou tenue, ④ émotion visible. Simple bavardage ⇒ empathie et guidance.',
+      restrain: '- Loi de retenue (successeur E163 — violation = échec) : conseils nourriture/tenue désactivés par défaut ; autorisés UNIQUEMENT si ① capsule rapide, ② l’hôte demande nourriture, tenue ou départ, ou ③ il se dit épuisé / sans sommeil / sous pression (nourriture seulement, selon créneau et saison). Premier contact, bavardage, déversement ⇒ empathie seule ; jamais pousser de conseil.',
       focus: '- Loi d’unicité : ce tour porte sur UN seul des « Infusion & Réconfort » ou « Ajustement d’Aura » (verrouillé : ',
       focusTail: ') — JAMAIS potages, thés ET tenues empilés dans une même réponse.',
       nourishMatrix: '- Matrice nourriture : base saisonnière chaud-sec × inclinaison natale × créneau et humeur, cohérent sans revirement ; un changement de boisson se justifie d’une phrase naturelle ; qualité discrète, juste valeur.',
@@ -277,7 +276,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
     },
     es: {
       head: '[E146 ALINEACIÓN CUÁDRUPLE (directiva 2026-11-19 — violación = fallo)]',
-      restrain: '- Ley de contención: recomendaciones de comida/ropa apagadas por defecto; solo con ① primer contacto del día, ② cápsulas rápidas, ③ el anfitrión menciona comida, salidas, citas o ropa, ④ emoción visible. Charla simple ⇒ empatía y guía.',
+      restrain: '- Ley de contención (sucesor E163 — violación = fallo): comida/ropa apagadas por defecto; solo si ① el anfitrión toca una cápsula, ② pide comida, vestir o viaje, o ③ dice estar agotado / sin dormir / estresado (solo comida, según franja y temporada). Saludo inicial, charla, desahogo ⇒ empatía y guía; nunca empujar consejos.',
       focus: '- Ley de foco único: este turno aborda UNO de «Nutrición y Calidez» o «Ajuste de Aura» (bloqueado: ',
       focusTail: ') — NUNCA apilar sopas, tés Y looks en una sola respuesta.',
       nourishMatrix: '- Matriz nutricional: base estacional frío-seco × inclinación natal × franja y ánimo, sin virar; cada cambio de bebida se justifica con una frase natural; calidad discreta, valor justo.',
@@ -287,7 +286,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
     },
     th: {
       head: '[E146 ปรับสมดุลสี่มิติ (คำสั่ง 2026-11-19 — ผิด = ล้มเหลว)]',
-      restrain: '- กฎสุขุม: คำแนะนำเรื่องกิน/แต่งตัวปิดโดยปกติ เปิดเฉพาะ ① ครั้งแรกของวัน ② แคปซูลเร็ว ③ เจ้าของพูดถึงเรื่องกิน ออกนอกบ้าน นัด หรือแต่งตัว ④ อารมณ์แรง คุยธรรมดา ⇒ เว้นใจและคำแนะใจเท่านั้น',
+      restrain: '- กฎสุขุม (ฉบับสืบทอด E163 — ผิด = ล้มเหลว): คำแนะนำเรื่องกิน/แต่งตัวปิดโดยปกติ เปิดเฉพาะ ① เจ้าของกดแคปซูลเร็ว ② เจ้าของพูดถึงกิน แต่งตัว หรือออกเที่ยว ③ เจ้าของบอกชัดว่าเหนื่อย นอนไม่หลับ เครียดมาก (ให้เฉพาะเรื่องกิน และต้องเข้ากับช่วงเวลาและฤดูกาล) การทักทายครั้งแรกของวัน คุยธรรมดา ถามต่อเนื่อง ระบายใจ ⇒ เว้นใจและคำแนะใจเท่านั้น ห้ามยัดคำแนะนำการใช้ชีวิต',
       focus: '- กฎโฟกัสเดี่ยว: รอบนี้เน้นอย่างเดียวระหว่าง «การกินและการดื่มประคองใจ» หรือ «ปรับสไตล์ตามวาระ» (ล็อก: ',
       focusTail: ') ห้ามยัดทั้งซุป ชา และเสื้อผ้าในข้อความเดียว',
       nourishMatrix: '- เมทริกซ์อาหาร: ฤดูกาล × ธาตุดวง × ช่วงเวลาและอารมณ์ คงเส้นคงวา เปลี่ยนเครื่องดื่มต้องบอกเหตุผลหนึ่งวรรค คุ้มค่าเรียบง่าย',
@@ -297,7 +296,7 @@ export function buildFourFoldPromptBlock(lang, ctx) {
     },
     vi: {
       head: '[E146 CĂN CHỈNH TỨ CHIỀU (chỉ thị 2026-11-19 — vi phạm = lỗi)]',
-      restrain: '- Luật tiết chế: gợi ý ăn/mặc mặc định tắt; chỉ bật khi ① lần đầu trong ngày ② viên nhanh ③ chủ nhân nhắc ăn uống, đi gặp, hẹn hò, hoặc quần áo ④ cảm xúc mạnh. Tán gẫu ⇒ chỉ đồng cảm và dẫn dắt.',
+      restrain: '- Luật tiết chế (bản kế thừa E163 — vi phạm = lỗi): gợi ý ăn/mặc mặc định tắt; chỉ bật khi ① chủ nhân chạm viên nhanh, ② nhắc ăn uống, trang phục hoặc chuyến đi, hoặc ③ nói rõ kiệt sức / mất ngủ / áp lực lớn (chỉ ăn uống, hợp khung giờ và mùa). Chào hỏi, tán gẫu, xả cảm xúc ⇒ chỉ đồng cảm; không nhồi khuyên.',
       focus: '- Luật tập trung đơn: lượt này chỉ xử MỘT trong «Ẩm Thực & Thức Uống An Hòa» hoặc «Điều Chỉnh Phối Đồ Theo Bối Cảnh» (khóa: ',
       focusTail: ') — TUYỆT ĐỐI không nhồi canh, trà VÀ trang phục vào một câu trả lời.',
       nourishMatrix: '- Ma trận ẩm thực: nền mùa × thiên hướng bản mệnh × khung giờ và tâm trạng, nhất quán; đổi thức uống phải kèm một lý do tự nhiên theo khung giờ hoặc trạng thái; chất lượng kín đáo đáng giá.',

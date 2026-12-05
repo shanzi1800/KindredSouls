@@ -38,8 +38,9 @@ export const L_ASTRAL_BADGES = Object.freeze({
     es: '✨ Carta natal unida', th: '✨ เชื่อมดวงชะตาแล้ว', vi: '✨ Đã nối bản đồ sao',
   }),
   mood_first: Object.freeze({
-    zh: '✨ 已接住你的今日心绪', en: '✨ Held your feelings today', fr: '✨ Tes émotions du jour, reçues',
-    es: '✨ Tus emociones de hoy, acogidas', th: '✨ รับรู้ความรู้สึกของเธอวันนี้แล้ว', vi: '✨ Đã đón nhận tâm sự hôm nay của bạn',
+    // ✦ E163-刀七（主公军令 2026-12-04）：六语权威字典逐字（严禁机翻）
+    zh: '✨ 已接住你的今日心绪', en: '✨ Tuned into your mood today', fr: '✨ À l’écoute de votre humeur du jour',
+    es: '✨ En sintonía con tu ánimo de hoy', th: '✨ รับรู้ความรู้สึกของคุณวันนี้แล้ว', vi: '✨ Đã lắng nghe tâm trạng hôm nay của bạn',
   }),
 });
 

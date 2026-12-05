@@ -497,11 +497,12 @@ export const WELLNESS_SUPPLY_SLOTS = Object.freeze(
 /** chatQ3 六语钦定文本（军令触发锚——与 locales/*.json familiar.chatQ3 逐字同源） */
 export const WELLNESS_CHATQ3_TEXTS = Object.freeze([
   '🔮 今日坐标与心境校准',
-  "🔮 Today's Coordinate Alignment",
-  '🔮 Alignement du jour',
-  '🔮 Calibración astral de hoy',
+  // ✦ E163-刀七：en/fr/es/vi 改军令六语权威字典逐字（与 locales familiar.chatQ3 逐字同源）
+  "🔮 Today's Coordinates & Mood",
+  '🔮 Coordonnées & Humeur du Jour',
+  '🔮 Coordenadas y Ánimo de Hoy',
   '🔮 ปรับพิกัดและใจวันนี้',
-  '🔮 Hiệu Chỉnh Tọa Độ & Tâm Cảnh Hôm Nay',
+  '🔮 Hiệu Chỉnh Tọa Độ & Tâm Trạng',
 ]);
 
 /** 养生语义关键词（六语白名单——疲惫/失眠/焦躁/换季/茶饮/吃喝玩乐语义族） */

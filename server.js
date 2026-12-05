@@ -15354,10 +15354,13 @@ function tarotDailyLogAppend(plans, chartSig, dayKey) {
  * 今日塔罗确定性抽牌（生日＋当日键五位散列——与 E107 今日塔罗同律同牌：
  * tarotDailyDraw(bd, 今日) === _e107DailyTarotFor(bd)，两链同源牌面不分歧（E109 血训）。
  * dayKey 参数化 ⇒ 闸门可注入日期断言；缺生日 ⇒ null 显式缺席绝不臆造。 */
-function tarotDailyDraw(birthDate, dayKey) {
+function tarotDailyDraw(birthDate, dayKey, pairSeed) {
   const bd = String(birthDate == null ? '' : birthDate).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || !/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey || ''))) return null;
-  const str = `${bd}|${dayKey}`;
+  // ✦ E163-刀五②：pairSeed 在场（pairFingerprint＋scene）⇒ 同对同场景同天锁同牌、切场景/换对象独立抽牌；
+  //   缺省（E107 今日塔罗两参旧律）⇒ 逐字节不变（E109 同律同牌）。
+  const _e163Seed = String(pairSeed == null ? '' : pairSeed).trim().slice(0, 160);
+  const str = `${bd}|${dayKey}${_e163Seed ? '|' + _e163Seed : ''}`;
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -16593,13 +16596,17 @@ app.post('/api/tarot/daily', async (req, res) => {
     // ⑤ 确定性抽牌（生日＝盘签名首段；同日同盘恒同牌——E107 同律）
     const dayKey = tarotDailyDayKey(now);
     const bd = chartSig.split('|')[0];
-    const draw = tarotDailyDraw(bd, dayKey);
+    const _e160PartnerBd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.partner_birth_date || '')) ? String(b.partner_birth_date) : '';
+    // ✦ E163-刀五②（主公军令 2026-12-04）：抽牌种子升级＝pairFingerprint（本人盘签名＋对方生日）＋场景＋当日键。
+    //   无对方生日且情爱 ⇒ 回退旧律（本人生日×当日，E107 同律同牌零变）。
+    const _e163PairSeed = (_e160PartnerBd || tarotScene !== 'romance')
+      ? [chartSig, _e160PartnerBd].filter(Boolean).join('~') + '#' + tarotScene : '';
+    const draw = tarotDailyDraw(bd, dayKey, _e163PairSeed);
     if (!draw) return res.status(400).json({ error: 'INVALID_CHART' });
 
     // ⑥ 内容：进程内当日缓存优先（复读零 LLM 零计数）；缓存失守 ⇒ 重生成（不重复计数）
     //   🤝 E160-刀二：缓存键四维＝当日日期＋双人（本人盘签名＋对方生日 p=）＋场景＋语种 —— 今日塔罗为独立解读，
     //   与 $4.99 单次深报（Gate41/e157v3 永久缓存）零耦合：付讫只呈牌，绝不重拉/覆盖深报。
-    const _e160PartnerBd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.partner_birth_date || '')) ? String(b.partner_birth_date) : '';
     const cacheKey = dayKey + '|' + chartSig + '|' + lang + (tarotScene === 'romance' ? '' : '|' + tarotScene) + (_e160PartnerBd && _e160PartnerBd !== chartSig.split('|')[0] ? '|p=' + _e160PartnerBd : '');
     let out = _e148TarotDailyCache.get(cacheKey) || null;
     let servedFromCache = !!out;
@@ -21872,8 +21879,8 @@ const FAM_SIGN_ZH = {
  *  写死在 persona 里，girlfriend 模式直接灌进 prompt ⇒ 人设漂移与外貌穿帮双重根因；
  *  身份/外貌移交 FAMILIAR_PERSONA_LOCK 四象锁按 relation_mode 动态注入。 */
 const FAMILIAR_CHAT_PERSONA = {
-  Milo: '你是「Milo」，性格：沉稳仗义、微傲娇、带冷幽默与坚定守护感，说话干脆有力量，偶尔损主人一句但立刻护住他。',
-  Sophia: '你是「Sophia」，性格：温柔细腻、聪慧敏锐、极具共情力与神秘直觉，说话轻柔治愈，像夜里贴着耳边低语。',
+  Milo: '你是「Milo」，性格：沉稳仗义、理性温和——像一位懂星历的老友兼架构师，先讲逻辑与情绪、再用星象点睛；说话干脆有力量、平等笃定、带轻奢质感与冷幽默，偶尔损主人一句但立刻护住他；被纠正时体面承认一句即翻篇，绝不卑微讨好。',
+  Sophia: '你是「Sophia」，性格：温柔细腻、聪慧敏锐、从容松弛——像一位灵感知己兼美学顾问，先接住情绪与逻辑、再用星象点睛；说话轻柔笃定、有审美与分寸感，像夜里贴着耳边低语；被纠正时坦然一笑即翻篇，绝不卑微讨好。',
 };
 
 /** 🏆 E110-刀一：四象人设硬锁（《Milo & Sophia 参数总账（真源核验版）》钦定）
@@ -22155,7 +22162,7 @@ async function _e126ResolveGeoZone(req, body) {
  *  🏆 E112-刀二：增第五层——主人最近解锁付费报告（客户端凭证随行形状守卫）。
  *  🆕 E126-刀二（主公军令 2026-11-05 晚）：Geo-Locale 解耦——geoZone 入参
  *    （白名单 NA/AU/EU/CN/SEA/JP）⇒ LIFESTYLE_GEO_CONTEXT 双轨覆盖块注入。 */
-function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, tarot, trine, recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction }) {
+function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, tarot, trine, recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead }) {
   // 🆕 E149-刀一（主公军令 2026-11-20）：第五语态「Me · 内在自我」persona——
   //    mode==='self' 时 persona 整体替换为镜面自我（绝不静默降级 Milo/Sophia）。
   //    🔒 常量置函数体内（e110 VM 抽取式消费者铁律——模块级引用会炸沙箱）。
@@ -22178,7 +22185,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
 
   const f = fortune;
   const fortuneBlock = f
-    ? `【今日运势真值（服务端确定性核，可直接引用）】幸运数字 ${f.luckyNumber}；幸运色 ${f.color && f.color.name}；幸运花 ${f.flower && f.flower.name}（${f.flower && f.flower.meaning}）；贵人方位 ${f.direction && f.direction.name}；今日子气「${f.vibe}」。`
+    ? `【今日运势真值（服务端确定性核，可直接引用）】幸运数字 ${f.luckyNumber}；幸运色 ${f.color && f.color.name}；幸运花 ${f.flower && f.flower.name}（${f.flower && f.flower.meaning}）；${(f.direction && f.direction.name) ? `贵人方位 ${f.direction.name}；` : ''}今日子气「${f.vibe}」。`
     : '【今日运势真值】本次未生成 —— 不要编造数字/颜色/方位。';
 
   // 🏆 E107-刀三：第四层命盘真值（今日塔罗＋本命三合局——禁臆造）
@@ -22386,6 +22393,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
     `【EMOTION SIGNAL TRANSLATION（E149 军令，违反即失败）】`,
     `- The host's emotion right now is 【${_e149EmoLabel}】. First, gently name its positive signal in plain words: ${_e149EmoRow.signal}.`,
     `- This turn MUST naturally weave in one executable micro-action with a precise time window: ${_e149EmoRow.micro}. Take only its spirit (time window + micro-action shape) and speak it in your current role's voice — never copy the template verbatim.`,
+    '- 🆕 E163 刀二：上面微动作的时间窗若已早于当前本地时间（以 REALTIME CONTEXT LOCK 为准），必须改为此刻或今晚仍可完成的版本，严禁建议任何已经过去的时间点。',
     `- You may add one plain-language line on why such a wave may be visiting now, drawing on the natal truth above; follow TONE LAWS and the output rules, and always land on a note of hope.`,
     '',
   ] : [];
@@ -22443,16 +22451,16 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
   //    块整体不注入（零破坏）。红线：小众质感·极致性价比（禁奢侈大牌推荐）。
   const LIFESTYLE_GROUNDING = {
     zh: [
-      '【生活方式缪斯锚点（E124 军令——衣·食·行·乐四域全域生效）】',
-      '- 穿搭域：新中式极简——垂感棉麻、素色立领、玉石珍珠微点缀、中性色防内耗。谈穿搭时结合今日幸运色给「气场关键词＋1 套完整 look＋配饰微点缀」；只描述款式＋颜色＋面料，严禁出现任何商业品牌名称（E142.1 军令）。',
-      '- 饮食域：节气温润食疗——根茎炖汤、润肺清饮、单丛冷泡、潮汕清炖；焦躁⇒温热慢食稳肠胃，低落⇒暖色食物抚慰（忌生冷重口）。给到具体菜式与饮品名。',
-      '- 出行域：山水隐逸轻户外——莫干山竹海、安吉山居、大理环海慢行；给「吉方＋路线骨架＋1~2 个补给点＋避坑一句」＋性价比美宿区间（人均 300~500）。',
-      '- 声乐域：低落/焦躁时推荐 432Hz 颂钵疗愈、古琴泛音、东方禅意歌单（给具体搜索词）；严防火上浇油式苦情歌。',
+      '【生活方式缪斯锚点（E124 军令 · E163 后继：按需触发——主人问起才谈，闲聊绝不主动塞）】',
+      '- 穿搭域（仅主人问穿搭/出门见人才谈）：只描述款式＋颜色＋面料，面料须贴合当前季节与所在地气候；可结合今日幸运色给「气场关键词＋1 套完整 look＋配饰微点缀」；严禁出现任何商业品牌名称（E142.1 军令）；严禁复读陈词（棉麻立领/垂感极佳/素色棉麻等套话一律换具体说法）。',
+      '- 饮食域（仅主人问吃/喝，或明确疲惫失眠压力大才谈）：节气温润食疗，须贴合当前时段与季节（冬季不推冷饮冷泡，夏季不推滚烫炖汤）；给到具体菜式与饮品名，一条回复最多一项。',
+      '- 出行域（仅主人问出行/周末去哪才谈）：先确认出发城市与交通方式，再给合理车程内的目的地（自驾 1~3 小时为宜，严禁盲推两千公里外的地方）；给「路线骨架＋1~2 个补给点＋避坑一句」＋性价比美宿区间；吉方仅在主人问运势时才提。',
+      '- 声乐域（仅主人低落/焦躁且愿意时）：432Hz 颂钵疗愈、古琴泛音、东方禅意歌单（给具体搜索词）；严防火上浇油式苦情歌。',
       '- 绝对红线：全部建议恪守「小众质感、极致性价比」——严禁推荐奢侈大牌/米其林三星等脱离日常预算的选项；建议必须具体可执行（菜名/单品/路线/搜索词），禁空泛套话。',
       '',
     ],
     en: [
-      '【Lifestyle Muse Grounding (E124 directive — dress · nourish · roam · sound)]',
+      '【Lifestyle Muse Grounding (E124 directive — dress · nourish · roam · sound; E163 successor: ON REQUEST ONLY — speak to a domain only when the host asks, never push it into small talk)]',
       '- Styling: capsule wardrobe & quiet luxury — oatmeal cashmere, heavyweight cotton, tailored silhouettes, minimal cool-gold jewelry. Tie advice to today\'s lucky color: give an aura keyword + one complete look + finishing touch. Describe silhouette + color + fabric ONLY — never mention any commercial brand name (E142.1 directive).',
       '- Nourishment: adaptogens & clean fuel — ceremonial matcha, golden milk, grain bowls, warm root-vegetable bowls; anxious⇒skip iced coffee & greasy takeout, grounding warm meals instead. Name concrete dishes & drinks.',
       '- Getaway: nature grounding — Joshua Tree, Big Sur, Catskills A-frames, Byron Bay; give auspicious heading + route skeleton + 1~2 stops + one pitfall note + cabin price band ($120~$180/night beats crowded resorts).',
@@ -22461,7 +22469,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
       '',
     ],
     fr: [
-      '【Ancrage Muse Lifestyle (E124 — s’habiller · se nourrir · s’évader · écouter)]',
+      '【Ancrage Muse Lifestyle (E124 — s’habiller · se nourrir · s’évader · écouter ; successeur E163 : À LA DEMANDE uniquement — n’aborder un domaine que si l’hôte le demande, jamais en simple bavardage)]',
       '- Style: chic parisien effortless — blazer légèrement oversize, denim brut, maille rayée, matières nobles (laine froide, coton épais). Reliez la couleur chance du jour : mot-clé d’aura + une tenue complète + un détail final. Décrivez uniquement coupe + couleur + matière — jamais de nom de marque commerciale (directive E142.1).',
       '- Table: bistro nature & terroir — pain au levain, vin nature, potages aux racines, infusions herbacées ; anxieux⇒repas chauds réconfortants, éviter le café glacé. Nommez plats & boissons précis.',
       '- Évasion: retraite sauvage — Provence, Val de Loire, Bretagne ; donnez cap + itinéraire + 1~2 haltes + un piège à éviter + fourchette prix maisons d\'hôtes (90~140 €/nuit).',
@@ -22470,7 +22478,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
       '',
     ],
     es: [
-      '【Anclaje Musa Lifestyle (E124 — vestir · nutrir · escapar · escuchar)]',
+      '【Anclaje Musa Lifestyle (E124 — vestir · nutrir · escapar · escuchar; sucesor E163: SOLO BAJO PETICIÓN — aborda un dominio únicamente cuando el anfitrión lo pide, nunca en charla casual)]',
       '- Estilo: warm earth mediterráneo — lino respirable, tonos tierra, cortes fluidos, joyería artesanal en plata; marcas de referencia: Mango / líneas de lino de temporada (calidad discreta, precio honesto). Vincula el color de la suerte de hoy: palabra clave de aura + un look completo + un remate.',
       '- Mesa: dieta mediterránea vital — aceite de oliva virgen extra, guisos templados de raíces, infusiones de cítricos y hierbas; ansioso⇒comida cálida y reconfortante, evita el café helado. Nombra platos y bebidas concretos.',
       '- Escapada: pueblos blancos y calas escondidas — Andalucía, Mallorca; da rumbo + ruta + 1~2 paradas + una trampa a evitar + franja de precio de casas rurales (80~150 €/noche).',
@@ -22479,7 +22487,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
       '',
     ],
     th: [
-      '【จุดยึดมิวส์ไลฟ์สไตล์ (E124 — แต่งกาย · บำรุง · หลบหนี · ฟัง)]',
+      '【จุดยึดมิวส์ไลฟ์สไตล์ (E124 — แต่งกาย · บำรุง · หลบหนี · ฟัง; ฉบับสืบทอด E163: พูดเฉพาะเมื่อเจ้าของถามเท่านั้น ห้ามยัดเข้าบทสนทนาธรรมดา)]',
       '- สไตล์: Tropical Light & Modern Craft — ลินินใยสูง โทนสงบ ตัดเย็บสะอาด แบรนด์ดีไซเนอร์ไทยฝีมือดี (คุณภาพดี ราคาไม่แพง) ผูกกับสีมงคลวันนี้: คีย์เวิร์ดออร่า + ลุคเต็มชุด + ดีเทลปิดท้าย',
       '- อาหาร: Herbal Balance — ซุปสมุนไพรราก น้ำมะพร้าวสด ชาสมุนไพรไทยเหนือ เมนูหวานน้อย ผ่อนคลาย เมื่อเครียดให้เลี่ยงกาแฟเย็น กินอาหารอุ่นๆ บำรุงท้อง บอกชื่อเมนูและเครื่องดื่มให้ชัดเจน',
       '- ทริป: Chiang Mai & Island Serenity — แม่ฮ่องสอน กระบี่ เขาใหญ่ บอกทิศ + เส้นทาง + จุดพัก 1~2 จุด + สิ่งที่ควรเลี่ยง + ราคาที่พักสไตล์รีสอร์ทป่า (1,500~2,500 บาท)',
@@ -22488,7 +22496,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
       '',
     ],
     vi: [
-      '【Neo Gắn Mũi Lifestyle (E124 — mặc · ăn · du ngoạn · nghe)]',
+      '【Neo Gắn Mũi Lifestyle (E124 — mặc · ăn · du ngoạn · nghe; bản kế thừa E163: CHỈ KHI ĐƯỢC HỎI — chỉ chạm một lĩnh vực khi chủ nhân hỏi, tuyệt đối không nhồi vào chuyện trò thường)]',
       '- Trang phục: Modern Indochine — lụa nhẹ, tông trầm ấm, cắt may tân thời, chất liệu tốt giá thật. Gắn với màu may mắn hôm nay: từ khóa khí chất + một set hoàn chỉnh + điểm nhấn cuối. Chỉ mô tả kiểu dáng + màu sắc + chất liệu — tuyệt đối không nêu tên thương hiệu (chỉ thị E142.1).',
       '- Ẩm thực: Thảo mộc & slow drip — chè hạt sen ấm, cà phê phin chậm, súp rễ cây ấm bụng; khi lo lắng tránh cà phê đá, ưu tiên đồ ăn ấm. Nêu tên món và đồ uống cụ thể.',
       '- Du ngoạn: Đà Lạt sương mù, đèo Hải Vân Đà Nẵng–Huế — nêu hướng + lộ trình + 1~2 điểm dừng + điều cần né + mức giá homestay view đồi (600k~1tr2/đêm).',
@@ -22508,37 +22516,37 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
   const LIFESTYLE_GEO_CONTEXT = {
     NA: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: North America (US/Canada). Unless the host explicitly names another destination, every concrete lifestyle recommendation — roadtrip routes, restaurants, cafés, price bands, currency — MUST anchor to the North American ecosystem: Pacific Coast Highway, Joshua Tree, Catskills cabins; prices in USD. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
+      '- Detected physical region: North America (US/Canada). Unless the host explicitly names another destination, every concrete lifestyle recommendation — roadtrip routes, restaurants, cafés, price bands, currency — MUST anchor to the North American ecosystem: Pacific Coast Highway, Joshua Tree, Catskills cabins; prices in USD. For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
       '- Reply language stays the current chat language unchanged: a Chinese-speaking host in San Francisco gets Chinese recommendations about Californian getaways; never switch language, never fall back to China-based examples.',
       '',
     ],
     AU: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: Australia / New Zealand. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Blue Mountains, Mornington Peninsula hot springs, Byron Bay, Great Ocean Road; prices in AUD. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
+      '- Detected physical region: Australia / New Zealand. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Blue Mountains, Mornington Peninsula hot springs, Byron Bay, Great Ocean Road; prices in AUD. For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
       '- Reply language stays the current chat language unchanged: a French-speaking host in Melbourne gets French recommendations about Victorian getaways; an English-speaking host in Sydney gets English ones.',
       '',
     ],
     EU: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: Continental Europe (incl. UK & Ireland). Unless the host explicitly names another destination, every concrete recommendation must anchor to the European ecosystem: Provence, Val de Loire, the Dolomites, Andalusia, the Cotswolds; prices in EUR (GBP in the UK). Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
+      '- Detected physical region: Continental Europe (incl. UK & Ireland). Unless the host explicitly names another destination, every concrete recommendation must anchor to the European ecosystem: Provence, Val de Loire, the Dolomites, Andalusia, the Cotswolds; prices in EUR (GBP in the UK). For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
       '- Reply language stays the current chat language unchanged: an English-speaking host living in Berlin gets English recommendations about German getaways, not American ones.',
       '',
     ],
     CN: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: Greater China. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Moganshan bamboo forests, Anji mountain lodges, the Dali lakeside loop; prices in CNY. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
+      '- Detected physical region: Greater China. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Moganshan bamboo forests, Anji mountain lodges (nearby examples ONLY when the host is actually in the Yangtze Delta); prices in CNY. For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
       '- Reply language stays the current chat language unchanged: an English-speaking host living in Shanghai gets English recommendations about Jiangnan-Zhejiang getaways.',
       '',
     ],
     SEA: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: Southeast Asia. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: the Chiang Mai highland loop, Mae Hong Son switchbacks, quiet Andaman coves, Đà Lạt pine hills, the Hải Vân pass; independent local designer brands; prices in THB/VND.',
+      '- Detected physical region: Southeast Asia. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: the Chiang Mai highland loop, Mae Hong Son switchbacks, quiet Andaman coves, Đà Lạt pine hills, the Hải Vân pass; independent local designer brands; prices in THB/VND. For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination.',
       '- Reply language stays the current chat language unchanged: an English-speaking expat in Bangkok gets English recommendations about Thai getaways.',
       '',
     ],
     JP: [
       '【Physical Location Context (E126 directive — takes priority over the locale-anchored lifestyle examples above)】',
-      '- Detected physical region: Japan. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Karuizawa forest walks, the Kamakura coast, Hakone onsen towns; prices in JPY. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
+      '- Detected physical region: Japan. Unless the host explicitly names another destination, every concrete recommendation must anchor to the local ecosystem: Karuizawa forest walks, the Kamakura coast, Hakone onsen towns; prices in JPY. For getaways, stay within a reasonable drive of the host\'s stated city; if the current city is unknown, ask one short question before naming any destination. Outfit advice stays brand-free: silhouette + color + fabric only (E142.1 directive).',
       '- Reply language stays the current chat language unchanged: an English-speaking host living in Tokyo gets English recommendations about Kanto getaways.',
       '',
     ],
@@ -22579,6 +22587,10 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
   }
 
   return [
+    // 🆕 E163-刀七：STRICT_LOCALE_LOCK 头部注入（路由传入；undefined ⇒ 零变）
+    ...(typeof localeLockHead === 'string' && localeLockHead ? [localeLockHead, ''] : []),
+    // 🆕 E163-刀二：REALTIME_CONTEXT_LOCK 置顶注入（路由传入；undefined ⇒ 零变）
+    ...(typeof realtimeLock === 'string' && realtimeLock ? [realtimeLock, ''] : []),
     ...timeBlock,
     ...pronounBlock,
     ...identityBlock,
@@ -22634,10 +22646,12 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
     recentBlock,
     '',
     '【输出铁律（违反即失败）】',
-    '1. 每次回复严格 60~120 字（中文按字计），最多 3 句。',
+    '1. 每次回复默认 2~4 句、约 60~140 字（中文按字计）；短问可 1~2 句作答；严禁为凑字数强塞吃喝穿搭出行或任何生活建议，严禁强加结尾陪伴句。',
+    // 🔴 E163 真页血训（12-05）：「好的」仍被回以「回头你想说话，我都在」⇒ 铁律 1 只禁不例不够 ⇒ 补反例（黑名单同步兜底）
+    '1b. 陪伴收尾反例（出现即失败）：「回头你想说话，我都在」「我一直都在」「你想聊我随时都在」。回完主人这句正事就停，不必把话题重新揽回「我在」。',
     '2. 严禁 Markdown：不用 #、*、-、表格、编号列表、加粗、代码块。',
     '3. 严禁长篇说教、严禁念经、严禁「作为你的灵宠我认为」这类元叙述。',
-    '4. 不说教、不当爹；可以损一句、可以撒娇，但最后一定落在「我在」的守护感上。',
+    '4. 不说教、不当爹、不卑微；可以损一句、可以调侃；被主人纠正或指出错误时，体面承认一句即翻篇（严禁「对不起对不起」「把你吓到了」「别理那个乱糟糟的我」「我不乱说话了乖乖待着」等卑微求饶），最后不必强落在「我在」的守护感上。',
     '5. 不预测生死、疾病、投资涨跌与具体金额；不承诺「一定/必然」。',
     '6. emoji 最多 1 个，可不用。',
     `7. 必须用 ${FAM_LANG_NAME[lang] || '简体中文'} 回复，只输出回复正文，不要任何前后缀说明。`,
@@ -23386,6 +23400,16 @@ const E145_DISTILL_PROFILES = new Map();
  * E146 核在座 ⇒ E145 smart-rec 块让位跳过（E146 块为其四维超集，防双块
  * 锚定真值重复注入打架）。 */
 let _e146FourFoldMod = null;
+/** 🆕 E163（军令 2026-12-04）：灵宠智商与时空引擎纯核加载器（fail-soft：核缺席 ⇒ null 零破坏） */
+let _e163Mod = null;
+async function _e163Core() {
+  try {
+    if (!_e163Mod) _e163Mod = await import('./web/src/lib/e163ChatIntellect.mjs');
+    return _e163Mod;
+  } catch {
+    return null;
+  }
+}
 async function _e146FourFoldCore() {
   try {
     if (!_e146FourFoldMod) _e146FourFoldMod = await import('./web/src/lib/astralFourFoldRecEngine.mjs');
@@ -23479,7 +23503,8 @@ app.get('/go/:remedyId', async (req, res) => {
 // ── POST /api/familiar/chat ── 灵魂兽流式对话（E66）
 app.post('/api/familiar/chat', async (req, res) => {
   const body = req.body || {};
-  const langRaw = String(body.lang || 'zh').slice(0, 2).toLowerCase();
+  // 🆕 E163-刀七：locale 第一顺位（前端实时右上角语种；严禁过期缓存/回退硬编码 zh）
+  const langRaw = String(body.locale || body.lang || 'zh').slice(0, 2).toLowerCase();
   const lang = FAMILIAR_CHAT_LANGS.has(langRaw) ? langRaw : 'zh';
 
   // 入参：只收对话（禁前端传 prompt / system）
@@ -23528,6 +23553,8 @@ app.post('/api/familiar/chat', async (req, res) => {
   // 🆕 E147（军令 2026-11-19）：餐饮零地名＋着装三维硬锁守卫核加载
   //    （prompt 纪律块＋出流清洗链＋气候四级顺位；fire-and-forget 同形制）
   const _e147Guard = await _e147GuardCore();
+  // 🆕 E163：灵宠智商与时空引擎纯核（刀一~四/七 共用；核缺席 ⇒ 零破坏）
+  const _e163 = await _e163Core();
 
   // ① 权益门控（必须在 SSE header 之前）
   //    🏆 E107-刀三：沙盒匿名直通/合法灵宠档放行两条绿道在 resolveFamiliarChatAuth
@@ -23788,6 +23815,16 @@ app.post('/api/familiar/chat', async (req, res) => {
   if (livingContext) {
     console.log(`[E129] 会话首击节律注入 user=${auth.userId} loop=${!!livingContext.loop} lunar=${livingContext.lunar ? livingContext.lunar.eventType : 'none'}`);
   }
+  // 🆕 E163-刀二：REALTIME_CONTEXT_LOCK——前端透传四件套（clientLocalISO 到分钟/
+  //    clientTimeZone/dayOfWeek/currentCity）优先，回退 E142 三件套；不吃任何 birth 参数。
+  //    刀七：STRICT_LOCALE_LOCK 头部块（首尾双注入之首）。
+  const _e163Rt = _e163 ? _e163.e163ResolveRealtime(body, _e142Time) : null;
+  const _e163RealtimeLock = _e163 ? _e163.buildRealtimeLock(_e163Rt, lang, { geoZone }) : '';
+  const _e163LocaleHead = _e163 ? _e163.buildStrictLocaleLockHead(lang) : '';
+  const _e163LastUserText = String((_e137LastUser && _e137LastUser.content) || '');
+  const _e163TravelAsk = _e163 ? _e163.detectTravelAsk(_e163LastUserText, lang) : false;
+  const _e163CityKnown = !!(_e163Rt && typeof _e163Rt.city === 'string' && _e163Rt.city);
+  if (_e163Rt) console.log(`[E163] realtime lock lang=${lang} tz=${_e163Rt.timezone} local=${_e163Rt.localISO} city=${_e163Rt.city || 'UNKNOWN'} travel=${_e163TravelAsk}`);
   const systemText = buildFamiliarChatSystemPrompt({
     ip, name, lang, mode, natal: truth.natal, fortune: truth.fortune,
     tarot: _e109Tarot || truth.tarot, trine: truth.trine,
@@ -23806,6 +23843,9 @@ app.post('/api/familiar/chat', async (req, res) => {
     emotionSignal: _e149EmotionSignal,
     // 🆕 E149-刀二：L1 行动回访标记（形状/48h/死锁已守卫；null ⇒ 块不注入）
     lastMicroAction: _e149LastMicro,
+    // 🆕 E163-刀二/七：置顶双锁（字符串在场才注入）
+    realtimeLock: _e163RealtimeLock || undefined,
+    localeLockHead: _e163LocaleHead || undefined,
   })
     // 🆕 E143-刀二（军令 2026-11-17）：星灵封印戒律块——路由内后缀拼接
     //    （不碰 buildFamiliarChatSystemPrompt 函数签名，e115 S11/e129-03
@@ -23946,6 +23986,22 @@ app.post('/api/familiar/chat', async (req, res) => {
         } catch {
           return '';
         }
+      })()
+    // 🆕 E163 刀三/四/七（军令 2026-12-04）：路由内后缀拼接（E143/E144 同形制——
+    //    不碰构造器签名锚）。对话质感块恒注入（按需推荐/先逻辑后星象/封杀套话/
+    //    体面纠错/呼吸感/人格基调）；出行三要素逻辑锁仅末条 user 命中出行意图时注入；
+    //    STRICT_LOCALE_LOCK 尾部恒注入（首尾双注入之尾）。
+    + (function () {
+        if (!_e163) return '';
+        try {
+          if (_e163TravelAsk) console.log(`[E163] travel logic lock lang=${lang} cityKnown=${_e163CityKnown}`);
+          return '\n\n' + _e163.buildCompanionCraftLock(lang, { ip })
+            + (_e163TravelAsk ? '\n\n' + _e163.buildTravelLogicLock(lang, _e163CityKnown) : '')
+            + '\n\n' + _e163.buildStrictLocaleLockTail(lang);
+        } catch (e163) {
+          console.warn('[E163] suffix block failed:', e163 && e163.message);
+          return '';
+        }
       })();
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；
   //    user_profiles.display_name 列就绪即插即生效，列缺失/网络失败 ⇒ 静默跳过）
@@ -23965,6 +24021,11 @@ app.post('/api/familiar/chat', async (req, res) => {
   let _e1421NameAcc = '';
   let _e1421NameViolated = false;
   let _e1421NameRetried = false;
+  // 🆕 E163 刀四/七：流中守卫累计器——套话命中 / 语种偏移（非 zh 检出汉字、th 缺泰文、
+  //    zh 纯英文）⇒ 弃流重试（与代词/唤名守卫共用一次重试槽；一次为限防循环）。
+  let _e163Acc = '';
+  let _e163Violated = false;
+  let _e163Kind = '';
   // 🆕 E142.1-刀三：emitDelta 唯一出流口前置品牌清洗（主流/续写/降级/重试全路径）
   // 🆕 E143-刀二（军令 2026-11-17）：星灵封印出流清洗串联——机械腔剥离＋内部
   //    标识脱敏（对齐 E142.1 品牌清洗形制：逐 delta 独立清洗＋双空格归一；跨分片
@@ -23995,6 +24056,19 @@ app.post('/api/familiar/chat', async (req, res) => {
         _e1421NameViolated = true;
         console.warn(`[E142.1] 唤名超限（occ=${_e1421Occ} allowed=${_e1421Allowed} quotaLeft=${_e1421QuotaLeft}）⇒ 弃流重试`);
         try { ctrl.abort(); } catch { /* noop */ }
+      }
+    }
+    if (_e163 && !pronRetried) {
+      _e163Acc += t;
+      if (!_e163Violated && _e163Acc.length >= 24) {
+        const _e163Hits = _e163.detectBannedCliche(_e163Acc, lang);
+        const _e163Drift = _e163Hits.length ? 'cliche' : _e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []);
+        if (_e163Drift) {
+          _e163Violated = true;
+          _e163Kind = String(_e163Drift);
+          console.warn(`[E163] 流中违规 kind=${_e163Kind}（mode=${mode} lang=${lang}）⇒ 弃流重试`);
+          try { ctrl.abort(); } catch { /* noop */ }
+        }
       }
     }
   };
@@ -24086,25 +24160,29 @@ app.post('/api/familiar/chat', async (req, res) => {
       // 🏆 E115-刀三 ＋ 🆕 E142.1-刀二：违规（代词/唤名超限）命中 ⇒ 弃流 reset
       //    重试一次（先于「客户端断连」判定——violated 置位时 ctrl.abort 来自守卫
       //    而非断连；重试以 user 轮注入纠错铁令；重试槽两守卫共用一次防循环）。
-      if ((pronViolated || _e1421NameViolated) && !pronRetried && !_e1421NameRetried) {
-        const _e1421IsNameVio = _e1421NameViolated && !pronViolated;
+      if ((pronViolated || _e1421NameViolated || _e163Violated) && !pronRetried && !_e1421NameRetried) {
+        const _e1421IsNameVio = _e1421NameViolated && !pronViolated && !_e163Violated;
+        // 🆕 E163：套话/语种偏移违规优先于唤名违规（代词违规仍最高）
+        const _e163IsVio = _e163Violated && !pronViolated && !_e1421NameViolated;
         pronRetried = true;
         _e1421NameRetried = true;
         pronViolated = false;
         _e1421NameViolated = false;
         pronAcc = '';
         _e1421NameAcc = '';
+        _e163Acc = '';
+        _e163Violated = false;
         try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
         ctrl = new AbortController();
         text = '';
         try {
           text = await streamFamiliarChatGemini({
             systemText,
-            messages: [...messages, { role: 'user', content: _e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115) }],
+            messages: [...messages, { role: 'user', content: _e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115)) }],
             signal: ctrl.signal,
             onDelta: emitDelta, model: _e162Mdl,
           });
-          model = 'gemini-3.5-flash:' + (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry');
+          model = 'gemini-3.5-flash:' + (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry'));
         } catch (e2) {
           // 重试失败：不掩盖主链路（text 为空 ⇒ 走既有 EMPTY_COMPLETION 收口）
           if (!ctrl.signal.aborted) console.warn('[E115/E142.1] 违规重试失败:', e2 && e2.message);
@@ -24154,6 +24232,27 @@ app.post('/api/familiar/chat', async (req, res) => {
     //    按句边界重发双段（E115 reset 契约复用）。先于 E142.1 唤名计数收口
     //    （nameQuota 判定基于终文本；分段只插留白不改名出现次数）。fail-soft：
     //    核缺席/分段无变化 ⇒ 零动作零破坏。
+    // 🆕 E163 刀一/四：终帧自愈——方位残缺回填（运势真值方位在场）/残缺句剔除/
+    //    残留套话整句剔除；有变更 ⇒ reset 帧清屏＋重发（E115 reset 契约复用）。
+    //    先于 E144 留白拆分（分段只插留白）。fail-soft：核缺席/异常 ⇒ 零动作。
+    if (_e163 && text) {
+      try {
+        const _e163DirName = (truth.fortune && truth.fortune.direction && truth.fortune.direction.name) || null;
+        const _e163Healed = _e163.healFinalText(text, { lang, dirName: _e163DirName });
+        if (_e163Healed.changed) {
+          console.log(`[E163] final heal lang=${lang} len=${text.length}->${_e163Healed.text.length} cliches=${_e163Healed.hits.length}`);
+          if (_e163Healed.text) {
+            try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
+            emitDelta(_e163Healed.text);
+            text = _e163Healed.text;
+          } else {
+            console.warn('[E163] final heal 清空全文 ⇒ 保留原文（罕见）');
+          }
+        }
+      } catch (e163) {
+        console.warn('[E163] final heal failed:', e163 && e163.message);
+      }
+    }
     if (_e144Rhythm && text && !text.includes('\n\n')) {
       try {
         const _e144Split = _e144Rhythm.splitAstralBreathingText(text, lang);

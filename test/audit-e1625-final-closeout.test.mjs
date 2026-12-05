@@ -369,12 +369,12 @@ test('E162.5-13 刀六 · 商道 / 挚友年报第三章第四节小标题：六
 /* ═══════ 七 · 链位自保 ═══════ */
 test('E162.5-14 链位自保：入编于 audit-e162-commercial 后、audit-e40-compat 前（e40 恒 len-2；全链 130 段）', () => {
   const segs = String(PKG.scripts['test:astro']).split('&&').map((x) => x.trim()).filter(Boolean);
-  assert.equal(segs.length, 130, `链总段数须为 130（E162.5 入编后 129→130；实为 ${segs.length}）`);   // 🔴 后继化（E162.5 入编）：129→130
+  assert.equal(segs.length, 131, `链总段数须为 130（E162.5 入编后 129→130；实为 ${segs.length}）`);   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
   const i = segs.findIndex((x) => x.includes('audit-e1625-final-closeout'));
   assert.ok(i >= 0, 'e1625 须入编 test:astro');
   assert.ok(segs[i].startsWith('node --test test/audit-e1625-final-closeout.test.mjs'), 'e1625 须独立成段');
   assert.ok(segs[i - 1].includes('audit-e162-commercial'), 'e1625 须紧随 e162 之后');
-  assert.ok(segs[i + 1].includes('audit-e40-compat'), 'e1625 后继为 e40');
+  assert.ok(segs[i + 1].includes('audit-e163-chat-intellect') && segs[i + 2].includes('audit-e40-compat'), 'e1625 后继为 e163 再 e40（🔴 后继化 E163 入编）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat'), 'e40-compat 恒 len-2 被破');
   assert.ok(segs[segs.length - 1].includes('audit_v492_peak_window'), 'python 终段恒 len-1 被破');
 });

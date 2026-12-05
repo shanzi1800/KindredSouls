@@ -205,7 +205,7 @@ test('E138-09 军规链段数：package.json test:astro 全链 106 段（e138 �
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 130, `军规链段数须 106（E138 入编后 105→106；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
+  assert.equal(segs.length, 131, `军规链段数须 106（E138 入编后 105→106；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
   const joined = segs.join(' && ');
   const iE137 = joined.indexOf('audit-e137-astro-seasonal-wellness');
   const iE138 = joined.indexOf('audit-e138-tester-vip-funnel-sandbox');

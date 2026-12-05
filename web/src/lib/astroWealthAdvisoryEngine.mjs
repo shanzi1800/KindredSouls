@@ -46,8 +46,9 @@ export const WEALTH_ELEMENTS = Object.freeze(['fire', 'earth', 'air', 'water', '
 export const WEALTH_CHATQ1_TEXTS = Object.freeze([
   '💰 今日财富节奏校准',
   "💰 Today's Wealth Rhythm",
-  '💰 Rythme financier du jour',
-  '💰 Ritmo de abundancia de hoy',
+  // ✦ E163-刀七：fr/es 改军令六语权威字典逐字（与 locales familiar.chatQ1 逐字同源）
+  '💰 Rythme de Prospérité du Jour',
+  '💰 Ritmo de Prosperidad Hoy',
   '💰 ปรับจังหวะการเงินวันนี้',
   '💰 Hiệu Chỉnh Nhịp Tài Lộc Hôm Nay',
 ]);

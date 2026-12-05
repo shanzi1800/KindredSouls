@@ -75,6 +75,8 @@ import { extractUserNameIntent, readUserNameProfile, writeUserNameProfile, prepe
 //    时间/服务器 UTC」病灶③；fail-soft：构造异常 ⇒ 不传 ⇒ 现行为零破坏）。
 // @ts-ignore —— clientTimeContext.mjs 纯 JS 逻辑核（形状由 E142 闸门守备）
 import { buildClientTimeContext } from '../lib/clientTimeContext.mjs';
+// @ts-ignore —— e163ChatIntellect.mjs 纯 JS 逻辑核（E163 闸门守备）
+import { buildClientRealtime, readActiveCity } from '../lib/e163ChatIntellect.mjs';
 // 🆕 E143-刀一/刀三（军令 2026-11-17）：灵犀共生状态机＋显式记忆星光微标纯核
 //    （bondLevel 三档/resonanceScore 0-100/六语自容字典；微标三触发去重＋
 //    后台 ks_astral_resonance_log 共振日志零 PII——军令模块一）
@@ -800,8 +802,15 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       try {
         clientTimeContext = buildClientTimeContext(undefined, timezone, lang);
       } catch { clientTimeContext = undefined; }
+      // 🆕 E163-刀二/刀七（主公军令 2026-12-04）：请求体实时携带当前右上角 locale（严禁过期缓存/回退硬编码 zh）
+      //    ＋ REALTIME_CONTEXT_LOCK 四件套（clientLocalISO 到分钟 / clientTimeZone / dayOfWeek / currentCity——
+      //    活跃城市读 localStorage.ks_active_city，未知标 UNKNOWN，严禁把出生城市当常驻地）。每轮重算。
+      let e163Realtime: { clientLocalISO: string; clientTimeZone: string; dayOfWeek: string; currentCity: string } | undefined;
+      try { e163Realtime = buildClientRealtime(new Date(), timezone, readActiveCity((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null)); } catch { e163Realtime = undefined; }
       const body = {
         lang,
+        locale: lang,
+        ...(e163Realtime || {}),
         relationMode,
         name,
         // 🆕 E129-刀三：会话首击标志（服务端 sessionOpen===true 严格判定 ⇒ 主动

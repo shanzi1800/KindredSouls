@@ -970,7 +970,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
     else setReportText(null);
     setE161ReportFailed(null);
     setE158Active('none'); // ✦ E162-刀二：切坐标 ⇒ 一律折叠
-    if (sessionSceneUnlocked(sessionStorage, e156Scene)) { setShowPaywall(false); if (!e161RestoreOnce()) triggerInsight(); } // 🤝 E161-刀三：已解锁场景优先本地归档回填（零请求）
+    if (sessionUnlocked) { setShowPaywall(false); if (!e161RestoreOnce()) triggerInsight(); } // 🤝 E161-刀三：已解锁场景优先本地归档回填（零请求）；✦ E163-刀五①：会话级｜账号级 once｜会员三源合一
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e156Scene]);
   const [tarotLine, setTarotLine] = useState<string | null>(null);
@@ -998,7 +998,18 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //   切商道付讫回场首帧算出 false（商道尚未入名单），付讫效应写名单后 setSessionUnlocked(true) 值不变
   //   ⇒ memo 永不重算 ⇒ 付费墙常驻（「付两次才解锁」）。直读零 memo ⇒ 名单一写即生效。
   void sessionUnlockedTick;
+  // ✦ E163-刀五①（主公军令 2026-12-04）：非会员 single_report $4.99 / 三场景包 $9.99 按盘持久化桥——
+  //   账号级权益（服务端 user_id+pairFingerprint+scene 落库：compatibility_once_charts / resonance_bundle_pairs）
+  //   命中「当前双人坐标＋当前场景」⇒ 新浏览器/新会话/重登一律免墙，直击 E160 永久缓存；
+  //   E162 默认折叠「展开重温」零变（冷启动 e158Active='none'，自动出稿不改折叠态）。
+  const e163AccountOnceOwned = (() => {
+    try {
+      if (!paidPlansLocal) return false;
+      return accountSceneEntitled(paidPlansLocal, 'once', e156Scene, { comboSig: compatComboSigOf(d1, d2, t1, t2, c1, c2) || undefined });
+    } catch { return false; }
+  })();
   const sessionUnlocked = (() => { void sessionUnlockedTick; try { return sessionSceneUnlocked(sessionStorage, e156Scene); } catch { return false; } })()
+    || e163AccountOnceOwned // ✦ E163-刀五①：账号级 once 按盘持久化桥
     // ✦ E162.5（主公军令 2026-12-03 · 真页 Y 段实锤）：会员档（VIP 年卡 / 全站月卡）⇒ 当次会话视作已解锁——
     //   付费墙明牌「任意双人 × 三场景单次深报」＋服务端 e162ReportAccess 会员分支早已放行；旧写法只认会话存储
     //   ⇒ 会员新会话恒见 $4.99 墙，点击「解锁」更会在 live 下真实下单（create-checkout 旧 planHasAccess 不识新 SKU）。
@@ -1510,6 +1521,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           compatibility_once: planMap.compatibility_once, compatibility_once_charts: planMap.compatibility_once_charts,
           compatibility_monthly_report: planMap.compatibility_monthly_report, compatibility_monthly_scenes: planMap.compatibility_monthly_scenes,
           compatibility_yearly_report: planMap.compatibility_yearly_report, compatibility_yearly_scenes: planMap.compatibility_yearly_scenes,
+          resonance_bundle_pairs: planMap.resonance_bundle_pairs, // ✦ E163-刀五①：三场景包名单随镜像透传
         };
         const _e159ComboSig = compatComboSigOf(d1, d2, t1, t2, c1, c2) || undefined;
         if (accountSceneEntitled(_e159CompatOnly, 'once', e156Scene, { comboSig: _e159ComboSig })) return true;
@@ -1632,6 +1644,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           compatibility_once: planMap.compatibility_once, compatibility_once_charts: planMap.compatibility_once_charts,
           compatibility_monthly_report: planMap.compatibility_monthly_report, compatibility_monthly_scenes: planMap.compatibility_monthly_scenes,
           compatibility_yearly_report: planMap.compatibility_yearly_report, compatibility_yearly_scenes: planMap.compatibility_yearly_scenes,
+          resonance_bundle_pairs: planMap.resonance_bundle_pairs, // ✦ E163-刀五①：三场景包名单随镜像透传
         };
         const _e159ComboSig = compatComboSigOf(d1, d2, t1, t2, c1, c2) || undefined;
         if (accountSceneEntitled(_e159CompatOnly, 'once', e156Scene, { comboSig: _e159ComboSig })) return true;

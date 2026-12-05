@@ -65,6 +65,8 @@ test('A2 军令定稿表 zh 锚逐字（一见如故主标＋坐标副标＋CTA�
   assert.equal(zh.input.start, '定位我的坐标', '主 CTA 须军令逐字');
   assert.equal(zh.familiar.chatQ1, '💰 今日财富节奏校准', '快捷词 1 须军令逐字');
   assert.equal(zh.familiar.chatQ3, '🔮 今日坐标与心境校准', '快捷词 2 须军令逐字');
+  // 🔴 后继化（E163-刀七）：占位符改军令权威字典逐字（六语 1:1）
+  assert.equal(zh.familiar.chatPlaceholder, '把心里的话说给我听…', '占位符须军令逐字');
   const en = loc('en');
   assert.equal(en.input.title, 'Born When. Born Where. Known Everywhere.', 'en Hero 主标须军令逐字');
   assert.equal(en.input.start, 'Locate My Coordinates', 'en CTA 须军令逐字');
@@ -246,8 +248,8 @@ test('G1 链位：e151 居 e150 后 e40-compat 前＋全链 120 段＋node-only 
   const script = pkg.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 130, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130
-  assert.equal(segs.length, 129, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129
+  assert.equal(all.length, 131, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
+  assert.equal(segs.length, 130, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129   // 🔴 后继化（E163 入编）：node-only 129→130
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i150 = names.indexOf('audit-e150-refresh-amnesia-gate');

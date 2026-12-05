@@ -389,8 +389,9 @@ test('E142.1-锁C3 服务端三重熔断锚：IDENTITY 唤名铁律＋deltaGuard
   // ② deltaGuard 流中唤名守卫（单条 ≤1 次；配额尽 ⇒ 0 次）
   assert.ok(SERVER.includes('const _e1421Allowed = _e1421QuotaLeft > 0 ? 1 : 0;'), '流中守卫须按配额定上限');
   assert.ok(SERVER.includes('_e1421NameViolated = true;'), '超限须置违规位（弃流重试）');
-  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry');"),
-    '重试槽合并须留痕 name-retry/pronoun-retry');
+  // 🆕 E163 后继化：E163 套话/语种偏移违规并入同一槽（e163-<kind>-retry 标签；name/pronoun 留痕不变）
+  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry'));"),
+    '重试槽合并须留痕 name-retry/pronoun-retry（E163 三闸合并形）');
   // ③ done 帧权威计数回传（客户端向上同步）
   assert.ok(SERVER.includes('nameQuota: _e1421DoneQuota'), 'done 帧须随行 nameQuota');
   assert.ok(SERVER.includes('E1421_NAME_LIMIT = 2'), '服务端限额常量=2');
