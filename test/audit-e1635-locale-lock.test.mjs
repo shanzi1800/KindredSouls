@@ -323,3 +323,32 @@ test('E163.5-17 链位自保：入编于 audit-e163-chat-intellect 后、audit-e
   const nodeOnly = segs.filter((s) => s.startsWith('node --test'));
   assert.equal(nodeOnly.length, 131, `node --test 段须 131（E163.5 入编后 node-only 130→131；实得 ${nodeOnly.length}）`);
 });
+
+/* ═══ E163.5-18 补刀（12-05 真页血训）：流式分片留白归一须保词边界 ═══ */
+test('E163.5-18 补刀：灵宠对话流分片留白归一保词边界（空格分隔语种词间空格不被逐片 trim 吃掉；CJK/泰语零变）', async () => {
+  const vm = await import('node:vm');
+  const RA = await import('../web/src/lib/astralRhythmAction.mjs');
+  const i = SERVER.indexOf('function _e144BreathingSplitSync(mod, t)');
+  assert.ok(i > 0, '流中留白归一包装函数在位');
+  const src = SERVER.slice(i, SERVER.indexOf('\n}\n', i) + 3);
+  const ctx = { mod: RA }; vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.f = _e144BreathingSplitSync;', ctx);
+  const f = ctx.f;
+  const join = (chunks, m) => chunks.map((c) => f(m, c)).join('');
+  // ① 英文按词分片 ⇒ 拼回逐字保空格（此前实锤 "Today'sPriestesscardsaystheanswer"）
+  const en = ['Today', "'s", ' Priestess', ' card', ' says', ' the', ' answer', ' is', ' inside', ' you.', ' What', "'s", ' on', ' your', ' mind', ' today', '?'];
+  assert.equal(join(en, RA), "Today's Priestess card says the answer is inside you. What's on your mind today?", 'en 词边界保真');
+  // ② 尾空白分片同样是词边界
+  assert.equal(join(['Trust ', 'the ', 'first ', 'instinct.'], RA), 'Trust the first instinct.', '尾空白补回');
+  // ③ 归一本体不变：\r\n 归一＋3+ 换行收敛＋连续空白收敛
+  assert.equal(f(RA, 'hello\r\nworld'), 'hello\nworld', '\\r 清除');
+  assert.equal(f(RA, 'a\n\n\n\nb'), 'a\n\nb', '3+ 换行收敛');
+  assert.equal(f(RA, '  edge  '), ' edge ', '连续首尾空白收敛为单词边界空格');
+  assert.equal(f(RA, '   '), ' ', '纯空白分片收敛为单空格（不丢词边界）');
+  // ④ 中/泰分片（无首尾空白）字节级零变；核缺席 ⇒ 透传
+  assert.equal(f(RA, '，我'), '，我');
+  assert.equal(f(RA, 'คืนนี้'), 'คืนนี้');
+  assert.equal(f(null, ' the'), ' the', '核缺席透传');
+  assert.equal(f(RA, null), '', 'null fail-soft');
+  assert.equal(typeof f(RA, 'x'), 'string');
+});

@@ -23615,7 +23615,16 @@ async function _e147GuardCore() {
  *  ——emitDelta 唯一挂点消费（E143 出流清洗同形制） */
 function _e144BreathingSplitSync(mod, t) {
   try {
-    return (mod && typeof mod.normalizeAstralBreathingChunk === 'function') ? mod.normalizeAstralBreathingChunk(t) : t;
+    const raw = String(t == null ? '' : t);
+    const out = (mod && typeof mod.normalizeAstralBreathingChunk === 'function') ? mod.normalizeAstralBreathingChunk(raw) : raw;
+    if (typeof out !== 'string' || out === raw) return out;
+    // 🔴 后继化（E163.5 真页血训 2026-12-05）：流式分片首/尾空白＝词边界（上游按词分片 " the" / " answer"）⇒
+    //    E144 逐片 trim 会吃掉空格分隔语种（en/fr/es/vi）的词间空格（真页实锤 "Priestesscardsaystheanswer"）⇒ 归一后补回；
+    //    连续空白收敛为单空格；CJK/泰语分片本无空白 ⇒ 不补，字节级零变。
+    let o = out;
+    if (/^[ \t]/.test(raw) && !/^[ \t\n]/.test(o)) o = ' ' + o;
+    if (/[ \t]$/.test(raw) && !/[ \t\n]$/.test(o)) o = o + ' ';
+    return o;
   } catch {
     return t;
   }

@@ -568,6 +568,7 @@ async function lockAndChat(email, lang, tier, label, mode) {
     check(`${tg} 第 ${i + 1} 轮纯${E1635.E1635_LANG_SELF[lang]}（零汉字${lang === 'th' ? '' : '零泰文'}）`, a.length >= 6 && foreign.every((re) => count(a, re) === 0), a.slice(0, 90));
     if (lang === 'th') check(`${tg} 第 ${i + 1} 轮泰文为主体（泰文字符＞拉丁字母×2）`, count(a, THAI) > count(a, /[A-Za-z]/g) * 2 + 4, `th=${count(a, THAI)} latin=${count(a, /[A-Za-z]/g)}`);
     else check(`${tg} 第 ${i + 1} 轮英文为主体（拉丁词≥6）`, count(a, LATIN_WORD) >= 6, `words=${count(a, LATIN_WORD)}`);
+    if (lang === 'en') check(`${tg} 第 ${i + 1} 轮词间空格保真（空格数≥字符数/8；E163.5 补刀前实锤词粘连）`, count(a, / /g) >= Math.max(4, a.length / 8), `spaces=${count(a, / /g)} len=${a.length}`);
     shot(`e1635-${label}-${lang}-turn${i + 1}.png`);
   }
   const mEnd = await me(sess);
