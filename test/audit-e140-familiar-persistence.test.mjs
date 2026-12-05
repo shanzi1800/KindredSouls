@@ -105,7 +105,7 @@ test('E140-02 刷新持久化：档跨 reload 存续＋带路整页导航＋权�
   assert.ok(seg.includes("window.location.href = '/'"), '带路须整页导航回首页（禁 history.back）');
   assert.ok(seg.includes("sessionStorage.setItem('ks_open_familiar_chat', '1')"), '带路须落开舱意图标记');
   // ④ E106-刀三熔断锚：认领档在场即 paidOk（沙盒演练态正常渲染灵宠与对话舱）
-  assert.ok(HOME.includes('readFamiliarRecord(famStore, FAMILIAR_LS_KEY)'), 'E106 熔断（档在场＝付费证明）须保持');
+  assert.ok(!HOME.includes('readFamiliarRecord(famStore, FAMILIAR_LS_KEY)') && HOME.includes('e1635FetchAccount(session.access_token'), 'E106 熔断道须退役（🔴 后继化 E163.5 刀二：档在场≠付费证明，门禁真源＝/api/me hasPaidEntitlement）');
   // ⑤ 首页零后端灵宠水合（认领档本地唯一真源——无空值覆写通道）
   const iHome = HOME.indexOf('/api/sandbox/status');
   assert.ok(iHome > -1, '沙箱态探测须在');
@@ -230,8 +230,8 @@ test('E140-07 链位：e140 居 e139 后 e40-compat 前＋全链 108 段＋dist 
   const script = PKG.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 131, '全链总段须 114（E147 插链后继化；含 python 链尾）');   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
-  assert.equal(segs.length, 130, 'node --test 段须 114（E147 插链后继化）');   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130
+  assert.equal(all.length, 132, '全链总段须 114（E147 插链后继化；含 python 链尾）');   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
+  assert.equal(segs.length, 131, 'node --test 段须 114（E147 插链后继化）');   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i139 = names.indexOf('audit-e139-astro-wealth-advisory');

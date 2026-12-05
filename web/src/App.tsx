@@ -31,6 +31,13 @@ import { CitySearchInput } from './components/CitySearchInput';
 import type { CityRecord } from './hooks/useCitySearch';
 import { supabase } from './lib/supabase';
 import { SUPABASE_REST_URL } from './lib/supabase';
+import { e1635PreRenderSync, e1635ClearAccountSnapshot, useE1635Lock } from './lib/e1635AccountSync'; // 🔒 E163.5 刀二
+import { e1635Text } from './lib/e1635LocaleLock.mjs'; // 🔒 E163.5 刀三
+import E1635PrepayNotice from './components/E1635PrepayNotice'; // 🔒 E163.5 刀二：付费前明示
+// 🔒 E163.5 刀二（主公军令 2026-12-05）：锁定语种首帧前校准（快照＋本会话账号双验 ⇒ 任何子组件读 ?lang= 之前对齐）
+e1635PreRenderSync();
+/** 🔒 E163.5 刀一：create-checkout 请求体首付语种（当前 UI 语种；后续 Object.assign 分支不覆盖该键） */
+const e1635LocaleBody = () => ({ locale: String((typeof document !== 'undefined' && document.documentElement.lang) || 'en').slice(0, 2).toLowerCase() });
 // 🤝 E159-刀一：三场景权益纯逻辑核（会话解锁/购买场景/归档槽位/账号级镜像判定）
 import { sessionSceneUnlocked, markSessionSceneUnlocked, markSessionBundleUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from './lib/compatSceneEntitlement.mjs';
 // @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
@@ -281,7 +288,7 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
         // 💳 E148-刀三：tarot_daily_once 付讫按盘落库 —— 单人盘签名随收银请求上送
         //   （E131 同通道；铸签读模块级镜像 _e148LastForm——与 TarotDailyCard 查看请求
         //    同源同签：镜像值即该卡 props 真源，防付讫后 402 死锁）
-        body: JSON.stringify(Object.assign((plan === 'compatibility_once' || plan === 'resonance_bundle_3')
+        body: JSON.stringify(Object.assign(e1635LocaleBody(), (plan === 'compatibility_once' || plan === 'resonance_bundle_3')
           ? Object.assign({ plan }, (() => { const c = compatComboSigOf(_e148LastForm.d1, _e148LastForm.d2, _e148LastForm.t1, _e148LastForm.t2, _e148LastForm.c1, _e148LastForm.c2); return c ? { combo_sig: c } : {}; })())
           : plan === 'tarot_daily_once'
           ? Object.assign({ plan }, (() => { const f = _e148LastForm; const s = f.c1 ? wealthChartSigOf(f.d1, f.t1 || '12:00', f.c1.lat, f.c1.lon, f.c1.tz) : ''; return s ? { chart_sig: s } : {}; })())
@@ -548,7 +555,17 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     onSubmit(d1, d2, { t1, c1, t2, c2 }, { scene, nameA: name1, nameB: name2 });
   };
 
-  const toggleModal = () => setModalOpen(v => !v);
+  // 🔒 E163.5 刀二（主公军令 2026-12-05）：账号语种永久锁 —— 登录态驱动校准＋锁定态胶囊（🔒 中文）＋轻提示气泡
+  const e1635Locked = useE1635Lock();
+  const [e1635TipOpen, setE1635TipOpen] = useState(false);
+  useEffect(() => {
+    if (!e1635TipOpen) return;
+    const t = window.setTimeout(() => setE1635TipOpen(false), 7000);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setE1635TipOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey); };
+  }, [e1635TipOpen]);
+  const toggleModal = () => setModalOpen(v => (e1635Locked ? false : !v)); // 🔒 E163.5 刀二：已锁账号禁开语种弹窗（含程序化点击）
 
   const handleModeSelect = (selectedMode: 'compatibility' | 'wealth') => {
     setMode(selectedMode);
@@ -561,6 +578,26 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
       <div className="page input-page">
         <CelestialBackground />
         <button className="lang-switch" onClick={toggleModal}>🌐 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</button>
+        {/* 🔒 E163.5 刀二：锁定态胶囊 —— 与原胶囊同盒（sizer 复刻原文宽 ⇒ 容器基线零偏移）；点击弹极简暗金气泡，禁切换 */}
+        {e1635Locked && (
+          <button
+            type="button"
+            className="lang-switch lang-switch-locked"
+            data-testid="e1635-lang-locked"
+            aria-disabled="true"
+            aria-label={e1635Text('locale_locked_badge', e1635Locked)}
+            onClick={() => setE1635TipOpen((v) => !v)}
+          >
+            <span className="lang-switch-sizer" aria-hidden="true">🌐 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
+            <span className="lang-switch-lockface">🔒 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
+          </button>
+        )}
+        {e1635Locked && e1635TipOpen && (
+          <div className="ks-e1635-lock-tip" data-testid="e1635-lock-tooltip" role="status">
+            <div className="ks-e1635-lock-tip-badge">🔒 {e1635Text('locale_locked_badge', e1635Locked)}</div>
+            <div className="ks-e1635-lock-tip-text">{e1635Text('locale_locked_tooltip', e1635Locked)}</div>
+          </div>
+        )}
         {modalOpen && <LangModal open={modalOpen} onClose={() => setModalOpen(false)} />}
         {showModeModal && (
           <div className="mode-modal-overlay" onClick={() => setShowModeModal(false)}>
@@ -2164,6 +2201,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   //    与付费墙态微控件同一清场清单（本地会话键/归档槽/灵宠档＋服务端 reset-purchase：月报/年报/单次/今日塔罗＋名单）。
   const sandboxResetAll = async () => {
     resetSandboxSession();
+    e1635ClearAccountSnapshot(); // 🔒 E163.5 刀二：沙盒复位同步清账号语种锁快照（服务端锁行由 reset-purchase 清）
     try { sessionStorage.removeItem(ROMANCE_SESSION_UNLOCK_KEY); } catch (_) { /* noop */ }
     try { clearSessionScenes(sessionStorage); } catch (_) { /* noop */ }
     try { localStorage.removeItem(FAMILIAR_LS_KEY); } catch (_) { /* noop */ }
@@ -2238,6 +2276,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
             padding: '20px 0',
           }}>
             <PaywallCard lang={lang} loading={loading} activePlan={activePurchasePlan} onPurchase={handlePurchase} scene={e156Scene} />
+            <E1635PrepayNotice lang={lang} /> {/* 🔒 E163.5 刀二：付费前明示（语种永久锁预告，支付按钮下方） */}
           </div>
           {/* 🧪 E138-刀三（主公军令 2026-11-13）：「🔄 重置沙盒演练」白名单专属微控件 ——
               仅 testerMode（服务端 tester-status 真值）时渲染；普通用户 DOM 零渲染零泄漏。
@@ -2248,6 +2287,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
               data-testid="sandbox-tester-reset"
               onClick={async () => {
                 resetSandboxSession();
+                e1635ClearAccountSnapshot(); // 🔒 E163.5 刀二：沙盒复位同步清账号语种锁快照
                 try { sessionStorage.removeItem(ROMANCE_SESSION_UNLOCK_KEY); } catch (_) { /* noop */ }
                 try { clearSessionScenes(sessionStorage); } catch (_) { /* noop */ } // 🤝 E159-刀一: 场景解锁键/购买场景键一并清
                 // 🏆 E140（主公军令 2026-11-15）: 重置联动清灵宠档 —— 「本轮演练灵宠

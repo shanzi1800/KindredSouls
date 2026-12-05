@@ -291,7 +291,7 @@ test('E115 S8 链位自保：e115 入编（e114 后、e40-compat 前；全链 91
   assert.ok(i114 < i115 && i115 < iCap, 'E115 须按序排在 e114 之后、收口位之前（E 版本序铁律）');
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);
   assert.equal(iPy, segs.length - 1, 'python 峰值审计须恒为链尾');
-  assert.equal(segs.length, 131, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
+  assert.equal(segs.length, 132, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
   // i18n familiar 段键数基准：59 键不变（E115 服务端确定性推导，零新键）
   for (const l of LANGS) {
     const o = JSON.parse(read(`web/src/i18n/locales/${l}.json`));

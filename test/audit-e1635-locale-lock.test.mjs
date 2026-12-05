@@ -1,0 +1,325 @@
+/**
+ * audit-e1635-locale-lock.test.mjs —— E163.5 账号级首次付费语种永久锁 × 未付费严禁显灵宠/对话框门禁 × 6 语种权威字典
+ * （主公军令 2026-12-05）
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 四刀守备：
+ *   刀一  SQL 迁移（user_locale_locks，RLS 仅本人 SELECT）＋首付 Write-Once 落锁（webhook/沙盒同键 metadata.locale）
+ *        ＋ /api/me（hasPaidEntitlement / lockedLocale）＋灵宠接口 403 硬门禁（封 sandbox_green / familiar_proof）
+ *        ＋语种强制覆写中间件＋reset-purchase 清锁
+ *   刀二  前端门禁联动（首页灵宠只认 /api/me）＋付费前明示条＋锁定态胶囊/气泡＋沙盒复位清快照＋退款政策六语条款
+ *   刀三  权威字典三键六语（{lang} 代入语种原生名称）＋泰语受控换行
+ *   刀四  本闸门入编（全链 132 段；e1635 位于 audit-e163 后、audit-e40 前）
+ * 🔴 链位自保：入编于 audit-e163-chat-intellect 后、audit-e40-compat 前（e40 恒 len-2；全链 131→132 段）。
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const SERVER = read('server.js');
+const APP = read('web/src/App.tsx');
+const CSS = read('web/src/App.css');
+const HOME = read('web/src/components/FamiliarHomeCard.tsx');
+const WEALTH = read('web/src/pages/WealthReportPage.tsx');
+const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
+const NOTICE = read('web/src/components/E1635PrepayNotice.tsx');
+const SYNC = read('web/src/lib/e1635AccountSync.ts');
+const SQL = read('db/e1635_account_locale_lock.sql');
+const PKG = JSON.parse(read('package.json'));
+const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
+
+const L = await import('../web/src/lib/e1635LocaleLock.mjs');
+const SB = await import('../lib/sandboxPayment.mjs');
+const LEGAL = await import('../web/src/i18n/legalTerms.mjs');
+
+test('E163.5-1 刀三：权威字典三键六语逐语在位，{lang} 代入语种原生名称', () => {
+  for (const key of ['locale_lock_prepay_notice', 'locale_locked_tooltip', 'locale_locked_badge']) {
+    for (const lang of LANGS) {
+      const txt = L.E1635_I18N[key][lang];
+      assert.ok(typeof txt === 'string' && txt.trim().length > 0, `${key}[${lang}] 须非空`);
+      if (key !== 'locale_locked_badge') assert.ok(txt.includes('{lang}'), `${key}[${lang}] 须含 {lang} 占位符`);
+      assert.equal(/[\u4e00-\u9fff]/.test(txt) && lang !== 'zh', false, `${key}[${lang}] 不得混入中文`);
+    }
+  }
+  assert.deepEqual(L.E1635_LANG_SELF, { zh: '中文', en: 'English', fr: 'Français', es: 'Español', th: 'ไทย', vi: 'Tiếng Việt' }, '语种原生名称逐字');
+  for (const lang of LANGS) {
+    const out = L.e1635Text('locale_lock_prepay_notice', lang);
+    assert.ok(out.includes(L.E1635_LANG_SELF[lang]) && !out.includes('{lang}'), `${lang} 取词须代入原生名称且零残留占位符`);
+  }
+  assert.equal(L.e1635Text('locale_locked_badge', 'zh'), '语种已永久锁定');
+  assert.equal(L.e1635Text('locale_locked_badge', 'en'), 'Language Locked');
+  assert.equal(L.e1635Text('locale_locked_badge', 'xx'), 'Language Locked', '非法语种回退 en');
+  assert.equal(L.e1635Text('nope', 'zh'), '');
+});
+
+test('E163.5-2 语种归一：仅收六语两位小写', () => {
+  assert.equal(L.e1635NormLocale(' ZH '), 'zh');
+  assert.equal(L.e1635NormLocale('th-TH'), 'th');
+  assert.equal(L.e1635NormLocale('pt'), '');
+  assert.equal(L.e1635NormLocale(''), '');
+  assert.equal(L.e1635NormLocale(null), '');
+  assert.equal(L.e1635NormLocale(42), '');
+});
+
+test('E163.5-3 刀一：hasPaidEntitlement —— 新四档 SKU / 按盘 once 名单 / 历史权益位全认，纯免费与过期位不认', () => {
+  const now = new Date('2026-12-05T12:00:00Z');
+  const yes = [
+    { kindred_vip_annual: true },
+    { kindred_pass_monthly: true, kindred_pass_monthly_expires_at: '2027-01-04T00:00:00Z' },
+    { single_report: true },
+    { resonance_bundle_3: true },
+    { resonance_bundle_pairs: [{ sig: 'a|b' }] },
+    { wealth_once_charts: ['1990-01-01|12:00|x'] },
+    { compatibility_once_charts: ['a#romance'] },
+    { tarot_daily_once_charts: ['k'] },
+    { wealth_once: true }, { compatibility_once: true },
+    { wealth_monthly_report: true }, { wealth_yearly_report: true },
+    { all_pass_yearly: true, all_pass_expires_at: '2027-06-01T00:00:00Z' },
+    { star_monthly_vip: true, star_monthly_wealth_allowance: 3, star_monthly_wealth_used: 1 },
+  ];
+  for (const p of yes) assert.equal(L.e1635HasPaidEntitlement(p, now), true, `应认付费：${JSON.stringify(p)}`);
+  const no = [
+    {}, null, undefined,
+    { kindred_pass_monthly: true, kindred_pass_monthly_expires_at: '2026-01-01T00:00:00Z' },
+    { kindred_vip_annual: false },
+    { wealth_once_charts: [] }, { resonance_bundle_pairs: [] },
+    { all_pass_yearly: true, all_pass_expires_at: '2026-01-01T00:00:00Z' },
+    { star_monthly_vip: true, star_monthly_wealth_allowance: 2, star_monthly_wealth_used: 2 },
+    { some_unknown_flag: true },
+  ];
+  for (const p of no) assert.equal(L.e1635HasPaidEntitlement(p, now), false, `不应认付费：${JSON.stringify(p)}`);
+});
+
+test('E163.5-4 刀一：内存栈 Write-Once —— 首付落锁、复购/升档永不覆盖、重置可清', async () => {
+  const st = L.createLocaleLockStore({ memory: true });
+  assert.equal((await st.read('u1')).lock, null, '未付费无锁');
+  const a = await st.writeOnce('u1', 'zh', 'resonance_bundle_3');
+  assert.equal(a.written, true);
+  assert.equal((await st.read('u1')).lock.lockedLocale, 'zh');
+  assert.equal((await st.read('u1')).lock.firstOrderSku, 'resonance_bundle_3');
+  const b = await st.writeOnce('u1', 'en', 'kindred_vip_annual');
+  assert.equal(b.written, false, '已锁永不覆盖');
+  assert.equal((await st.read('u1')).lock.lockedLocale, 'zh', '仍为首付语种');
+  const c = await st.writeOnce('u2', 'pt', 'single_report');
+  assert.equal(c.written, false, '非法语种不落锁');
+  assert.equal((await st.read('u2')).lock, null);
+  await st.clear('u1');
+  assert.equal((await st.read('u1')).lock, null, '沙盒重置清锁');
+});
+
+test('E163.5-5 刀一：REST 栈 —— POST resolution=ignore-duplicates（ON CONFLICT DO NOTHING）/ 409 保留 / 表缺席 unavailable', async () => {
+  const calls = [];
+  let next = { status: 201, body: null };
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (String(url).includes('?user_id=eq.')) return { ok: true, status: 200, json: async () => [{ locked_locale: 'th', locked_at: 't', first_order_sku: 'single_report' }] };
+    return { ok: next.status < 400, status: next.status, json: async () => next.body, text: async () => '' };
+  };
+  const st = L.createLocaleLockStore({ baseUrl: 'https://sb.example', apiKey: 'k', fetchImpl });
+  const r = await st.read('u9');
+  assert.deepEqual(r.lock, { lockedLocale: 'th', lockedAt: 't', firstOrderSku: 'single_report' });
+  const w = await st.writeOnce('u9', 'en', 'single_report');
+  const post = calls.find((c) => c.init && c.init.method === 'POST');
+  assert.ok(post, '须发 POST');
+  assert.equal(post.url, 'https://sb.example/rest/v1/user_locale_locks');
+  assert.match(post.init.headers.Prefer, /resolution=ignore-duplicates/);
+  assert.deepEqual(JSON.parse(post.init.body).locked_locale === 'en' && typeof JSON.parse(post.init.body).user_id === 'string', true);
+  assert.equal(w.written, true);
+  next = { status: 409, body: null };
+  const k = await st.writeOnce('u9', 'fr', 'kindred_vip_annual');
+  assert.equal(k.ok && k.written === false && k.kept === true, true, '409 ⇒ 已锁保留');
+  const bad = L.createLocaleLockStore({ baseUrl: 'https://sb.example', apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => '' }) });
+  const u = await bad.read('u1');
+  assert.equal(u.unavailable, true, '表缺席 ⇒ unavailable（调用方 fail-open）');
+  const uw = await bad.writeOnce('u1', 'zh', 'single_report');
+  assert.equal(uw.unavailable && uw.written === false, true, '表缺席写锁 ⇒ unavailable 不抛');
+  const badRow = L.createLocaleLockStore({ baseUrl: 'https://sb.example', apiKey: 'k', fetchImpl: async () => ({ ok: true, status: 200, json: async () => [{ locked_locale: 'pt' }] }) });
+  assert.equal((await badRow.read('u1')).lock, null, '非法语种行 ⇒ 视同无锁');
+});
+
+test('E163.5-6 刀一：SQL 迁移 —— user_locale_locks 主键 user_id ＋ RLS ＋ 仅本人 SELECT ＋ 零客户端写策略', () => {
+  assert.match(SQL, /create table if not exists public\.user_locale_locks/i);
+  assert.match(SQL, /user_id\s+uuid primary key/i);
+  for (const col of ['locked_locale', 'locked_at', 'first_order_sku']) assert.ok(SQL.includes(col), `缺列 ${col}`);
+  assert.match(SQL, /enable row level security/i);
+  assert.match(SQL, /for select[\s\S]{0,80}using \(auth\.uid\(\) = user_id\)/i);
+  for (const verb of ['for insert', 'for update', 'for delete', 'for all']) assert.equal(new RegExp(verb, 'i').test(SQL), false, `严禁客户端写策略：${verb}`);
+  assert.match(SQL, /locked_locale in \('zh', 'en', 'fr', 'es', 'th', 'vi'\)/);
+});
+
+test('E163.5-7 刀一：首付语种随会话/事件 metadata 透传（沙盒自环与 Stripe Live 同键同形；缺省形态零变）', () => {
+  const base = { secret: 's', plan: 'single_report', userId: 'u-1', email: 'a@b.c', origin: 'https://x', now: new Date() };
+  const a = SB.buildSignedSandboxDispatch(base);
+  assert.equal('locale' in a.session.metadata, false, '缺省不挂键');
+  assert.equal('locale' in a.event.data.object.metadata, false, '缺省不挂键');
+  const b = SB.buildSignedSandboxDispatch({ ...base, locale: 'EN ' });
+  assert.equal(b.session.metadata.locale, 'en');
+  assert.equal(b.event.data.object.metadata.locale, 'en');
+  const c = SB.buildSignedSandboxDispatch({ ...base, locale: 'x1' });
+  assert.equal('locale' in c.session.metadata, false, '非法语种不挂键');
+});
+
+test('E163.5-8 刀一：server —— /api/me 单一真源（hasPaidEntitlement ＋ lockedLocale）', () => {
+  const i = SERVER.indexOf("app.get('/api/me', async (req, res) => {");
+  assert.ok(i > 0, '/api/me 路由在位');
+  const seg = SERVER.slice(i, i + 2200);
+  assert.ok(seg.includes('hasPaidEntitlement: core ? core.e1635HasPaidEntitlement(plans, new Date()) : false'));
+  assert.ok(seg.includes('lockedLocale: (lock && lock.lockedLocale) || null'));
+  assert.ok(seg.includes('await _sandboxResolveUser(req)'), 'bearer 鉴权（userId 取自验签 token）');
+  assert.ok(seg.indexOf("app.post('/api/familiar/adopt'") > 0, '/api/me 须在灵宠路由之前');
+});
+
+test('E163.5-9 刀一：webhook 首付落锁 Write-Once（权益落库成功后才执行；fail-open 不回滚权益）', () => {
+  assert.ok(SERVER.includes('const _e1635Locale = String((session.metadata && session.metadata.locale)'), 'webhook 读 metadata.locale');
+  const call = "try { await _e1635LockOnFirstPay(userId, _e1635Locale, _e1635FirstSku); } catch (_e1635e) {";
+  assert.ok(SERVER.includes(call), 'webhook 落锁调用在位');
+  // 🔴 12-05 真页血训：$4.99 单场景沿旧线上送 compatibility_once/wealth_once 别名 ⇒ 首单 SKU 须归一 single_report
+  assert.ok(SERVER.includes("const _e1635FirstSku = plan === 'compatibility_once' || plan === 'wealth_once' ? 'single_report' : plan;"), '首单 SKU 别名归一 single_report');
+  const iPatch = SERVER.indexOf("console.log('[webhook] ✅ PATCH 落库成功 user:'");
+  assert.ok(SERVER.indexOf(call) > iPatch, '落锁须在权益 PATCH 之后');
+  const iRes = SERVER.indexOf("res.json({ received: true });", iPatch);
+  assert.ok(SERVER.indexOf(call) < iRes, '落锁须在成功回执之前');
+  assert.ok(SERVER.includes("Prefer: 'resolution=ignore-duplicates, return=minimal'") || read('web/src/lib/e1635LocaleLock.mjs').includes("Prefer: 'resolution=ignore-duplicates, return=minimal'"), 'Write-Once 形制');
+  // 沙盒收银台完成与 create-checkout 均透传首付语种
+  assert.ok(SERVER.includes("locale: String((req.body || {}).locale || (req.body || {}).lang || '').trim().toLowerCase().slice(0, 2) || undefined"));
+  assert.ok(SERVER.includes('locale: _e1635Locale, // 🔒 E163.5 刀一: 首付语种随沙盘会话'));
+  assert.ok(SERVER.includes('_e1635Locale ? { locale: _e1635Locale } : {})'), 'Stripe Live 会话 metadata 同键');
+});
+
+test('E163.5-10 刀一：灵宠付费硬门禁 —— 封 sandbox_green / familiar_proof 绿道，匿名与未付费一律 403', () => {
+  const i = SERVER.indexOf('async function resolveFamiliarChatAuth(req, body) {');
+  const j = SERVER.indexOf('\n}\n', i);
+  const fn = SERVER.slice(i, j);
+  assert.equal(fn.includes("'sandbox_green'"), false, '沙盒匿名直通绿道已封');
+  assert.equal(fn.includes("'familiar_proof'"), false, '本地灵宠档放行绿道已封');
+  assert.ok(fn.includes("if (!token) {") && fn.includes("return { ok: false, httpStatus: 403, reason: 'NO_TOKEN' };"), '无 token ⇒ 403');
+  assert.ok(fn.includes("return { ok: false, httpStatus: 403, reason: 'NO_ENTITLEMENT'"), '未付费 ⇒ 403');
+  const route = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat', async (req, res) => {"), SERVER.indexOf("app.post('/api/familiar/chat', async (req, res) => {") + 6000);
+  assert.ok(route.includes('const auth = await resolveFamiliarChatAuth(req, body);'), 'chat 路由消费鉴权');
+  assert.ok(SERVER.includes("code: 'E1635_PAID_REQUIRED'"), '403 专用错误码');
+  // 认领与附属端点四路由均挂门禁
+  for (const h of ["app.post('/api/familiar/adopt'", "app.get('/api/familiar/loops'", "app.post('/api/familiar/loops'", "app.post('/api/familiar/mood-log'"]) {
+    const k = SERVER.indexOf(h);
+    assert.ok(k > 0 && SERVER.slice(k, k + 700).includes('_e1635FamiliarGate(req, res)'), `${h} 须挂付费硬门禁`);
+  }
+  assert.equal((SERVER.match(/_e1635FamiliarGate\(req, res\)\)\) return/g) || []).length, 4, '四端点各一道');
+  // 🔴 12-05 真页血训：loops ×2 / mood-log 门禁须先于登录判定（否则匿名得 401 而非 403）；chat 拒绝码须与四端点同义
+  for (const h of ["app.get('/api/familiar/loops'", "app.post('/api/familiar/loops'", "app.post('/api/familiar/mood-log'"]) {
+    const k = SERVER.indexOf(h);
+    const seg = SERVER.slice(k, k + 700);
+    const iGate = seg.indexOf('_e1635FamiliarGate(req, res)');
+    assert.ok(iGate > 0 && iGate < seg.indexOf('_e129RequireUser(req)'), `${h} 付费门禁须先于登录判定（匿名亦 403）`);
+  }
+  const chat = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat'"), SERVER.indexOf("app.post('/api/familiar/chat'") + 9000);
+  assert.ok(chat.includes("code: _e1635Unpaid ? 'E1635_PAID_REQUIRED' : auth.reason"), 'chat 匿名/未付费拒绝码统一 E1635_PAID_REQUIRED');
+  assert.ok(chat.includes("return res.status(_e1635Unpaid ? 403 : (auth.httpStatus || 402)).json({"), 'chat 未付费 ⇒ 403');
+  assert.ok(SHEET.includes("403: t('familiar.chatNeedUnlock')"), '前端 403 ⇒ 需解锁话术');
+});
+
+test('E163.5-11 刀一：语种强制覆写中间件（全局单点；body locale/lang 与 URL ?lang= 一律覆写；fail-soft）', () => {
+  const i = SERVER.indexOf('// 🔒 E163.5 刀一（主公军令 2026-12-05）：语种强制覆写锁 —— 全局单一注入点。');
+  assert.ok(i > 0, '中间件在位');
+  assert.ok(i < SERVER.indexOf("app.post('/api/sandbox/status'"), '中间件须早于业务路由');
+  const seg = SERVER.slice(i, i + 1800);
+  assert.ok(seg.includes('app.use(async (req, res, next) => {'));
+  assert.ok(seg.includes("if (req.path === '/api/webhook' || req.path === '/api/me') return next();"), 'webhook/me 豁免');
+  assert.ok(seg.includes('const lock = await _e1635ReadLock(uid);'));
+  assert.ok(seg.includes('req.body.locale = locked;') && seg.includes('req.body.lang = locked;'), '请求体覆写');
+  assert.ok(seg.includes("{ lang: locked, locale: locked }"), 'URL query 覆写');
+  assert.ok(seg.includes('} catch (_) { /* fail-soft */ }'), 'fail-soft');
+  // 内存栈仅沙盒态专用；生产未设 env ⇒ 恒走 REST
+  assert.ok(SERVER.includes("memory: isSandboxPaymentMode(process.env) && process.env.E1635_LOCK_STORE === 'memory'"));
+  assert.ok(SERVER.includes("${r.written ? '✅ 落锁' : '⏭ 已锁保留'}"), 'Write-Once 日志形制');
+  // 沙盒重置清锁（live 态该端点 404 ⇒ 永无解锁/重置入口）
+  const rpAt = SERVER.indexOf("app.post('/api/sandbox/reset-purchase'");
+  const rp = SERVER.slice(rpAt, rpAt + 3600);
+  assert.ok(rp.slice(0, 300).includes('if (!isSandboxPaymentMode(process.env)) return res.status(SANDBOX_DISABLED_STATUS)'), 'reset-purchase 仅沙盒态开放');
+  assert.ok(rp.includes('await _e1635ClearLock(who.userId)'), 'reset-purchase 清锁');
+});
+
+test('E163.5-12 刀二：首页灵宠门禁收敛为 /api/me 单一真源（封 free_access 绿道与本地档放行）', () => {
+  const i = HOME.indexOf('setPaidOk] = useState<boolean | null>(null);');
+  const gate = HOME.slice(i, HOME.indexOf('const whisperText', i));
+  assert.equal(gate.includes("params.get('free_access') === '1'"), false, 'E50 绿道放行已封');
+  assert.equal(gate.includes('readFamiliarRecord(famStore, FAMILIAR_LS_KEY)'), false, 'E106 本地档放行已封');
+  assert.ok(gate.includes("if (!session?.access_token) { if (alive) setPaidOk(false); return; }"), '匿名 ⇒ 拦截');
+  assert.ok(gate.includes('const acct = await e1635FetchAccount(session.access_token'), '只认 /api/me');
+  assert.ok(gate.includes('acct.userId === session.user.id && acct.hasPaidEntitlement'), '付费门槛＋账号一致双验');
+  assert.ok(gate.includes("if (alive) setPaidOk(false); // fail-closed"), 'fail-closed 契约保留');
+});
+
+test('E163.5-13 刀二：付费前明示条挂载于 /result 与 /wealth/report 支付按钮下方（六语逐字取权威字典）', () => {
+  assert.ok(NOTICE.includes("e1635Text('locale_lock_prepay_notice', loc)"), '取权威字典');
+  assert.ok(NOTICE.includes('data-testid="e1635-prepay-notice"'));
+  assert.ok(APP.includes("<E1635PrepayNotice lang={lang} />"), '/result 付费墙下');
+  assert.ok(APP.indexOf('<E1635PrepayNotice lang={lang} />') > APP.indexOf('<PaywallCard lang={lang} loading={loading}'), '/result 明示条在支付按钮之后');
+  assert.ok(WEALTH.includes('<E1635PrepayNotice lang={currentLang} />'), '/wealth/report 付费墙下');
+  assert.ok(WEALTH.indexOf('<E1635PrepayNotice lang={currentLang} />') > WEALTH.indexOf('onPurchase={handlePurchase}\n            />'), '/wealth 明示条在支付按钮之后');
+});
+
+test('E163.5-14 刀二：锁定态胶囊（🔒 同盒零偏移）＋暗金气泡 ＋ 禁开语种弹窗 ＋ 登录后语种校准', () => {
+  assert.ok(APP.includes('const e1635Locked = useE1635Lock();'));
+  assert.ok(APP.includes('const toggleModal = () => setModalOpen(v => (e1635Locked ? false : !v));'), '已锁禁开弹窗');
+  assert.ok(APP.includes('className="lang-switch lang-switch-locked"') && APP.includes('data-testid="e1635-lang-locked"'));
+  assert.ok(APP.includes('className="lang-switch-sizer"') && APP.includes('className="lang-switch-lockface"'), 'sizer 复刻原文宽 ⇒ 容器零偏移');
+  assert.ok(APP.includes('data-testid="e1635-lock-tooltip"') && APP.includes("e1635Text('locale_locked_tooltip', e1635Locked)"));
+  assert.ok(APP.includes("e1635Text('locale_locked_badge', e1635Locked)"));
+  assert.ok(APP.includes('e1635PreRenderSync();'), '首帧前校准');
+  assert.equal((APP.match(/e1635ClearAccountSnapshot\(\); \/\/ 🔒 E163\.5/g) || []).length, 2, '/result 两处重置清快照');
+  assert.ok(WEALTH.includes('e1635ClearAccountSnapshot(); //'), '/wealth 重置清快照');
+  assert.ok(SYNC.includes("if (qLang && qLang !== locked) {") && SYNC.includes("u.searchParams.set('lang', locked);"), 'URL ?lang= 纠偏');
+  assert.ok(SYNC.includes('await i18n.changeLanguage(locked);'), 'UI 语种校准');
+  assert.ok(SYNC.includes("_sessionUserId(session?.user?.id) !== snap.userId"), '快照须属本会话账号');
+  assert.ok(SYNC.includes("window.addEventListener(E1635_ACCOUNT_EVENT, onEv);"), '付讫刷新事件');
+  assert.ok(CSS.includes('.page:has(.lang-switch-locked) > button.lang-switch:not(.lang-switch-locked) { visibility: hidden; }'));
+  assert.ok(CSS.includes('.ks-e1635-lock-tip { position: absolute; top: 56px; right: 0;'));
+  assert.ok(CSS.includes('html[lang="th"] .ks-e1635-prepay-notice { overflow-wrap: anywhere; line-height: 1.55; }'), '泰语受控换行');
+});
+
+test('E163.5-15 刀二：退款政策六语补入「首付永久锁语种，换语种需新邮箱」条款（条款页仍 9 节）', () => {
+  const MARK = { zh: /新邮箱/, en: /new email address/, fr: /nouvelle adresse e-mail/, es: /nuevo correo electrónico/, th: /อีเมลใหม่/, vi: /email mới/ };
+  const H = { zh: '退款政策', en: 'Refund Policy', fr: 'remboursement', es: 'reembolso', th: 'การคืนเงิน', vi: 'Hoàn tiền' };
+  for (const lang of LANGS) {
+    const doc = LEGAL.getLegalTermsDoc('terms', lang);
+    assert.equal(doc.sections.length, 9, `terms[${lang}] 仍 9 节`);
+    const sec = doc.sections.find((x) => x.h.includes(H[lang]));
+    assert.ok(sec, `terms[${lang}] 须有退款政策节`);
+    assert.ok(MARK[lang].test(sec.p), `terms[${lang}] 退款政策缺语种锁条款`);
+    assert.ok(sec.p.includes('support@kindredsouls.online'), `terms[${lang}] 原支付联系句保留`);
+  }
+});
+
+test('E163.5-16 账号态快照：解析守卫与 /api/me 拉取落盘（无 token ⇒ null）', async () => {
+  assert.equal(L.e1635ParseAccount('not-json'), null);
+  assert.equal(L.e1635ParseAccount(null), null);
+  const a = L.e1635ParseAccount(JSON.stringify({ userId: 'u', hasPaidEntitlement: true, lockedLocale: 'pt', fetchedAt: 1 }));
+  assert.equal(a.hasPaidEntitlement, true);
+  assert.equal(a.lockedLocale, null, '非法语种归 null');
+  assert.equal(await L.e1635FetchAccount('', {}), null);
+  assert.equal(await L.e1635FetchAccount(null, {}), null);
+  let hit = 0;
+  const store = { setItem: () => { hit++; }, getItem: () => null, removeItem: () => {} };
+  const acct = await L.e1635FetchAccount('tok', { storage: store, notify: false, fetchImpl: async () => ({ ok: true, json: async () => ({ userId: 'u1', hasPaidEntitlement: true, lockedLocale: 'en' }) }) });
+  assert.deepEqual([acct.userId, acct.hasPaidEntitlement, acct.lockedLocale], ['u1', true, 'en']);
+  assert.equal(hit, 1, '快照落盘');
+  const miss = await L.e1635FetchAccount('tok', { fetchImpl: async () => ({ ok: false, json: async () => ({}) }) });
+  assert.equal(miss, null, '鉴权失败 ⇒ null（调用方 fail-closed）');
+});
+
+test('E163.5-17 链位自保：入编于 audit-e163-chat-intellect 后、audit-e40-compat 前（e40 恒 len-2；全链 132 段）', () => {
+  const script = PKG.scripts['test:astro'];
+  const segs = script.split('&&').map((x) => x.trim()).filter(Boolean);
+  assert.equal(segs.length, 132, `链总段数须为 132（E163.5 入编后 131→132；实为 ${segs.length}）`);
+  const i163 = segs.findIndex((s) => s.includes('audit-e163-chat-intellect'));
+  const i1635 = segs.findIndex((s) => s.includes('audit-e1635-locale-lock'));
+  const i40 = segs.findIndex((s) => s.includes('audit-e40-compat-synastry'));
+  assert.ok(i163 >= 0 && i1635 === i163 + 1, 'e1635 须紧随 audit-e163 之后');
+  assert.ok(i40 === i1635 + 1, 'audit-e40 须紧随 e1635（e40 恒 len-2）');
+  assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry'), 'e40 恒 len-2');
+  assert.ok(segs[segs.length - 1].startsWith('python3 '), 'python 终段 len-1');
+  const nodeOnly = segs.filter((s) => s.startsWith('node --test'));
+  assert.equal(nodeOnly.length, 131, `node --test 段须 131（E163.5 入编后 node-only 130→131；实得 ${nodeOnly.length}）`);
+});

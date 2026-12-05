@@ -370,14 +370,16 @@ test('E163-19 严格边界：PAYMENT_MODE=sandbox 维持、四档定价不动、
 test('E163-20 链位自保：入编于 audit-e1625-final-closeout 后、audit-e40-compat 前（e40 恒 len-2；全链 131 段）', () => {
   const script = PKG.scripts['test:astro'];
   const segs = script.split('&&').map((x) => x.trim()).filter(Boolean);
-  assert.equal(segs.length, 131, `链总段数须为 131（E163 入编后 130→131；实为 ${segs.length}）`);   // 🔴 后继化（E163 入编）：130→131
+  assert.equal(segs.length, 132, `链总段数须为 131（E163 入编后 130→131；实为 ${segs.length}）`);   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
   const i1625 = segs.findIndex((s) => s.includes('audit-e1625-final-closeout'));
   const i163 = segs.findIndex((s) => s.includes('audit-e163-chat-intellect'));
   const i40 = segs.findIndex((s) => s.includes('audit-e40-compat-synastry'));
   assert.ok(i1625 >= 0 && i163 === i1625 + 1, 'e163 须紧随 audit-e1625 之后');
-  assert.ok(i40 === i163 + 1, 'audit-e40 须紧随 e163（e40 恒 len-2）');
+  // 🔴 后继化（E163.5 入编）：e1635 插于 e163 后、e40 前 ⇒ e40 改为紧随 e1635
+  const i1635 = segs.findIndex((s) => s.includes('audit-e1635-locale-lock'));
+  assert.ok(i1635 === i163 + 1 && i40 === i1635 + 1, 'e1635 须紧随 e163、audit-e40 须紧随 e1635（e40 恒 len-2）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry'), 'e40 恒 len-2');
   assert.ok(segs[segs.length - 1].startsWith('python3 '), 'python 终段 len-1');
   const nodeOnly = segs.filter((s) => s.startsWith('node --test'));
-  assert.equal(nodeOnly.length, 130, `node --test 段须 130（E163 入编后 node-only 129→130；实得 ${nodeOnly.length}）`);   // 🔴 后继化（E163 入编）：node-only 129→130
+  assert.equal(nodeOnly.length, 131, `node --test 段须 130（E163 入编后 node-only 129→130；实得 ${nodeOnly.length}）`);   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131
 });

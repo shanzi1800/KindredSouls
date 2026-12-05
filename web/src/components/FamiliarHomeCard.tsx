@@ -44,6 +44,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { FAMILIAR_LS_KEY, type FamiliarProfile } from './FamiliarPicker';
 import { supabase } from '../lib/supabase';
+import { e1635FetchAccount } from '../lib/e1635LocaleLock.mjs'; // 🔒 E163.5 刀二：账号级付费硬门禁
 // 🐾 E51：主公钦定原画切片（macOS Vision 主体提取 + Alpha 透明 WebP，几何真值见 /tmp/e51_assets/out/geometry.json）
 // 🐾 E52（主公亲令 2026-10-15）：本体已擦尾（尾层独立可摆）＋ 眨眼帧（毛色环形取样盖眼＋闭眼弧）；
 //   Sophia 本体经脸型收窄 warp（y0=0.92 → y320=1.0，对齐 Milo 头身比）
@@ -125,64 +126,15 @@ const FamiliarHomeCard: React.FC = () => {
     let alive = true;
     (async () => {
       try {
-        const params = new URLSearchParams(window.location.search);
-        // 💳 E50: 绿道去粘性 —— 只认当前 URL 显式 free_access=1（同 WealthReportPage E50 整改）
-        if (params.get('free_access') === '1') {
-          if (alive) setPaidOk(true);
-          return;
-        }
-        // 🏆 E106-刀三：合法灵宠档熔断（沙盒匿名付讫用户的主通路）
-        const famStore = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-        if (readFamiliarRecord(famStore, FAMILIAR_LS_KEY)) {
-          if (alive) setPaidOk(true);
-          return;
-        }
+        // 🔴 后继化（E163.5 刀一/刀二，主公军令 2026-12-05）：原三条放行道（E50 绿道 free_access=1 ／ E106 本地灵宠档在场 ／
+        //    账号旧权益位自检）收敛为**单一账号级硬门禁** —— GET /api/me hasPaidEntitlement（服务端真源）：
+        //    未完成最低 $4.99 首次付费（匿名/免费账号）⇒ 首页零灵宠角色、零触发器、零对话框；
+        //    URL 绿道参数与本地灵宠档均为客户端可伪造凭据，不再构成付费证明。
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) { if (alive) setPaidOk(false); return; }
-        const { data: profiles, error: dbErr } = await supabase
-          .from('user_profiles')
-          .select('paid_plans')
-          .eq('user_id', session.user.id)
-          .limit(1);
-        if (dbErr) { if (alive) setPaidOk(false); return; }
-        const raw = profiles?.[0]?.paid_plans;
-        const planMap: Record<string, any> = {};
-        if (Array.isArray(raw)) {
-          for (const p of raw) {
-            if (typeof p === 'string') planMap[p] = true;
-            else if (p && typeof p === 'object' && p.plan) planMap[p.plan] = p;
-          }
-        } else if (raw && typeof raw === 'object') {
-          Object.assign(planMap, raw);
-        }
-        const now = Date.now();
-        // 🔴 E88-④（主公军令 2026-10-26）：姻缘线权益纳入门禁白名单——旧白名单只认
-        //    财富线（wealth_*/all_pass/star_vip），姻缘 $4.99 解锁用户（compatibility_*）
-        //    认领灵宠回首页后被 fail-closed 拦死（灵宠不显示的真正根因，非账号冲突）。
-        //    本地 ks_familiar 档为渲染真源；权益门禁只决定「呈现」，两全其美。
-        let ok = planMap.wealth_once === true
-          || planMap.wealth_monthly_report === true
-          || planMap.wealth_yearly_report === true
-          || planMap.compatibility_once === true
-          || planMap.compatibility_monthly_report === true
-          || planMap.compatibility_yearly_report === true;
-        if (!ok && planMap.all_pass_yearly) {
-          const ap = planMap.all_pass_yearly;
-          const exp = (ap && (ap.expires_at || ap.all_pass_expires_at)) || planMap.all_pass_expires_at;
-          ok = !exp || new Date(exp).getTime() > now;
-        }
-        // 🆕 E129-刀五：全通月订（订阅期内全档可及，到期失效——与后端同源）
-        if (!ok && planMap.all_pass_monthly === true) {
-          const expM = planMap.all_pass_monthly_expires_at;
-          ok = !expM || new Date(expM).getTime() > now;
-        }
-        if (!ok && planMap.star_monthly_vip) {
-          const sv = typeof planMap.star_monthly_vip === 'object' ? planMap.star_monthly_vip : planMap;
-          const used = Number(sv.star_monthly_wealth_used ?? 0) || 0;
-          const allow = Number(sv.star_monthly_wealth_allowance ?? 0) || 0;
-          ok = allow > 0 && used < allow; // 与后端同源：只看余量
-        }
-        if (alive) setPaidOk(!!ok);
+        const acct = await e1635FetchAccount(session.access_token, { storage: window.localStorage, notify: false });
+        // 快照与本会话账号不符 ⇒ 不采信（fail-closed：绝不冒领他人权益）
+        if (alive) setPaidOk(!!(acct && acct.userId === session.user.id && acct.hasPaidEntitlement));
       } catch (_) {
         if (alive) setPaidOk(false); // fail-closed：判不了 ⇒ 视同未购
       }

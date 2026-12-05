@@ -57,6 +57,8 @@ import SoulChronicleCard from '../components/SoulChronicleCard'; // 🆕 E145-�
 // 💎 E59（主公雷霆军令 2026-10-16）: 财富「升阶」专属付费墙 —— $2.99 流月 / $29.99 宇宙生日年鉴
 //   两档**各自独立**的付费墙弹窗（沙箱态内嵌「一键模拟支付 $X」测试按键）。
 import WealthUpgradePaywall from '../components/WealthUpgradePaywall';
+import E1635PrepayNotice from '../components/E1635PrepayNotice'; // 🔒 E163.5 刀二：付费前明示（语种永久锁预告）
+import { e1635ClearAccountSnapshot } from '../lib/e1635AccountSync'; // 🔒 E163.5 刀二：沙盒复位清账号语种锁快照
 import type { WealthUpgradePlan } from '../components/WealthUpgradePaywall';
 import WealthLoginGate from '../components/WealthLoginGate'; // 🛡️ E73: 登录方式选择门（Google 重定向 / 邮箱验证码）
 import type { WealthGatePlan } from '../components/WealthLoginGate';
@@ -2147,7 +2149,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         // 💳 E131-A：once 档按盘付讫 —— 当前测算盘签名随单上送（后端落会话 metadata；
         //   非 wealth_once 档后端忽略此键，行为零变）
-        body: JSON.stringify({ plan, chart_sig: wealthChartSigFromSearch(window.location.search) || undefined }),
+        body: JSON.stringify({ plan, chart_sig: wealthChartSigFromSearch(window.location.search) || undefined, locale: String((typeof document !== 'undefined' && document.documentElement.lang) || 'en').slice(0, 2).toLowerCase() }), // 🔒 E163.5 刀一：首付语种随单上送（webhook 落锁钥匙）
       });
       const data = await res.json();
       console.log('[WealthReport] Stripe response status:', res.status, 'data:', JSON.stringify(data));
@@ -3488,6 +3490,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
               lang={currentLang}
               onPurchase={handlePurchase}
             />
+            <E1635PrepayNotice lang={currentLang} /> {/* 🔒 E163.5 刀二：支付按钮下方付费前明示 */}
             {/* 🧪 E138-刀三（主公军令 2026-11-13）：「🔄 重置沙盒演练」白名单专属微控件 ——
                 仅 testerMode（服务端 tester-status 真值）时渲染；普通用户 DOM 零渲染零泄漏。
                 点击 ⇒ 清 wealth/romance 两象会话态（romance 兼清 E85 键）＋刷新 ⇒ 双模块
@@ -3497,6 +3500,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
                 data-testid="sandbox-tester-reset"
                   onClick={() => {
                     resetSandboxSession();
+                    e1635ClearAccountSnapshot(); // 🔒 E163.5 刀二：沙盒复位同步清账号语种锁快照
                     // 🆕 E142.1-刀三：月/年会话解锁键联动清（年鉴付费墙一并恢复）
                     resetWealthTierSessionUnlocks(
                       (typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null);

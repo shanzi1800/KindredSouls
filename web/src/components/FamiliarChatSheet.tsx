@@ -878,6 +878,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         const map: Record<number, string> = {
           401: t('familiar.chatNeedLogin'),
           402: t('familiar.chatNeedUnlock'),
+          403: t('familiar.chatNeedUnlock'), // 🔒 E163.5 刀一：未付费/匿名 ⇒ 服务端 403 付费硬门禁
           429: t('familiar.chatTooFast'),
         };
         setNotice(map[res.status] || t('familiar.chatNetErr'));

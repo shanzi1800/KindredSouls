@@ -9,6 +9,7 @@
  *   P · 刀五①：账号级权益桥——全新浏览器上下文＋新铸会话（重登）⇒ 零付费墙＋once 零点击自动出稿＋默认折叠/点击直达成稿。
  *       （12-05 实测常驻账号皆会员 ⇒ 非会员购买持久化以闸门 E163-13 为判据，真页待主公裁决测试账号处置）
  *   T · 刀五②：今日塔罗三场景独立出牌（同对同场景同天刷新同牌；切场景换牌）。
+ *   🔴 后继化（E163.5，2026-12-05）：灵宠门禁改账号级 hasPaidEntitlement ⇒ C/L/V 开舱前注入持权益测试会话（KS_NONVIP_EMAIL，缺省月卡号）。
  *   运行：KS_BASE=http://127.0.0.1:4181 node scripts/e163-verify.mjs（KS_E163_QUICK=1 快跑；KS_E163_SEG=C,L,V,P,T 选段；KS_E163_LANGS=zh,th 选语）
  *   纪律：严禁向生产 Supabase 写探针行（只铸既有沙盒白名单账号会话；禁调 reset-purchase —— 会清零常驻 VIP）。
  */
@@ -94,7 +95,8 @@ function tagDates(idx, key) {
 }
 function typeDates(lang, seqIn) {
   // 🔴 E163：非 zh 日期段序＝DDMMYYYY（e1615 血训）；SEQ 源恒 YYYYMMDD
-  const seq = lang === 'zh' ? [seqIn[0], seqIn[1]] : [seqIn[0].slice(6) + seqIn[0].slice(0, 6), seqIn[1].slice(6) + seqIn[1].slice(0, 6)];
+  // 🔴 12-05 血训（E163.5）：旧式 DD+YYYYMM 是错序（zh 段从未暴露）⇒ 改 DD+MM+YYYY
+  const seq = lang === 'zh' ? [seqIn[0], seqIn[1]] : [seqIn[0].slice(6) + seqIn[0].slice(4, 6) + seqIn[0].slice(0, 4), seqIn[1].slice(6) + seqIn[1].slice(4, 6) + seqIn[1].slice(0, 4)];
   tagDates(0, 'dateA'); click('[data-e156="dateA"]'); ab('keyboard', 'type', seq[0]);
   waitForFn(() => tagDates(1, 'dateB') === 'OK', 8000);
   click('[data-e156="dateB"]'); ab('keyboard', 'type', seq[1]);
@@ -221,10 +223,15 @@ function seedFamiliar(lang, mode) {
   const r = abEval(`(() => { localStorage.setItem('ks_familiar', JSON.stringify(${seed})); return JSON.parse(localStorage.getItem('ks_familiar')).profile.relation_mode; })()`);
   if (r !== mode) info('灵宠播种', `异常回显 ${JSON.stringify(r)}`);
 }
-/** 开首页 ⇒ 种灵宠 ⇒ 刷新 ⇒ 开舱；返回 false ⇒ 灵宠/CTA 缺席 */
-function openSheet(lang, mode = 'girlfriend') {
-  ab('open', `${BASE}/?lang=${lang}&free_access=1`);
+let _paidSess = null;
+/** 🔴 后继化（E163.5 刀二，2026-12-05）：free_access=1 绿道与「本地灵宠档＝付费证明」两条放行道已封 ⇒
+ *  开舱前置＝注入持权益测试会话（月卡测试号；/api/me hasPaidEntitlement 为唯一真源）。会话每注入必现铸。 */
+async function openSheet(lang, mode = 'girlfriend') {
+  if (!_paidSess) _paidSess = await mintTesterSession(NONVIP_EMAIL);
+  if (!_paidSess) { info('付费测试会话铸造', 'NO-SESSION'); return false; }
+  ab('open', `${BASE}/?lang=${lang}`);
   if (!has('.landing-start-btn', 25000)) return false;
+  injectSession(_paidSess);
   seedFamiliar(lang, mode);
   ab('reload');
   if (!has('.landing-start-btn', 25000)) return false;
@@ -296,7 +303,7 @@ const DRESS = /长裙|短夹克|棉麻|冷泡/;
 if (want('C')) {
   const tg = 'C/desktop/zh';
   ab('set', 'viewport', '1440', '900');
-  if (!openSheet('zh', 'girlfriend')) { check(`${tg} 对话舱开启`, false, 'NO-SHEET'); }
+  if (!await openSheet('zh', 'girlfriend')) { check(`${tg} 对话舱开启`, false, 'NO-SHEET'); }
   else {
     const sh = abEval(SHELL_PROBE);
     info(`${tg} 开舱壳层`, `lang=${sh.lang} pills=${JSON.stringify(sh.pills.map((p) => p.t))} placeholder=${sh.placeholder} first="${(sh.first || '').slice(0, 60)}"`);
@@ -349,7 +356,7 @@ if (want('C')) {
 if (want('L')) {
   const tg = 'L/live-switch';
   ab('set', 'viewport', '1440', '900');
-  if (!openSheet('zh', 'buddy')) check(`${tg} 对话舱开启`, false, 'NO-SHEET');
+  if (!await openSheet('zh', 'buddy')) check(`${tg} 对话舱开启`, false, 'NO-SHEET');
   else {
     const seq = QUICK ? ['en', 'th', 'fr'] : ['en', 'fr', 'th', 'es', 'vi'];
     let zhShell = abEval(SHELL_PROBE);
@@ -381,7 +388,7 @@ if (want('V')) {
     ab('set', 'viewport', String(vw), String(vh));
     for (const lang of LANGS) {
       const tg = `V/${vname}/${lang}`;
-      if (!openSheet(lang, vname === 'desktop' ? 'girlfriend' : 'buddy')) { check(`${tg} 对话舱开启`, false, 'NO-SHEET'); continue; }
+      if (!await openSheet(lang, vname === 'desktop' ? 'girlfriend' : 'buddy')) { check(`${tg} 对话舱开启`, false, 'NO-SHEET'); continue; }
       sleep(600);
       const s = abEval(SHELL_PROBE);
       check(`${tg} html.lang 就位`, s.lang === lang, String(s.lang));

@@ -22,7 +22,7 @@ import { e162SkuOf, e162SkuTitle, e162PriceLabel, E162_PAYWALL_ORDER } from '../
 // @ts-ignore —— sandboxCheckout.mjs 为纯 JS 逻辑核（形状由 Gate 45-B 闸门守备）
 import { subscribeSandboxCashier, getSandboxCashier, closeSandboxCashier, buildSandboxCompleteRequest, buildSandboxRedeemRequest, describeSandboxOutcome, dictTerm, planTerm, sandboxPlanPrice, isVoucherSubmittable, SANDBOX_CASHIER_TESTID, SANDBOX_WATERMARK_TESTID, SANDBOX_PAY_BTN_TESTID, SANDBOX_CODE_INPUT_TESTID, SANDBOX_REDEEM_BTN_TESTID, SANDBOX_STATUS_TESTID } from '../lib/sandboxCheckout.mjs';
 // @ts-ignore —— 🤝 E160-刀二：付讫请求场景回传（纯 JS 逻辑核）
-import { sandboxSceneFromSearch, withSandboxCompleteScene, sandboxChartSigFromSearch } from '../lib/sandboxCheckout.mjs';
+import { sandboxSceneFromSearch, withSandboxCompleteScene, sandboxChartSigFromSearch, withSandboxCompleteLocale } from '../lib/sandboxCheckout.mjs';
 // 💳 E131-A（主公军令 2026-11-09）：wealth_once 付讫按盘落库 —— 收银台就地取当前页盘签名
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131 闸门守备）
 import { wealthChartSigFromSearch } from '../lib/wealthChartSig.mjs';
@@ -136,10 +136,12 @@ const SandboxCashier: React.FC<{ lang?: string }> = ({ lang }) => {
       const _e148Combo = compatComboSigFromSearch(((req.url || '').split('?')[1]) || '')
         || compatComboSigFromSearch(window.location.search);
       // 🤝 E160-刀二：场景随付讫请求回传（商道/挚友 ⇒ webhook 名单落「签名#场景」；情爱/缺省 ⇒ 请求零变）
-      const { data } = await post(withSandboxCompleteScene(
+      // 🔒 E163.5 刀一（主公军令 2026-12-05）：首付语种随付讫请求回传（收银台 lang prop 优先，回退 <html lang>）⇒ webhook 落账号语种永久锁
+      const _e1635Locale = lang || (typeof document !== 'undefined' ? document.documentElement.lang : '') || '';
+      const { data } = await post(withSandboxCompleteLocale(withSandboxCompleteScene(
         buildSandboxCompleteRequest(e162Plan, _e131Sig, _e148Combo),
         sandboxSceneFromSearch(((req.url || '').split('?')[1]) || ''),
-      ));
+      ), _e1635Locale));
       applyOutcome(describeSandboxOutcome(data));
     } catch (_) {
       setMsg({ granted: false, messageKey: 'SandboxFailed' });

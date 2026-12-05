@@ -4,7 +4,7 @@
     "generated_by": "test/tools/regen-sweep-truth.mjs（astro/astro_matrix.py 实算，严禁手抄）",
     "numbering": "s1~s12 = E17/R11j 起沿用的 12 特殊生日批测盘；s13 = E21/R11o 收编的语义标签错配样本；s14 = E24/R11r② 收编的多语言标题 + 西语标签错配样本",
     "coverage": "语言 zh/en/es/fr/th/vi（es 3 盘） + s13(en)；边界：半小时夏令时·非整数时区·半小时时区·高纬极昼·南半球高纬·赤道本初子午线·跨日界线·DST 空洞·跨年零点",
-    "last_regenerated": "2026-10-06T11:21:08.657Z"
+    "last_regenerated": "2026-12-05T13:24:45.805Z"
   },
   "disks": [
     {

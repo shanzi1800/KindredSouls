@@ -9813,6 +9813,32 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ extended: true }));
 
+// 🔒 E163.5 刀一（主公军令 2026-12-05）：语种强制覆写锁 —— 全局单一注入点。
+//    已落锁账号的任意 API 请求：请求体 locale/lang 与 URL ?lang=/?locale= 一律以 locked_locale 覆写
+//    （彻底堵死手动篡改 ?lang= 或伪造 locale 刷多语 Token）；未锁账号零触碰（字节级零变）。
+//    fail-soft：读锁失败 ⇒ 放行原请求（权益与内容永不因锁存储故障中断）。
+app.use(async (req, res, next) => {
+  try {
+    if (req.path === '/api/webhook' || req.path === '/api/me') return next();
+    const uid = _e1635SubOf(req);
+    if (!uid) return next();
+    const lock = await _e1635ReadLock(uid);
+    const locked = lock && lock.lockedLocale;
+    if (!locked) return next();
+    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+      req.body.locale = locked;
+      req.body.lang = locked;
+    }
+    const q = req.query;
+    if (q && typeof q === 'object' && (Object.prototype.hasOwnProperty.call(q, 'lang') || Object.prototype.hasOwnProperty.call(q, 'locale'))) {
+      // Express 5：req.query 为原型 getter ⇒ 以实例自有属性遮蔽
+      Object.defineProperty(req, 'query', { value: Object.assign({}, q, { lang: locked, locale: locked }), configurable: true, enumerable: true });
+    }
+    req.e1635LockedLocale = locked;
+  } catch (_) { /* fail-soft */ }
+  next();
+});
+
 // ── CORS ──
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -16168,6 +16194,7 @@ async function _sandboxDispatch(req, plan, userId, email, chartSig, comboSig) {
     chartSig: chartSig || undefined, // 💳 E131-A: 盘签名随事件 metadata 透传（缺省形态零变）
     comboSig: comboSig || undefined, // 💳 E148-刀二: 组合签名随事件 metadata 透传（缺省形态零变）
     scene: compatSceneOf((req.body || {}).scene) === 'romance' ? undefined : compatSceneOf((req.body || {}).scene), // 🤝 E159-刀一: 场景随事件 metadata 透传
+    locale: String((req.body || {}).locale || (req.body || {}).lang || '').trim().toLowerCase().slice(0, 2) || undefined, // 🔒 E163.5 刀一: 首付语种随事件 metadata 透传
   });
   // 🔴 必用**原生 fetch**：safeFetch 内部是 `https.request` 硬编码（rejectUnauthorized:false），
   //    无法打 http:// 回环 —— 实测会抛 `EPROTO ... packet length too long`（Gate 45-A 血训）。
@@ -16275,6 +16302,8 @@ app.post('/api/sandbox/reset-purchase', async (req, res) => {
     delta.kindred_vip_annual = false;
     delta.kindred_vip_annual_expires_at = null;
     await e162Rpc('e162_ledger_reset', { p_user_id: who.userId });
+    // 🔒 E163.5 刀二（主公军令 2026-12-05）：沙盒复位同步清账号语种永久锁（回干净未付费态以便测 6 语种；live 态本端点 404）
+    const _e1635Cleared = await _e1635ClearLock(who.userId);
     const w = await patchWealthPlans(who.userId, delta);
     console.log(`[E50] sandbox reset-purchase user=${String(who.userId).slice(0, 8)} ok=${w.ok !== false}`);
     return res.json({ success: w.ok !== false, sandbox: true, cleared });
@@ -16353,6 +16382,7 @@ app.post('/api/create-checkout', async (req, res) => {
     // 💳 E148-刀二（主公军令 2026-11-19）：compatibility_once 换盘重购合法化 ——
     //   双盘组合签名同通道上送（E131 对称形制；畸形 ⇒ '' 恒安全）
     const { plan: rawPlan, successUrl, cancelUrl, chart_sig: _e131RawSig, combo_sig: _e148RawComboSig } = req.body || {};
+    const _e1635Locale = String((req.body || {}).locale || (req.body || {}).lang || '').trim().toLowerCase().slice(0, 2) || undefined; // 🔒 E163.5 刀一: 首付语种（webhook 落锁钥匙）
     const chartSig = normalizeWealthChartSig(_e131RawSig);
     const comboSig = normalizeCompatComboSig(_e148RawComboSig);
     // 🤝 E159-刀一：场景随单上送（权益按「签名+场景」隔离；缺省/非法 ⇒ 情爱，旧请求形态零变）
@@ -16434,6 +16464,7 @@ app.post('/api/create-checkout', async (req, res) => {
         chartSig, // 💳 E131-A: 盘签名随沙盘会话（付讫落名单的唯一钥匙）
         comboSig, // 💳 E148-刀二: 双盘组合签名随沙盘会话（compat once 落名单的唯一钥匙）
         scene: _e159Scene, // 🤝 E159-刀一: 场景随沙盘会话（权益按「签名+场景」隔离的唯一钥匙）
+        locale: _e1635Locale, // 🔒 E163.5 刀一: 首付语种随沙盘会话
       });
       console.log('[create-checkout] 🧪 sandbox session:', _sbSession.id, 'plan:', plan, 'user:', String(userId).slice(0, 8));
       return res.json({ url: _sbSession.url, sessionId: _sbSession.id, sandbox: true, plan });
@@ -16490,7 +16521,8 @@ app.post('/api/create-checkout', async (req, res) => {
       metadata: Object.assign({ supabase_user_id: userId, plan },
         chartSig ? { chart_sig: chartSig } : {},
         comboSig ? { combo_sig: comboSig } : {},
-        _e159Scene !== 'romance' ? { scene: _e159Scene } : {}), // 💳 E131-A/E148-刀二: once 盘签名/组合签名随 Stripe 会话（live 同源）；🤝 E159-刀一: 场景
+        _e159Scene !== 'romance' ? { scene: _e159Scene } : {},
+        _e1635Locale ? { locale: _e1635Locale } : {}), // 💳 E131-A/E148-刀二: once 盘签名/组合签名随 Stripe 会话（live 同源）；🤝 E159-刀一: 场景；🔒 E163.5 刀一: 首付语种
     });
     console.log('[create-checkout] ✅ session:', session.id, 'plan:', plan, 'user:', String(userId).slice(0, 8));
     res.json({ url: session.url, sessionId: session.id });
@@ -16886,6 +16918,8 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
     const _e148ComboSig = normalizeCompatComboSig(session.metadata && session.metadata.combo_sig);
     // 🤝 E159-刀一：付讫场景（旧会话无此键 ⇒ 情爱，存量链路零变）
     const _e159Scene = compatSceneOf(session.metadata && session.metadata.scene);
+    // 🔒 E163.5 刀一：首付语种随会话 metadata 透传（沙盒自环与 Stripe Live 同键同形；缺省形态零变）
+    const _e1635Locale = String((session.metadata && session.metadata.locale) || '').slice(0, 2).toLowerCase();
     const email = (session.customer_details && session.customer_details.email) || session.customer_email || null;
     console.log('[webhook] 💰 支付成功 user:', userId, 'email:', email, 'plan:', plan);
 
@@ -17037,6 +17071,12 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), async (req, 
       console.log('[webhook] ✅ INSERT 落库成功 user:', String(userId).slice(0, 8), 'plan:', plan, 'rows:', _insRows.length);
     }
 
+    // 🔒 E163.5 刀一（主公军令 2026-12-05）：首次付费 ⇒ 账号语种永久落锁（Write-Once，权益落库成功后才执行；
+    //    锁存储不可用/缺 locale ⇒ fail-open 绝不回滚权益；后续复购/续费/升档永不覆盖已存在的 locked_locale）
+    // 🔴 12-05 真页血训：收银台 $4.99 单场景沿旧线上送 compatibility_once/wealth_once 别名 ⇒ 落锁首单 SKU 归一为 single_report（与四档 SKU 同集）
+    const _e1635FirstSku = plan === 'compatibility_once' || plan === 'wealth_once' ? 'single_report' : plan;
+    try { await _e1635LockOnFirstPay(userId, _e1635Locale, _e1635FirstSku); } catch (_e1635e) { console.warn('[E163.5] 落锁异常（权益已落库，忽略）:', _e1635e && _e1635e.message); }
+
     res.json({ received: true });
   } catch (err) {
     console.error('[webhook] ❌ 处理失败:', err.message);
@@ -17101,8 +17141,49 @@ function familiarNatalHash(birthDate, birthTime, lat, lon, tz, relationMode) {
     .digest('hex');
 }
 
+// 🔒 E163.5 刀一（主公军令 2026-12-05）：会话信息接口 —— 账号级 hasPaidEntitlement ＋ lockedLocale 单一真源
+//    （前端灵宠显隐门禁 / 锁定态胶囊 / 语种校准全以此为据；bearer 鉴权同 _sandboxResolveUser，任何 PAYMENT_MODE 可用）
+app.get('/api/me', async (req, res) => {
+  try {
+    const who = await _sandboxResolveUser(req);
+    if (who.error) return res.status(who.error).json({ error: who.message });
+    const SB_URL = process.env.SUPABASE_URL;
+    const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+    const profRes = await safeFetch(`${SB_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(who.userId)}&select=paid_plans&limit=1`,
+      { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
+    const rows = profRes.ok ? await profRes.json() : [];
+    const plans = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
+    const core = await _e1635Core();
+    const lock = await _e1635ReadLock(who.userId);
+    return res.json({
+      userId: who.userId,
+      hasPaidEntitlement: core ? core.e1635HasPaidEntitlement(plans, new Date()) : false,
+      lockedLocale: (lock && lock.lockedLocale) || null,
+      lockedAt: (lock && lock.lockedAt) || null,
+      firstOrderSku: (lock && lock.firstOrderSku) || null,
+      sandbox: isSandboxPaymentMode(process.env),
+    });
+  } catch (e) {
+    console.error('[E163.5] /api/me failed:', e && e.message);
+    return res.status(500).json({ error: 'me failed' });
+  }
+});
+
+// 🔒 E163.5 刀一：灵宠付费硬门禁 —— 未付费（匿名/免费账号）调用灵宠认领 API ⇒ 403（绝不消耗算力/Token）
+const _e1635FamiliarGate = async (req, res) => {
+  const auth = await resolveFamiliarChatAuth(req, {});
+  if (auth.ok) return true;
+  const unpaid = auth.reason === 'NO_TOKEN' || auth.reason === 'NO_ENTITLEMENT';
+  res.status(unpaid ? 403 : (auth.httpStatus || 401)).json(
+    unpaid ? { success: false, code: 'E1635_PAID_REQUIRED', error: 'Paid entitlement required' } : { success: false, code: auth.reason, error: 'Entitlement required' }
+  );
+  return false;
+};
+
 app.post('/api/familiar/adopt', async (req, res) => {
   try {
+    // 🔒 E163.5 刀一：付费硬门禁（匿名/未付费 ⇒ 403；live 态无凭据仍 fail-closed）
+    if (!(await _e1635FamiliarGate(req, res))) return;
     const body = req.body || {};
 
     // ── ① 入参校验（通用字段名，业务线无关）──
@@ -21935,23 +22016,14 @@ async function resolveFamiliarChatAuth(req, body) {
   const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
   // 本地/离线环境未接 Supabase ⇒ 射程外安全弃权（与既有闸门同纪律）
   if (!SB_URL || !SB_KEY) return { ok: true, method: 'no_supabase_configured', userId: 'local' };
-  // 🟢 E107-刀三绿道①：沙盒匿名直通（E99 绿道同构——沙盒零阻力，配额闸兜底防刷）
-  if (isSandboxPaymentMode(process.env)) {
-    return { ok: true, method: 'sandbox_green', userId: 'sandbox_anon' };
-  }
+  // 🔴 后继化（E163.5 刀一，主公军令 2026-12-05）：原「🟢 E107-刀三绿道①：沙盒匿名直通（sandbox_green）」已封——
+  //    未完成最低 $4.99 首次付费前，灵宠对话对匿名/未付费一律 403（严禁消耗大模型 Token），沙盒态不再例外。
   const authHeader = String(req.headers.authorization || '');
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!token) {
-    // 🟢 E107-刀三绿道②：合法 ks_familiar 档放行（档案在场＝付费证明——
-    //    认领档只能经付费漏斗产生（付费墙 FamiliarPicker 全卡上锁），档在场即付费
-    //    已完成；userId 取 chartSig 指纹供配额闸按盘防刷；形状不合法 ⇒ fail-closed 401）
-    const fam = (body && body.familiar) || null;
-    const relationMode = fam && typeof fam.relationMode === 'string' ? fam.relationMode : '';
-    const chartSig = fam && typeof fam.chartSig === 'string' ? fam.chartSig : '';
-    if (FAMILIAR_CHAT_RELATION_MODES.has(relationMode) && FAMILIAR_CHART_SIG_RE.test(chartSig)) {
-      return { ok: true, method: 'familiar_proof', userId: `fam:${chartSig.slice(0, 48)}` };
-    }
-    return { ok: false, httpStatus: 401, reason: 'NO_TOKEN' };
+    // 🔴 后继化（E163.5 刀一）：原「🟢 E107-刀三绿道②：合法 ks_familiar 档放行（familiar_proof）」已封——
+    //    本地灵宠档为客户端可伪造凭据，不再构成付费证明；无 token ⇒ 403 E1635 付费硬门禁。
+    return { ok: false, httpStatus: 403, reason: 'NO_TOKEN' };
   }
   try {
     const userRes = await safeFetch(`${SB_URL}/auth/v1/user`, {
@@ -21986,7 +22058,7 @@ async function resolveFamiliarChatAuth(req, body) {
       || plans.wealth_monthly_report === true
       || plans.wealth_yearly_report === true
       || apValid || apmValid || vipOk;
-    if (!entitled) return { ok: false, httpStatus: 402, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate };
+    if (!entitled) return { ok: false, httpStatus: 403, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate };   // 🔴 后继化（E163.5 刀一）：402→403 付费硬门禁
     return { ok: true, method: 'paid_plans', userId, plans, userBirthDate };
   } catch (e) {
     console.warn('[E66] familiar/chat auth error:', e && e.message);
@@ -23410,6 +23482,101 @@ async function _e163Core() {
     return null;
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔒 E163.5（主公军令 2026-12-05）：账号级首次付费语种永久锁 × 未付费严禁显灵宠 —— 服务端真源
+//   · 锁存储：user_locale_locks（db/e1635_account_locale_lock.sql，主公手工执行）；表缺席 ⇒ fail-open（权益照发、锁不落）
+//   · 沙盒态本地验收：E1635_LOCK_STORE=memory ⇒ 内存栈（绝不触达生产表）
+//   · 进程内不可变缓存：锁 Write-Once ⇒ 命中后永驻；仅「重置沙盒演练」逐用户失效
+// ═══════════════════════════════════════════════════════════════════════════
+let _e1635Mod = null;
+async function _e1635Core() {
+  try {
+    if (!_e1635Mod) _e1635Mod = await import('./web/src/lib/e1635LocaleLock.mjs');
+    return _e1635Mod;
+  } catch {
+    return null;
+  }
+}
+const _e1635LockCache = new Map();   // userId → { lock|null }（锁不可变 ⇒ 命中即真；reset 时 delete）
+let _e1635StoreInst = null;
+let _e1635StoreWarned = false;
+function _e1635Store() {
+  if (_e1635StoreInst) return _e1635StoreInst;
+  const core = _e1635Mod;
+  if (!core) return null;
+  _e1635StoreInst = core.createLocaleLockStore({
+    baseUrl: process.env.SUPABASE_URL,
+    apiKey: process.env.SUPABASE_SERVICE_KEY,
+    fetchImpl: (u, o) => safeFetch(u, o),
+    // 🧪 沙盒本地验收专用内存栈（生产未设该 env ⇒ 恒走生产表 REST）
+    memory: isSandboxPaymentMode(process.env) && process.env.E1635_LOCK_STORE === 'memory',
+  });
+  return _e1635StoreInst;
+}
+/** 读锁（带不可变缓存；存储不可用 ⇒ 不缓存、下次重试） */
+async function _e1635ReadLock(userId) {
+  const uid = String(userId || '');
+  if (!uid) return null;
+  if (_e1635LockCache.has(uid)) return _e1635LockCache.get(uid);
+  await _e1635Core();
+  const store = _e1635Store();
+  if (!store) return null;
+  const r = await store.read(uid);
+  if (r.unavailable) {
+    if (!_e1635StoreWarned) {
+      _e1635StoreWarned = true;
+      console.warn('[E163.5] ⚠️ user_locale_locks 不可用（DDL 未执行？见 db/e1635_account_locale_lock.sql）⇒ 语种锁 fail-open（权益照发）');
+    }
+    return null;
+  }
+  const lock = (r.lock && r.lock.lockedLocale) ? r.lock : null;
+  _e1635LockCache.set(uid, lock);
+  return lock;
+}
+/** 首次付费落锁（Write-Once：已存在永不覆盖；语种非法 ⇒ 跳过并告警，绝不阻断权益） */
+async function _e1635LockOnFirstPay(userId, localeRaw, sku) {
+  const uid = String(userId || '');
+  const core = await _e1635Core();
+  if (!core || !uid) return { ok: false, skipped: 'NO_CORE' };
+  const locale = core.e1635NormLocale(localeRaw);
+  if (!locale) {
+    console.warn('[E163.5] 首付缺合法 locale metadata ⇒ 不落锁 user=' + uid.slice(0, 8));
+    return { ok: false, skipped: 'BAD_LOCALE' };
+  }
+  const store = _e1635Store();
+  if (!store) return { ok: false, skipped: 'NO_STORE' };
+  const r = await store.writeOnce(uid, locale, sku);
+  if (r.unavailable) {
+    if (!_e1635StoreWarned) {
+      _e1635StoreWarned = true;
+      console.warn('[E163.5] ⚠️ user_locale_locks 不可用（DDL 未执行？见 db/e1635_account_locale_lock.sql）⇒ 语种锁 fail-open（权益照发）');
+    }
+    return r;
+  }
+  const lock = r.lock && r.lock.lockedLocale ? r.lock : (r.written ? { lockedLocale: locale, lockedAt: null, firstOrderSku: String(sku || '') } : null);
+  if (lock) _e1635LockCache.set(uid, lock);
+  console.log(`[E163.5] ${r.written ? '✅ 落锁' : '⏭ 已锁保留'} user=${uid.slice(0, 8)} locale=${(lock && lock.lockedLocale) || locale} sku=${sku}`);
+  return Object.assign({}, r, { lock });
+}
+/** 沙盒重置：清锁行＋缓存（仅 /api/sandbox/reset-purchase 调用） */
+async function _e1635ClearLock(userId) {
+  const uid = String(userId || '');
+  _e1635LockCache.delete(uid);
+  await _e1635Core();
+  const store = _e1635Store();
+  if (!store || !uid) return { ok: false };
+  return store.clear(uid);
+}
+/** bearer JWT 的 sub（**不验签**——仅用于选锁；token 真伪由下游 /auth/v1/user 鉴权兜底） */
+function _e1635SubOf(req) {
+  const token = String((req && req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '');
+  if (!token) return '';
+  try {
+    const payload = JSON.parse(Buffer.from(String(token.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+    return payload && typeof payload.sub === 'string' ? payload.sub : '';
+  } catch { return ''; }
+}
 async function _e146FourFoldCore() {
   try {
     if (!_e146FourFoldMod) _e146FourFoldMod = await import('./web/src/lib/astralFourFoldRecEngine.mjs');
@@ -23557,15 +23724,16 @@ app.post('/api/familiar/chat', async (req, res) => {
   const _e163 = await _e163Core();
 
   // ① 权益门控（必须在 SSE header 之前）
-  //    🏆 E107-刀三：沙盒匿名直通/合法灵宠档放行两条绿道在 resolveFamiliarChatAuth
-  //    内先于 NO_TOKEN 判死（body 随行供灵宠档证明校验）；live 态无凭据仍 fail-closed。
+  //    🔴 后继化（E163.5 刀一，主公军令 2026-12-05）：E107 沙盒匿名直通/本地灵宠档放行两条绿道已封 ——
+  //    匿名/未付费一律 403 E1635_PAID_REQUIRED（与认领/loops/mood-log 同码同义）。
   const auth = await resolveFamiliarChatAuth(req, body);
   // 无任何旁路：联调一律走测试账号 + 真实权益（军令「算力防盗刷」）
   if (!auth.ok) {
     console.log(`[E66] familiar/chat DENIED reason=${auth.reason} ip=${ip}`);
-    return res.status(auth.httpStatus || 402).json({
+    const _e1635Unpaid = auth.reason === 'NO_TOKEN' || auth.reason === 'NO_ENTITLEMENT';
+    return res.status(_e1635Unpaid ? 403 : (auth.httpStatus || 402)).json({
       error: auth.reason === 'NO_TOKEN' ? 'Login required' : 'Entitlement required',
-      code: auth.reason,
+      code: _e1635Unpaid ? 'E1635_PAID_REQUIRED' : auth.reason, // 🔒 E163.5 刀一：未付费硬门禁统一码
     });
   }
   // ② 配额
@@ -24363,6 +24531,7 @@ app.post('/api/familiar/chat', async (req, res) => {
 const E129_LOOP_STATUSES = new Set(['pending', 'resolved']);
 
 app.get('/api/familiar/loops', async (req, res) => {
+  if (!(await _e1635FamiliarGate(req, res))) return; // 🔒 E163.5 刀一（主公军令 2026-12-05）：灵宠付费硬门禁——匿名/未付费 ⇒ 403（先于登录判定：匿名亦 403）
   const userId = await _e129RequireUser(req);
   if (!userId) return res.status(401).json({ error: 'Login required', code: 'NO_TOKEN' });
   try {
@@ -24386,6 +24555,7 @@ app.get('/api/familiar/loops', async (req, res) => {
 });
 
 app.post('/api/familiar/loops', async (req, res) => {
+  if (!(await _e1635FamiliarGate(req, res))) return; // 🔒 E163.5 刀一（主公军令 2026-12-05）：灵宠付费硬门禁——匿名/未付费 ⇒ 403（先于登录判定：匿名亦 403）
   const userId = await _e129RequireUser(req);
   if (!userId) return res.status(401).json({ error: 'Login required', code: 'NO_TOKEN' });
   const body = req.body || {};
@@ -24466,6 +24636,7 @@ app.patch('/api/familiar/loops', async (req, res) => {
 });
 
 app.post('/api/familiar/mood-log', async (req, res) => {
+  if (!(await _e1635FamiliarGate(req, res))) return; // 🔒 E163.5 刀一（主公军令 2026-12-05）：灵宠付费硬门禁——匿名/未付费 ⇒ 403（先于登录判定：匿名亦 403）
   const userId = await _e129RequireUser(req);
   if (!userId) return res.status(401).json({ error: 'Login required', code: 'NO_TOKEN' });
   const body = req.body || {};

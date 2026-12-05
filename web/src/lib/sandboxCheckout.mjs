@@ -194,6 +194,16 @@ export function withSandboxCompleteScene(req, scene) {
   if (!req || (scene !== 'business' && scene !== 'friendship')) return req;
   return Object.assign({}, req, { body: Object.assign({}, req.body, { scene }) });
 }
+
+/**
+ * 🔒 E163.5 刀一（主公军令 2026-12-05）：沙盒付讫请求回传首付语种 —— webhook 落「账号语种永久锁」的唯一钥匙。
+ *   · withSandboxCompleteLocale：纯函数，合法两位语种 ⇒ 挂 body.locale；非法/缺省 ⇒ 原请求原样返回（旧形态零变）。
+ */
+export function withSandboxCompleteLocale(req, locale) {
+  const loc = String(locale == null ? '' : locale).trim().toLowerCase().slice(0, 2);
+  if (!req || !/^[a-z]{2}$/.test(loc)) return req;
+  return Object.assign({}, req, { body: Object.assign({}, req.body, { locale: loc }) });
+}
 /**
  * 🤝 E160-刀二（真页 D 段血训）：从 /sandbox-pay 查询串直取 chart_sig（沙盘会话随 path 透传的规范化签名）。
  *   旧链 wealthChartSigFromSearch 只认 birth 全参（报告页上下文），沙盘 URL 只带 chart_sig ⇒ 塔罗/财富

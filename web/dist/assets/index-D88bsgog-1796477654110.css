@@ -3189,3 +3189,16 @@ html[lang="th"] :is(.ks-chat-pill, .ks-chat-badge, .ks-chat-bond, .ks-chat-bubbl
 html[lang="fr"] .ks-chat-pill, html[lang="es"] .ks-chat-pill, html[lang="vi"] .ks-chat-pill { padding: 6px 9px; line-height: 1.45; }
 /* 🔴 E163 真页血训：泰语胶囊只收内边距、不得压行高（1.45 会裁声调符号；行高恒由上条 1.55 规则统管） */
 html[lang="th"] .ks-chat-pill { padding: 6px 9px; }
+
+/* ✦ E163.5 刀二/刀三（主公军令 2026-12-05）：语种永久锁 —— 付费前明示条 / 锁定态胶囊 / 暗金轻提示气泡 */
+.ks-e1635-prepay-notice { margin: 10px auto 0; max-width: 360px; color: rgba(212,175,55,0.82); font-size: 12px; line-height: 1.55; text-align: center; overflow-wrap: anywhere; word-break: break-word; }
+html[lang="th"] .ks-e1635-prepay-notice { overflow-wrap: anywhere; line-height: 1.55; }
+/* 锁定态胶囊：与原胶囊同盒同锚（.lang-switch 绝对定位 top:8px right:0）；原胶囊以 :has 隐藏（保留占位 ⇒ 容器基线零偏移） */
+.page:has(.lang-switch-locked) > button.lang-switch:not(.lang-switch-locked) { visibility: hidden; }
+.lang-switch-locked { cursor: pointer; user-select: none; }
+.lang-switch-locked .lang-switch-sizer { visibility: hidden; }
+.lang-switch-locked .lang-switch-lockface { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: inherit; }
+.ks-e1635-lock-tip { position: absolute; top: 56px; right: 0; z-index: 60; width: min(300px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(212,175,55,0.35); background: rgba(13,13,26,0.96); box-shadow: 0 8px 28px rgba(0,0,0,0.45), 0 0 0 1px rgba(212,175,55,0.08) inset; }
+.ks-e1635-lock-tip-badge { color: #D4AF37; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.ks-e1635-lock-tip-text { color: rgba(245,245,250,0.88); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; }
+html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflow-wrap: anywhere; line-height: 1.55; }

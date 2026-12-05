@@ -209,12 +209,12 @@ test('E88-④-2 带路按钮承接两段交互第二段（亲手点击才落意�
 });
 
 test('E88-④-3 首页门禁白名单纳入姻缘线权益（灵宠不显示根因根治）', () => {
-  const i = HOME.indexOf('let ok = planMap.wealth_once === true');
-  assert.ok(i > 0, '门禁白名单定位失败');
+  // 🔴 后继化（E163.5 刀一/刀二，主公军令 2026-12-05）：首页门禁收敛为 GET /api/me hasPaidEntitlement 单一真源（服务端
+  //    e1635HasPaidEntitlement 统一认姻缘线 wealth/compat 权益——见 audit-e1635-locale-lock E163.5-3），前端旧白名单字面量退役。
+  const i = HOME.indexOf('const acct = await e1635FetchAccount(session.access_token');
+  assert.ok(i > 0, '门禁真源定位失败');
   const seg = HOME.slice(i, i + 400);
-  for (const p of ['planMap.compatibility_once === true', 'planMap.compatibility_monthly_report === true', 'planMap.compatibility_yearly_report === true']) {
-    assert.ok(seg.includes(p), `门禁白名单缺姻缘权益：${p}`);
-  }
+  assert.ok(seg.includes('acct.userId === session.user.id && acct.hasPaidEntitlement'), '门禁缺 /api/me hasPaidEntitlement 判定');
   // fail-closed 铁律不回归（判定失败仍拦截）
   assert.ok(HOME.includes('setPaidOk(false); // fail-closed'), 'fail-closed 门禁语义回归违令');
 });
@@ -228,7 +228,7 @@ test('E88-⑤-1 闸门接线：test:astro 含本闸门（66 段）＋入编位�
   const chain = PKG.scripts['test:astro'] || '';
   assert.ok(chain.includes('audit-e88-compat-five-fix.test.mjs'), '本闸门未接线 test:astro');
   const parts = chain.split('&&').map((s) => s.trim());
-  assert.equal(parts.length, 131, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131
+  assert.equal(parts.length, 132, `链段数异常（实得 ${parts.length}，基线 92（E120 升 92 段））`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
   const iE88 = parts.findIndex((p) => p.includes('audit-e88-compat-five-fix'));
   const iE40 = parts.findIndex((p) => p.includes('audit-e40-compat-synastry-tensor-fusion'));
   const iPy = parts.findIndex((p) => p.includes('python3'));
