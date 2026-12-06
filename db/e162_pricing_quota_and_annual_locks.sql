@@ -171,10 +171,12 @@ create table if not exists public.annual_report_archives (
   period_start  date not null,
   period_end    date not null,
   meta          jsonb not null default '{}'::jsonb,
-  created_at    timestamptz not null default now(),
-  unique (user_id, module, coalesce(pair_sig, ''), coalesce(scene, ''), lang, period_start)
+  created_at    timestamptz not null default now()
 );
 create index if not exists e162_annual_user_idx on public.annual_report_archives (user_id, module);
+-- 🔴 12-06 生产预演实锤（PG17）：表级 UNIQUE 约束不接受表达式（42601，加括号亦败）⇒ 改为独立唯一索引；
+--   唯一键列与表达式与原设计一字不改（语义等价），upsert 的 ON CONFLICT 按表达式推断命中本索引（探针实测）。
+create unique index if not exists e162_annual_uniq on public.annual_report_archives (user_id, module, (coalesce(pair_sig, '')), (coalesce(scene, '')), lang, period_start);
 alter table public.annual_report_archives enable row level security;
 drop policy if exists "e162_annual_select_own" on public.annual_report_archives;
 create policy "e162_annual_select_own" on public.annual_report_archives
@@ -200,13 +202,16 @@ create or replace function public.e162_annual_archive_read(
   p_user_id uuid, p_module text, p_pair_sig text, p_scene text, p_lang text
 ) returns jsonb
 language sql security definer set search_path = public as $$
-  select coalesce(jsonb_agg(to_jsonb(a)), '[]'::jsonb)
-    from public.annual_report_archives a
-   where a.user_id = p_user_id and a.module = p_module
-     and coalesce(a.pair_sig, '') = coalesce(p_pair_sig, '')
-     and coalesce(a.scene, '') = coalesce(p_scene, '')
-     and a.lang = p_lang
-   order by a.period_start desc;
+  -- 🔴 12-06 生产预演实锤（42803）：纯聚合查询不能按普通列排序 ⇒ 排序下沉子查询再聚合；行集与「最新在前」顺序不变，返回仍为 jsonb 数组
+  select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
+    from (
+      select a.* from public.annual_report_archives a
+       where a.user_id = p_user_id and a.module = p_module
+         and coalesce(a.pair_sig, '') = coalesce(p_pair_sig, '')
+         and coalesce(a.scene, '') = coalesce(p_scene, '')
+         and a.lang = p_lang
+       order by a.period_start desc
+    ) r;
 $$;
 revoke all on function public.e162_annual_archive_read(uuid, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.e162_annual_archive_read(uuid, text, text, text, text) to service_role;
