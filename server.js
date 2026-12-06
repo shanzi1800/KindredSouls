@@ -16010,15 +16010,8 @@ async function resolveReportEntitlement(req, domain, reportType) {
   const authHeader = String(req.headers.authorization || '');
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!token) {
-    // 🔴 E99-①（主公军令 2026-10-28）：沙盒内测态「零阻力」放行——无登录匿名请求
-    //    直通（三档解锁绝不被登录墙阻断；绿道同构：userId=null ⇒ Gate41 复读自然 MISS、
-    //    落库/计数/时间戳段全有 userId 守卫跳过）。live 模式 fail-closed 旧语义逐字不变。
-    //    ⚠️ 仅豁免 NO_TOKEN（无登录）；INVALID_TOKEN（token 失效）不豁免——旧会话过期
-    //    仍须走重登链，绝不放行陈旧凭证。
-    if (isSandboxPaymentMode(process.env)) {
-      console.log('[E99] sandbox mode => compat entitlement anonymous bypass (no token, type=' + reportType + ')');
-      return { ok: true, method: 'sandbox_anonymous' };
-    }
+    // 🔴 E163.7 刀二（主公军令 2026-12-06）：E99-①「沙盒态匿名豁免（sandbox_anonymous）」自此退役 ——
+    //    沙盒与正式同轨：任何付费档报告生成必先登录，无登录态一律 NO_TOKEN fail-closed。
     return { ok: false, method: null, reason: 'NO_TOKEN' };
   }
   try {
@@ -16317,21 +16310,13 @@ app.post('/api/sandbox/complete', async (req, res) => {
   // 🔴 沙盘闸门：缺省 live ⇒ 端点视为不存在（fail-closed）
   if (!isSandboxPaymentMode(process.env)) return res.status(SANDBOX_DISABLED_STATUS).json({ error: 'Not found' });
   try {
-    // 🔴 E99-①（主公军令 2026-10-28）：无登录匿名沙盒付讫——本地签发回执直返。
-    //    军令口径：模拟付款后「本地自动写入/签发沙盒临时权益」，无需账号落库
-    //    （无 userId ⇒ webhook 派发无从归属，权益由前端 per-session 标志签发）。
-    //    ⚠️ 仅 NO_TOKEN 走此旁路；带 token（含失效 token）仍走原用户链逐字不变。
-    const _e99Hdr = String(req.headers.authorization || '');
-    if (!_e99Hdr.startsWith('Bearer ')) {
-      const rawPlanAnon = (req.body || {}).plan;
-      const planAnon = normalizePlanId(rawPlanAnon);
-      if (!STRIPE_PRICE_MAP[planAnon]) return res.status(400).json({ error: 'Unknown plan: ' + rawPlanAnon });
-      if (e162IsRetiredPlan(planAnon)) return res.status(400).json({ error: 'This plan has been retired', code: 'PLAN_RETIRED', retired: planAnon }); // 🛍️ E162-刀一
-      console.log('[E99] sandbox anonymous complete (no user) plan:', planAnon);
-      return res.json({ ok: true, sandbox: true, anonymous: true, plan: planAnon, sessionId: null, granted: true, webhook: { received: true, anonymous: true } });
-    }
+    // 🔴 E163.7 刀二（主公军令 2026-12-06）：E99-①「无登录匿名沙盒付讫·本地签发 granted」旁路自此退役 ——
+    //    沙盒与正式同轨：模拟付款与真实扣款同一道闸，未携带有效登录态一律 401 AUTH_REQUIRED
+    //    （匿名绕过前端直打本端点 ⇒ 零权益落库；杜绝「付了钱却无 user_id」的语种锁落空 / 灵宠 403 / 报告蒸发）。
     const who = await _sandboxResolveUser(req);
+    if (who.error === 401) return res.status(401).json({ error: who.message, code: 'AUTH_REQUIRED' }); // 🔴 E163.7 刀二
     if (who.error) return res.status(who.error).json({ error: who.message });
+    // 🔴 后继化（E163.7）：E99-① 匿名旁路四件套（_e99Hdr / planAnon / granted:true 本地签发 / anonymous 日志）已整体删除。
     const rawPlan = (req.body || {}).plan;
     const plan = normalizePlanId(rawPlan);
     if (!STRIPE_PRICE_MAP[plan]) return res.status(400).json({ error: 'Unknown plan: ' + rawPlan });
@@ -16355,6 +16340,7 @@ app.post('/api/sandbox/redeem', async (req, res) => {
   if (!isSandboxPaymentMode(process.env)) return res.status(SANDBOX_DISABLED_STATUS).json({ error: 'Not found' });
   try {
     const who = await _sandboxResolveUser(req);
+    if (who.error === 401) return res.status(401).json({ error: who.message, code: 'AUTH_REQUIRED' }); // 🔴 E163.7 刀二：券码核销同样强制登录态
     if (who.error) return res.status(who.error).json({ error: who.message });
     const table = resolveVoucherTable(process.env);
     const v = resolveVoucher((req.body || {}).code, table, new Date());
@@ -16403,14 +16389,14 @@ app.post('/api/create-checkout', async (req, res) => {
     // ① 登录校验：必须带 Bearer（与 Vercel 版同语义）
     const authHeader = String(req.headers.authorization || '');
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-    if (!token) return res.status(401).json({ error: 'Not authenticated' });
+    if (!token) return res.status(401).json({ error: 'Not authenticated', code: 'AUTH_REQUIRED' }); // 🔴 E163.7 刀二：下单/拉起 Checkout 强制登录态（沙盒与正式同轨）
 
     const userRes = await safeFetch(`${SB_URL}/auth/v1/user`, {
       headers: { Authorization: `Bearer ${token}`, apikey: process.env.SUPABASE_ANON_KEY || SB_KEY },
     });
-    if (!userRes.ok) return res.status(401).json({ error: 'Invalid or expired token' });
+    if (!userRes.ok) return res.status(401).json({ error: 'Invalid or expired token', code: 'AUTH_REQUIRED' });
     const { id: userId, email } = await userRes.json();
-    if (!userId) return res.status(401).json({ error: 'Invalid or expired token' });
+    if (!userId) return res.status(401).json({ error: 'Invalid or expired token', code: 'AUTH_REQUIRED' });
 
     // ② 拉权益 → 防重复扣款
     const profileRes = await safeFetch(

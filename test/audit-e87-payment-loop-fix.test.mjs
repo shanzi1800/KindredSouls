@@ -77,7 +77,7 @@ test('E87-②-2 年鉴渲染区禁直调生成接口（沙盒先行铁律）', (
 test('E87-③-1 沙盒付讫回场落报告路由标记（onGranted 分诊源）', () => {
   const app = read('web/src/App.tsx');
   const iHpt = app.indexOf('const handlePurchaseWithToken = async');
-  const seg = app.slice(iHpt, iHpt + 2900);   // 🔴 后继化（E162.5 入编）：onGranted 增「实际模拟档位 _gPlan 派生」两行 ⇒ 锚窗 2600→2900
+  const seg = app.slice(iHpt, iHpt + 3300);   // 🔴 后继化（E162.5 入编）：onGranted 增「实际模拟档位 _gPlan 派生」两行 ⇒ 锚窗 2600→2900；🔴 后继化（E163.7 刀一）：支付 helper 头尾增单飞锁 5 行 ⇒ 2900→3300（yearly 现距 2863）
   assert.ok(iHpt > 0, 'handlePurchaseWithToken 定位失败');
   // onGranted 沙盒授予：月报/年报 ⇒ ks_paid_report_type 路由标记
   assert.ok(seg.includes("sessionStorage.setItem('ks_paid_report_type', 'monthly')"), 'onGranted 未落月报路由标记');

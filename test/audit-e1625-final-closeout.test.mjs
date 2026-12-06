@@ -104,11 +104,12 @@ test('E162.5-3 刀一 · 前端会话解锁：markSessionBundleUnlocked 三场�
   //   🔴 真页实锤根因（E162.5 验收）：onGranted 闭包曾捕获「唤起时 plan」（compatibility_once），忽略收银台四档切换回传的
   //   实际模拟档位 ⇒ 服务端按三场景包落库、前端只标记购买场景（商道/挚友仍见付费墙）。
   //   治法：登录态 handlePurchaseWithToken ＋ 匿名 E99 链两处 onGranted 改收形参 _e1625GrantedPlan ⇒ _gPlan，判据一律用 _gPlan。
-  assert.equal(count(APP, "markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }"), 3, 'App.tsx 须恰三处 bundle 会话解锁接线');
-  assert.equal(count(APP, "if (_gPlan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage);"), 2, '两处可切档的付讫回跳点须按 _gPlan（实际模拟档位）判 bundle');
+   //   🔴 后继化（E163.7 刀一，2026-12-06）：匿名 E99 链随「全档位支付前强制登录门」整体退役，仅存登录态一处。
+  assert.equal(count(APP, "markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }"), 2, 'App.tsx 须恰两处 bundle 会话解锁接线');   // 🔴 后继化（E163.7 刀一，2026-12-06）：匿名 E99 链 onGranted 整体退役（未登录先弹登录门）⇒ 3→2
+  assert.equal(count(APP, "if (_gPlan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage);"), 1, '可切档的付讫回跳点须按 _gPlan（实际模拟档位）判 bundle');   // 🔴 后继化（E163.7 刀一）：匿名链退役 ⇒ 2→1
   assert.equal(count(APP, "if (plan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage);"), 1, '月/年报旧档回跳点（不可切四档）沿 plan');
-  assert.equal(count(APP, "onGranted: (_e1625GrantedPlan?: string) => {"), 2, '两处 onGranted 须收「收银台回传的实际模拟档位」形参');
-  assert.equal(count(APP, "const _gPlan = (typeof _e1625GrantedPlan === 'string' && _e1625GrantedPlan) ? _e1625GrantedPlan : plan;"), 2, '_gPlan 派生须恰两处（回传优先，缺省沿唤起时 plan）');
+  assert.equal(count(APP, "onGranted: (_e1625GrantedPlan?: string) => {"), 1, 'onGranted 须收「收银台回传的实际模拟档位」形参');   // 🔴 后继化（E163.7 刀一）：匿名链退役 ⇒ 2→1
+  assert.equal(count(APP, "const _gPlan = (typeof _e1625GrantedPlan === 'string' && _e1625GrantedPlan) ? _e1625GrantedPlan : plan;"), 1, '_gPlan 派生须恰一处（回传优先，缺省沿唤起时 plan）');   // 🔴 后继化（E163.7 刀一）：匿名链退役 ⇒ 2→1
   for (const m of APP.matchAll(/onGranted: \(_e1625GrantedPlan\?: string\) => \{/g)) {
     const win = APP.slice(m.index, m.index + 1500);
     const rel = win.indexOf('window.location.reload();');

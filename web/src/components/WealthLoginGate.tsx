@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { loginGateText, LOGIN_GATE_TESTID } from '../lib/loginGate.mjs'; // 🔴 E163.7 刀三：纯登录门文案（真源 loginGate.mjs）
 
 // ═══════════════════════════════════════════════════════════════════════
 // 🛡️ E73（主公军令 2026-10-19）: 登录方式选择门
@@ -27,6 +28,8 @@ interface WealthLoginGateProps {
   onClose: () => void;
   onGoogle: () => void;
   onEmailVerified: (token: string) => void;
+  /** 🔴 E163.7 刀三：门形态 —— purchase＝未登录购买（缺省，财富页既有语义逐字不变）；login＝顶栏胶囊唤起的纯登录 */
+  mode?: 'purchase' | 'login';
 }
 
 const I18N = {
@@ -156,8 +159,12 @@ const WealthLoginGate: React.FC<WealthLoginGateProps> = ({
   onClose,
   onGoogle,
   onEmailVerified,
+  mode = 'purchase',
 }) => {
   const t = I18N[lang] || I18N.en;
+  // 🔴 E163.7 刀三：Google 一键登录与「邮箱输入框＋发送验证码」同屏直出（禁折叠进二级入口）
+  const title = mode === 'login' ? loginGateText('loginTitle', lang) : t.title;
+  const sub = mode === 'login' ? loginGateText('loginSub', lang) : t.sub;
   const [step, setStep] = useState<'choose' | 'code'>('choose');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -247,7 +254,10 @@ const WealthLoginGate: React.FC<WealthLoginGateProps> = ({
 
   return (
     <div
-      data-testid="wealth-login-gate"
+      data-testid={mode === 'login' ? LOGIN_GATE_TESTID : 'wealth-login-gate'}
+      data-ks-login-gate={mode}
+      role="dialog"
+      aria-modal="true"
       style={{
         position: 'fixed',
         inset: 0,
@@ -271,11 +281,11 @@ const WealthLoginGate: React.FC<WealthLoginGateProps> = ({
           boxShadow: '0 12px 48px rgba(0,0,0,0.55)',
         }}
       >
-        <div style={{ fontSize: '17px', fontWeight: 800, color: '#D4AF37', textAlign: 'center' }}>
-          🔐 {t.title}
+        <div style={{ fontSize: '17px', fontWeight: 800, color: '#D4AF37', textAlign: 'center', overflowWrap: 'anywhere' }}>
+          🔐 {title}
         </div>
-        <div style={{ fontSize: '12px', color: '#a0a0c0', textAlign: 'center', margin: '6px 0 16px' }}>
-          {t.sub}
+        <div style={{ fontSize: '12px', color: '#a0a0c0', textAlign: 'center', margin: '6px 0 16px', overflowWrap: 'anywhere' }}>
+          {sub}
         </div>
 
         {step === 'choose' && (

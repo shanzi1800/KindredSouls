@@ -426,7 +426,7 @@ test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达
 });
 
 test('E159-13 付讫落「购买场景」：三处 mark 均以购买场景为准（绝不落当前场景）', () => {
-  assert.equal(count(APP, 'markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) ||'), 5, '付讫/回场解锁须 5 处均按购买场景');   // 🔴 后继化（E161 刀一）：新增回场恢复路径 +1
+  assert.equal(count(APP, 'markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) ||'), 4, '付讫/回场解锁须 4 处均按购买场景');   // 🔴 后继化（E161 刀一）：新增回场恢复路径 +1；🔴 后继化（E163.7 刀一，2026-12-06）：匿名 E99 链 onGranted 退役 ⇒ 5→4
 });
 
 test('E159-14 placeholder 防裁切：昵称框类名 + 12px/11.5px 字号 + 精简措辞', () => {

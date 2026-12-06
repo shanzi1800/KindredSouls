@@ -13,7 +13,11 @@ import PaywallCard from './components/PaywallCard';
 //    前置——与财富模块 E132 动线镜像（先缔结羁绊、后支付解锁）；复用 FamiliarPicker 单源
 //    （E48 门禁 locked=true 拦截＋Toast 引导＋平滑滚动至 $4.99，与 WealthReportPage 同款）。
 import FamiliarPicker, { FAMILIAR_LS_KEY } from './components/FamiliarPicker';
-import AuthWallCard from './components/AuthWallCard';
+// 🔴 E163.7 刀一/刀三（主公军令 2026-12-06）：全档位支付前强制登录门 —— 全局宿主＋内页登录胶囊＋纯逻辑核
+//   （旧 AuthWallCard/AuthButton「魔法链接＋四家 OAuth」登录墙自此不再挂载：邮箱验证码入口显性化＝同一道门同屏直出）
+import LoginGateHost from './components/LoginGateHost';
+import E1637LoginPill from './components/E1637LoginPill';
+import { openLoginGate, PENDING_CHECKOUT_KEY } from './lib/loginGate.mjs';
 import LangModal from './components/LangModal';
 import BirthPrivacyNote from './components/BirthPrivacyNote';
 // 🤝 E156（主公军令 2026-11-25）：幸福坐标卡嵌入块（三场景报告底部＋财富报告底部；主动权在付费用户）
@@ -34,6 +38,9 @@ import { SUPABASE_REST_URL } from './lib/supabase';
 import { e1635PreRenderSync, e1635ClearAccountSnapshot, useE1635Lock } from './lib/e1635AccountSync'; // 🔒 E163.5 刀二
 import { e1635Text } from './lib/e1635LocaleLock.mjs'; // 🔒 E163.5 刀三
 import E1635PrepayNotice from './components/E1635PrepayNotice'; // 🔒 E163.5 刀二：付费前明示
+// 🔴 E163.7 刀一：下单单飞锁（模块级）——页内验证续单 / 冷启动续单 / 登录态监听续单三路可能并发抵达，
+//   create-checkout 在途期间重复调用直接吞掉（杜绝双拉收银台）。
+let _e1637CheckoutInflight = false;
 // 🔒 E163.5 刀二（主公军令 2026-12-05）：锁定语种首帧前校准（快照＋本会话账号双验 ⇒ 任何子组件读 ?lang= 之前对齐）
 e1635PreRenderSync();
 /** 🔒 E163.5 刀一：create-checkout 请求体首付语种（当前 UI 语种；后续 Object.assign 分支不覆盖该键） */
@@ -279,6 +286,10 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
     return s ? { scene: s } : {};
   };
   const handlePurchaseWithToken = async (token: string, plan: string) => {
+    // 🔴 E163.7 刀一：下单单飞锁 —— 页内验证续单 / 冷启动续单 / 登录态监听续单可能并发抵达，
+    //    create-checkout 在途期间重复调用直接吞掉（杜绝双拉收银台）。
+    if (_e1637CheckoutInflight) return;
+    _e1637CheckoutInflight = true;
     try {
       const res = await fetch('/api/create-checkout', {
         method: 'POST',
@@ -361,9 +372,11 @@ function DateInput({ value, onChange, onLastFilled, firstFieldRef, autoFocus, co
         console.error('[KindredSouls] Stripe checkout failed:', data);
         alert('Payment initiation failed. Please try again or contact support.');
       }
+      _e1637CheckoutInflight = false; // 🔴 E163.7 刀一：下单回执处置完毕 ⇒ 释放单飞锁
     } catch (err) {
       console.error('[KindredSouls] handlePurchaseWithToken error:', err);
       alert('Network error during payment. Please try again.');
+      _e1637CheckoutInflight = false; // 🔴 E163.7 刀一：异常路径同样释放（否则一次网络失败即永久卡死下单）
     }
   };
 
@@ -1804,53 +1817,20 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
         // 已登录，直接触发 Stripe（loading 保持至跳转/沙盘收银台/already_paid reload）
         handlePurchaseWithToken(session.access_token, plan);
       } else {
-        // 🔴 E99-①（主公军令 2026-10-28）：沙盒内测态「零阻力」直通——未登录也**绝不**
-        //    弹第三方登录墙，三档统一就地唤起 SANDBOX 沙盘收银台（免 token 端点探测，
-        //    沙盒态才生效；模拟付讫后本地签发 per-session 临时权益直接解锁报告）。
-        //    live 模式：旧 OAuth 意图链逐字保留（上架后商业铁律不动——E72 同源）。
-        const _e99LegacyWall = () => {
-          setLoading(false);
-          setActivePurchasePlan(false);
-          localStorage.setItem('ks_pending_checkout_plan', plan);
-          setShowPaywall(false);
-          setShowAuthWall(true);
-          console.log('[KindredSouls Debug] 🐮 Stored pending plan:', plan);
-        };
-        fetch('/api/sandbox/status', { method: 'POST' })
-          .then((r) => r.json())
-          .then((st) => {
-            if (st && st.sandbox === true) {
-              console.log('[KindredSouls] 🧪 E99 sandbox zero-friction — cashier opened anonymously:', plan);
-              openSandboxCashier({
-                plan,
-                sessionId: '',
-                url: '',
-                lang,
-                onGranted: (_e1625GrantedPlan?: string) => {
-                  try {
-                    // ✦ E162.5-刀一（主公军令 2026-12-03）：收银台四档切换后的「实际模拟档位」优先（收银台回传形参），缺省沿唤起时 plan —— 否则服务端按三场景包落库、前端却只标记购买场景（商道/挚友仍见付费墙）。
-                    const _gPlan = (typeof _e1625GrantedPlan === 'string' && _e1625GrantedPlan) ? _e1625GrantedPlan : plan;
-                    sessionStorage.setItem('ks_payment_success', '1');
-                    if (_gPlan === 'compatibility_once') sessionStorage.setItem('ks_compat_session_unlocked', '1');
-                    else if (_gPlan === 'compatibility_monthly_report') sessionStorage.setItem('ks_paid_report_type', 'monthly');
-                    else if (_gPlan === 'compatibility_yearly_report') sessionStorage.setItem('ks_paid_report_type', 'yearly');
-                    // 🤝 E159-刀一：只标记本次购买所属场景（情爱同写 E85 旧键；商道/挚友 ⇒ 撤回上方旧字面误写的情爱键）
-                    try { if (_gPlan === 'compatibility_once' || E162_SESSION_SKUS.includes(_gPlan)) markSessionSceneUnlocked(sessionStorage, readPurchaseScene(sessionStorage) || e156SceneOfSavedResult()); } catch { /* noop */ }
-        // ✦ E162.5-刀一（主公军令 2026-12-03）：同对三场景包付讫 ⇒ 三场景同时落会话解锁（商道/挚友零付费墙、零点击自动生成）
-        try { if (_gPlan === 'resonance_bundle_3') markSessionBundleUnlocked(sessionStorage); } catch { /* noop */ }
-                  } catch { /* noop */ }
-                  window.location.reload();
-                },
-              });
-            } else {
-              // 没登录：存意图 + 弹登录墙（loading 收口，登录门上屏）
-              _e99LegacyWall();
-            }
-          })
-          .catch(() => {
-            // 探测失败 ⇒ fail-safe 回退旧登录墙链（绝不静默失败）
-            _e99LegacyWall();
-          });
+        // 🔴 E163.7 刀一（主公军令 2026-12-06）：全档位支付前强制登录门 —— 沙盒与正式同轨。
+        //    E99-③（10-28）「沙盒匿名零阻力直通收银台」自此退役（12-06 线上实锤：无痕匿名点 $4.99/$9.99 未弹登录门，
+        //    直接进沙盒收银台并可「一键模拟付款」匿名解锁 ⇒ 无 user_id ⇒ 语种永久锁落空 / 灵宠接口 403 / 报告关窗即蒸发）。
+        //    未登录点任意解锁键（$4.99 单次 / $9.99 三场景包 / $19.99 月卡 / $119.99 年卡 / 今日塔罗 / 券码）⇒ 100% 先弹登录门
+        //    （Google 整页重定向 redirectTo / 邮箱验证码页内验证），严禁就地弹沙盒收银台或跳转 Stripe。
+        //    意图续接：档位落 E72 既有意图键（Google 回跳由 /result 冷启动链消费；页内验证通过 ⇒ resume 直拉对应档位收银台）；
+        //    门被关闭而未登录 ⇒ 宿主清意图键＋onClose 复位支付锁（E161.5 锁态语义不变）。
+        // 🔴 后继化（E163.7）：audit-e99 E99-③-1/③-2/③-3 与 audit-e1625「匿名链 onGranted」计数锚随本分支退役。
+        try { localStorage.setItem(PENDING_CHECKOUT_KEY, plan); } catch { /* iOS 无痕模式：不阻塞登录门 */ }
+        openLoginGate({
+          kind: 'purchase', plan, source: 'result',
+          resume: (tok, p) => { hasTriggeredCheckout.current = true; handlePurchaseWithToken(tok, p); },
+          onClose: () => e1615ResetPurchaseLock(),
+        });
       }
     });
   };
@@ -1970,16 +1950,10 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
         token = session?.access_token || null;
       }
       if (!token) {
-        // 🔴 E99-①（主公军令 2026-10-28）：沙盒内测态无登录 ⇒ 匿名直发（服务端
-        //    E99 沙盒豁免放行，同 triggerInsight 无 token 通路）；live 模式维持
-        //    旧语义 throw（登录墙链承接）。探测失败 ⇒ 同 throw（fail-safe 不静默）。
-        let _e99Sandbox = false;
-        try {
-          const _e99St = await fetch('/api/sandbox/status', { method: 'POST' }).then((r) => r.json());
-          _e99Sandbox = !!(_e99St && _e99St.sandbox === true);
-        } catch { /* noop */ }
-        if (!_e99Sandbox) throw new Error('No session');
-        console.log('[generateReport] 🧪 E99 sandbox anonymous generation:', type);
+        // 🔴 E163.7 刀一（主公军令 2026-12-06）：E99-④「沙盒态匿名直发」退役 —— 服务端
+        //    resolveReportEntitlement 的沙盒匿名豁免（sandbox_anonymous）同轮封死（沙盒与正式同轨：无登录态一律 NO_TOKEN），
+        //    前端恢复旧语义 throw（任何付费档报告生成必先登录）。
+        if (!token) throw new Error('No session');
       }
       // 🔴 E92-②：三档抽卡解耦——报告档掺档位盐（monthly/yearly 独立卡槽，
       //    与 $4.99 洞察的默认 'insight' 互不覆盖，终结「全盘女皇逆位」撞车）。
@@ -2189,7 +2163,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           <h3 style={{ marginBottom: 0 }}>✨ {TXT.aiTitle[lang] || TXT.aiTitle.en}</h3>
         </div>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <AuthWallCard lang={lang} />
+          <E1637LoginPill lang={lang} variant="inline" /> {/* 🔴 E163.7 刀三：旧 AuthWallCard 退役，统一走全局登录门 */}
         </div>
       </div>
     );
@@ -3333,6 +3307,10 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
       {/* 🐾 E55-3: 2.0 定制殿堂路由已战略隐藏（原 E54-4 挂载位，底座保留） */}
       {/* 🧪 Gate 45-B：全局沙盘收银台模态（任意调用点经总线唤起；未唤起 ⇒ 零渲染） */}
       <SandboxCashier lang={currentLang} />
+      {/* 🔴 E163.7 刀一/刀三（主公军令 2026-12-06）：全局登录门宿主（任意付费入口未登录 ⇒ 必弹；未唤起零渲染） */}
+      <LoginGateHost lang={currentLang} />
+      {/* 🔴 E163.7 刀三：内页顶栏「登录」入口 —— 仅 /result 与 /wealth/report（首页沉浸开屏页保持极简，不挂）；已登录展示账号态 */}
+      {((!wealthPath && _page === 'result' && !!result) || String(wealthPath || '').startsWith('/wealth/report')) && <E1637LoginPill lang={currentLang} />}
       {!wealthPath && _page === 'input' && <InputPage onSubmit={handleCalculate} onNavigateToWealth={handleNavigateToWealth} />}
       {!wealthPath && _page === 'loading' && <LoadingPage />}
       {!wealthPath && _page === 'result' && result && <ResultPage result={result} onBack={() => { localStorage.removeItem('ks_return_to_result'); localStorage.removeItem('ks_result'); setResult(null); _setPage('input'); window.history.pushState({}, '', '/'); }} lang={currentLang} pendingInsightTrigger={pendingInsightTrigger} setPendingInsightTrigger={setPendingInsightTrigger} pendingReportTrigger={pendingReportTrigger} setPendingReportTrigger={setPendingReportTrigger} onLogout={handleLogout} />}
