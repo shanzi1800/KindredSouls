@@ -275,7 +275,7 @@ test('E163.5-14 刀二：锁定态胶囊（🔒 同盒零偏移）＋暗金气�
   assert.ok(SYNC.includes("_sessionUserId(session?.user?.id) !== snap.userId"), '快照须属本会话账号');
   assert.ok(SYNC.includes("window.addEventListener(E1635_ACCOUNT_EVENT, onEv);"), '付讫刷新事件');
   assert.ok(CSS.includes('.page:has(.lang-switch-locked) > button.lang-switch:not(.lang-switch-locked) { visibility: hidden; }'));
-  assert.ok(CSS.includes('.ks-e1635-lock-tip { position: absolute; top: 56px; right: 0;'));
+  assert.ok(CSS.includes('.ks-e1635-lock-tip { position: absolute; top: 0; right: calc(100% + 38px);')); // 🔴 后继化（E163.8）：卡片改挂胶囊宿主（上沿平齐 × 右侧 38px），旧锚 top 56px/right 0 退役
   assert.ok(CSS.includes('html[lang="th"] .ks-e1635-prepay-notice { overflow-wrap: anywhere; line-height: 1.55; }'), '泰语受控换行');
 });
 
@@ -400,4 +400,52 @@ test('E163.6-21 真页几何验收脚本在位：/result 三场景＋/wealth/rep
     '/wealth/report?', 'e156-pills-paywall-', 'n.t >= c.b - 0.5', 'c.w >= s.w * 0.9', "g.dir === 'column'", 'process.exit(fail ? 1 : 0)',
   ]) assert.ok(V.includes(needle), '几何脚本缺 ' + needle);
   assert.ok(!V.includes('mintTesterSession') && !V.includes('reset-purchase'), '几何验收须纯匿名只读（零会话铸造、零落库）');
+});
+
+/* ═══ E163.8（主公军令 2026-12-06）：「语种已永久锁定」提示卡片锚点校准 —— 以胶囊为唯一参考系 ═══ */
+test('E163.8-22 提示卡片挂载于胶囊宿主：宿主 → 锁定胶囊 → 卡片 同宿主（span.ks-e1635-lang-host）、卡片仅此一处、内页零语言胶囊', () => {
+  const iHost = APP.indexOf('<span className="ks-e1635-lang-host" data-testid="e1635-lang-host">');
+  const iCap = APP.indexOf('className="lang-switch lang-switch-locked"');
+  const iTip = APP.indexOf('data-testid="e1635-lock-tooltip"');
+  const iModal = APP.indexOf('{modalOpen && <LangModal');
+  const iLanding = APP.indexOf("if (mode === 'landing') {");
+  assert.ok(iLanding > 0 && iLanding < iHost && iHost < iCap && iCap < iTip && iTip < iModal, '首页段内 DOM 序：宿主 → 胶囊 → 卡片 → 语言弹窗');
+  const hostBlock = APP.slice(iHost, iModal);
+  assert.ok(hostBlock.includes('</button>'), '胶囊在宿主内');
+  assert.ok(/<\/div>\s*\)\}\s*<\/span>\s*\)\}\s*\{modalOpen && <LangModal/.test(APP.slice(iTip, iModal + 40)), '卡片闭合于宿主内（不得再挂在 .page 上）');
+  assert.equal((APP.match(/data-testid="e1635-lock-tooltip"/g) || []).length, 1, '卡片仅一处');
+  assert.equal((APP.match(/className="lang-switch lang-switch-locked"/g) || []).length, 1, '锁定胶囊仅一处');
+  assert.ok(hostBlock.includes('{e1635TipOpen && (') && !APP.includes('{e1635Locked && e1635TipOpen && ('), '开关随宿主收编（宿主本身受 e1635Locked 守卫）');
+  assert.equal((APP.match(/className="lang-switch(?: |")/g) || []).length, 2, '语言胶囊仅首页两态（原态＋锁定态）');
+  assert.equal((WEALTH.match(/lang-switch/g) || []).length, 0, '/wealth/report 零语言胶囊（右上角仅登录胶囊）');
+});
+
+test('E163.8-23 样式锚点：卡片以胶囊宿主为唯一参考系（≥640 左置 38px／上沿平齐；<640 回退正下方）；宿主锚点与 .lang-switch 逐值同源；零写死视口偏移', () => {
+  const TIP = '.ks-e1635-lock-tip { position: absolute; top: 0; right: calc(100% + 38px); z-index: 9999; width: 280px;';
+  assert.ok(CSS.includes(TIP), '基础规则：上沿平齐（top 0）× 右侧 38px（≈10mm）× 宽 280px × 高层级');
+  assert.ok(!TIP.includes('vw') && !CSS.includes('top: 56px; right: 0'), '基础规则零视口单位（不随屏宽漂移）；旧锚（挂 .page、胶囊下方 56px）退役');
+  assert.ok(CSS.includes('.ks-e1635-lang-host { position: absolute; top: 8px; right: 0; z-index: 9999; }'), '宿主接管 .lang-switch 基线锚点');
+  assert.ok(CSS.includes('.ks-e1635-lang-host .lang-switch-locked { position: relative; top: auto; right: auto; }'), '胶囊在宿主内转 relative ⇒ 宿主 shrink-to-fit ＝ 胶囊盒');
+  assert.ok(CSS.includes('@media (min-width: 1024px) { .ks-e1635-lang-host { position: fixed; top: 24px; right: 28px; } }'), '宿主接管 ≥1024 fixed 锚点');
+  // 同源锁：宿主两档锚点须与 .lang-switch 既有规则逐值一致（胶囊换锚即红）
+  assert.ok(CSS.includes('.lang-switch { position: absolute; top: 8px; right: 0;'), '同源①：<1024 绝对 top 8/right 0');
+  assert.ok(/@media \(min-width: 1024px\) \{[\s\S]*?\.lang-switch \{\s*position: fixed;\s*top: 24px;\s*right: 28px;/.test(CSS), '同源②：≥1024 fixed top 24/right 28');
+  const MOB = '@media (max-width: 639.98px) {\n  .ks-e1635-lock-tip { top: calc(100% + 10px); right: 0; width: min(280px, calc(100vw - 24px)); }\n}';
+  const iMob = CSS.indexOf(MOB);
+  assert.ok(iMob > CSS.indexOf(TIP), '手机回退块（胶囊正下方 10px、右沿对齐、宽 ≤ 100vw − 24px）在位且后置于基础规则');
+  assert.ok(CSS.includes('html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflow-wrap: anywhere; line-height: 1.55; }'), '泰语受控折行');
+  assert.ok(CSS.includes('.ks-e1635-lock-tip-text { color: rgba(245,245,250,0.88); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; }'), '正文暗色高可读＋受控折行（暗金暗色质感与文案零改动）');
+});
+
+test('E163.8-24 真页几何验收脚本在位：六语落锁真链 × 三视口（1440×900／640×900／390×844），G1～G7 断言齐备（getBoundingClientRect 真值）＋产线只读段', () => {
+  const V = read('scripts/e1638-verify.mjs');
+  for (const needle of [
+    "1440, 900, 'desktop'", "640, 900, 'narrow'", "390, 844, 'mobile'", "'zh,en,fr,es,th,vi'",
+    'getBoundingClientRect()', 'getComputedStyle(tip).position', 'Math.abs(g.tip.t - g.cap.t) <= 2', 'Math.abs((g.cap.l - g.tip.r) - 38) <= 2',
+    'Math.abs(g.tip.t - g.cap.b - 10) <= 2', 'Math.abs(g.tip.r - g.cap.r) <= 2', 'g.tip.l >= 8 && g.tip.r <= g.cw - 8', 'g.sw <= g.cw',
+    'fitOk(g.fit) && fitOk(g.fitText) && fitOk(g.fitBadge)', 'g.overlap.length === 0', 'g.hostEqCap === true', "e1635Text('locale_locked_tooltip', lang)",
+    "e1635Text('locale_locked_badge', lang)", 'e1635-lang-host', 'L/lock-', '/api/sandbox/reset-purchase', '产线禁跑落锁段', '收口：+free 已复位为未付费未锁',
+    "KS_E1638_TAG || 'after'", 'process.exit(fail ? 1 : 0)',
+  ]) assert.ok(V.includes(needle), '几何脚本缺 ' + needle);
+  assert.ok(V.includes("IS_PROD ? 'P' : 'L'") && V.includes("(IS_PROD ? s === 'P' : s === 'L')"), '产线恒禁落锁段（L 仅本地）');
 });

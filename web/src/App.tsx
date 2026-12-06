@@ -593,23 +593,26 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
         <button className="lang-switch" onClick={toggleModal}>🌐 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</button>
         {/* 🔒 E163.5 刀二：锁定态胶囊 —— 与原胶囊同盒（sizer 复刻原文宽 ⇒ 容器基线零偏移）；点击弹极简暗金气泡，禁切换 */}
         {e1635Locked && (
-          <button
-            type="button"
-            className="lang-switch lang-switch-locked"
-            data-testid="e1635-lang-locked"
-            aria-disabled="true"
-            aria-label={e1635Text('locale_locked_badge', e1635Locked)}
-            onClick={() => setE1635TipOpen((v) => !v)}
-          >
-            <span className="lang-switch-sizer" aria-hidden="true">🌐 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
-            <span className="lang-switch-lockface">🔒 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
-          </button>
-        )}
-        {e1635Locked && e1635TipOpen && (
-          <div className="ks-e1635-lock-tip" data-testid="e1635-lock-tooltip" role="status">
-            <div className="ks-e1635-lock-tip-badge">🔒 {e1635Text('locale_locked_badge', e1635Locked)}</div>
-            <div className="ks-e1635-lock-tip-text">{e1635Text('locale_locked_tooltip', e1635Locked)}</div>
-          </div>
+          <span className="ks-e1635-lang-host" data-testid="e1635-lang-host">
+            <button
+              type="button"
+              className="lang-switch lang-switch-locked"
+              data-testid="e1635-lang-locked"
+              aria-disabled="true"
+              aria-label={e1635Text('locale_locked_badge', e1635Locked)}
+              onClick={() => setE1635TipOpen((v) => !v)}
+            >
+              <span className="lang-switch-sizer" aria-hidden="true">🌐 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
+              <span className="lang-switch-lockface">🔒 {(() => { const b = (i18n.language||'en').split('-')[0]; return b==='zh'?'中文':b==='en'?'EN':b==='es'?'ES':b==='fr'?'FR':b==='th'?'ไทย':b==='vi'?'VI':b; })()}</span>
+            </button>
+            {/* 🔒 E163.8：提示卡片挂载在胶囊宿主内 —— 以胶囊为唯一参考系（右侧 38px≈10mm、上沿平齐；<640px 回退正下方），禁写死视口偏移 */}
+            {e1635TipOpen && (
+            <div className="ks-e1635-lock-tip" data-testid="e1635-lock-tooltip" role="status">
+              <div className="ks-e1635-lock-tip-badge">🔒 {e1635Text('locale_locked_badge', e1635Locked)}</div>
+              <div className="ks-e1635-lock-tip-text">{e1635Text('locale_locked_tooltip', e1635Locked)}</div>
+            </div>
+          )}
+          </span>
         )}
         {modalOpen && <LangModal open={modalOpen} onClose={() => setModalOpen(false)} />}
         {showModeModal && (
