@@ -153,7 +153,7 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
       boxShadow: '0 0 80px rgba(129,216,208,0.06), 0 0 40px rgba(26,31,75,0.4), 0 20px 60px rgba(0,0,0,0.6)',
       textAlign: 'center',
       position: 'relative',
-    }}>
+    }} data-testid="e1636-paywall-card">
       {/* 星点装饰 */}
       <div style={{
         position: 'absolute', inset: 0, borderRadius: '22px', overflow: 'hidden', pointerEvents: 'none', zIndex: 0,
@@ -260,6 +260,7 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         onMouseDown={() => console.log('[KindredSouls Debug] PaywallCard mousedown')}
         onTouchStart={() => console.log('[KindredSouls Debug] PaywallCard touchstart')}
         disabled={loading && activePlan === 'compatibility_once'}
+        data-testid="e1636-paywall-cta"
         style={{
           width: '100%',
           padding: '13px 24px',
@@ -346,7 +347,9 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
       })}
 
             {/* 信任标识 — 提亮与bonusDetail同色 */}
-      <div style={{
+      <div
+        data-testid="e1636-paywall-trust"
+        style={{
         fontSize: '10px',
         color: 'rgba(255,255,255,0.6)',
         display: 'flex',

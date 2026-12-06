@@ -2852,7 +2852,9 @@ html[lang="fr"] .ks-chat-pill, html[lang="es"] .ks-chat-pill, html[lang="vi"] .k
 html[lang="th"] .ks-chat-pill { padding: 6px 9px; }
 
 /* ✦ E163.5 刀二/刀三（主公军令 2026-12-05）：语种永久锁 —— 付费前明示条 / 锁定态胶囊 / 暗金轻提示气泡 */
-.ks-e1635-prepay-notice { margin: 10px auto 0; max-width: 360px; color: rgba(212,175,55,0.82); font-size: 12px; line-height: 1.55; text-align: center; overflow-wrap: anywhere; word-break: break-word; }
+/* 🔴 E163.6（主公军令 2026-12-06）：/result 付费墙宿主为 .ai-insight，`.ai-insight p`(0,1,1) 曾压过单类名(0,1,0)
+   ⇒ 提示条在该页实际渲染 13px 次要灰／行高 1.65，与 /wealth/report 的 12px 暗金不一致 ⇒ 复合选择器提权对齐。 */
+.ai-insight .ks-e1635-prepay-notice, .ks-e1635-prepay-notice { margin: 10px auto 0; max-width: 360px; color: rgba(212,175,55,0.82); font-size: 12px; line-height: 1.55; text-align: center; overflow-wrap: anywhere; word-break: break-word; }
 html[lang="th"] .ks-e1635-prepay-notice { overflow-wrap: anywhere; line-height: 1.55; }
 /* 锁定态胶囊：与原胶囊同盒同锚（.lang-switch 绝对定位 top:8px right:0）；原胶囊以 :has 隐藏（保留占位 ⇒ 容器基线零偏移） */
 .page:has(.lang-switch-locked) > button.lang-switch:not(.lang-switch-locked) { visibility: hidden; }

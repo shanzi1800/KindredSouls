@@ -163,7 +163,9 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
         justifyContent: 'center',
         padding: '32px 20px',
       }}>
-        <div style={{
+        <div
+          data-testid="e1636-wealth-paywall-card"
+          style={{
           width: '100%',
           maxWidth: '380px',
           textAlign: 'center',
@@ -335,7 +337,9 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
           </div>
 
           {/* Trust badges */}
-          <div style={{
+          <div
+            data-testid="e1636-wealth-paywall-trust"
+            style={{
             fontSize: '10px',
             color: '#666',
             display: 'flex',

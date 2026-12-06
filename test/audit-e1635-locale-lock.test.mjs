@@ -352,3 +352,52 @@ test('E163.5-18 补刀：灵宠对话流分片留白归一保词边界（空格�
   assert.equal(f(RA, null), '', 'null fail-soft');
   assert.equal(typeof f(RA, 'x'), 'string');
 });
+
+/* ═══ E163.6（主公军令 2026-12-06）：/result 付费墙被语种锁提示挤压成左右分栏 · 几何位置闸（并入本闸门，链段数 132 不变） ═══ */
+test('E163.6-19 /result 付费墙栈容器恒纵向：flexDirection column 包裹主卡＋语种锁提示条（横向 flex 即红）', () => {
+  const a = APP.indexOf('<PaywallCard lang={lang} loading={loading}');
+  const n = APP.indexOf('<E1635PrepayNotice lang={lang} />');
+  assert.ok(a > 0 && n > a, '主卡在前、提示条在后');
+  const styleStart = APP.lastIndexOf('style={{', a);
+  const open = APP.lastIndexOf('<div', styleStart);
+  const styleEnd = APP.indexOf('}}>', styleStart);
+  assert.ok(open > 0 && styleStart > open && styleEnd > styleStart && styleEnd < a, '栈容器开标签定位');
+  const tag = APP.slice(open, styleEnd + 3);
+  assert.ok(tag.includes('data-testid="e1636-paywall-stack"'), '栈容器须带 e1636-paywall-stack（真页几何探针锚点）');
+  assert.ok(/display:\s*'flex'/.test(tag) && /flexDirection:\s*'column'/.test(tag), '栈容器须显式 flexDirection: column（12-06 线上实锤：缺此键 ⇒ 主卡被挤成左半宽、提示条并排右侧）');
+  assert.ok(/alignItems:\s*'center'/.test(tag) && /justifyContent:\s*'center'/.test(tag), '纵横居中');
+  assert.ok(!APP.slice(styleEnd + 3, a).includes('<div'), '主卡须为栈容器直接子级');
+  assert.ok(!APP.slice(a, n).includes('</div>'), '提示条须与主卡同级（同栈纵向堆叠）');
+  // 🔴 后继化：/wealth/report 参照页宿主为块级流（无 display:flex）⇒ 提示条天然落于主卡下方
+  const wh = WEALTH.indexOf('<E1635PrepayNotice lang={currentLang} />');
+  const wOpen = WEALTH.lastIndexOf('<div ref={paywallRef}>', wh);
+  assert.ok(wh > 0 && wOpen > 0 && wh - wOpen < 1200, '/wealth/report 参照宿主 <div ref={paywallRef}> 在位');
+});
+
+test('E163.6-20 提示条样式对齐 /wealth/report：复合选择器压过 .ai-insight p（12px 暗金／行高 1.55）＋ 几何探针锚点在位', () => {
+  // 12-06 真页实锤：.ai-insight p (0,1,1) 压过单类名 (0,1,0) ⇒ /result 提示条渲染 13px 次要灰
+  assert.ok(CSS.includes('.ai-insight p { font-size: 13px;'), '威胁规则在位（防被判死规则后误删对冲）');
+  const i = CSS.indexOf('.ai-insight .ks-e1635-prepay-notice, .ks-e1635-prepay-notice {');
+  assert.ok(i > 0, '复合选择器须在位');
+  const rule = CSS.slice(i, CSS.indexOf('}', i));
+  for (const decl of ['font-size: 12px', 'line-height: 1.55', 'margin: 10px auto 0', 'max-width: 360px', 'text-align: center', 'color: rgba(212,175,55,0.82)']) {
+    assert.ok(rule.includes(decl), '提示条规则缺 ' + decl);
+  }
+  assert.equal((CSS.match(/^\.ks-e1635-prepay-notice \{/gm) || []).length, 0, '行首裸类名旧形态零残留（防主规则双写漂移；泰语受控换行规则另计）');
+  assert.ok(APP.includes('data-testid="e1636-paywall-stack"') && APP.includes('<PaywallCard lang={lang} loading={loading}'), '/result 探针锚点');
+  const PAYWALL = read('web/src/components/PaywallCard.tsx');
+  const WPAYWALL = read('web/src/components/WealthPaywall.tsx');
+  for (const id of ['e1636-paywall-card', 'e1636-paywall-cta', 'e1636-paywall-trust']) assert.ok(PAYWALL.includes('data-testid="' + id + '"'), '/result 付费卡探针锚点 ' + id);
+  for (const id of ['e1636-wealth-paywall-card', 'e1636-wealth-paywall-trust']) assert.ok(WPAYWALL.includes('data-testid="' + id + '"'), '/wealth/report 付费卡探针锚点 ' + id);
+});
+
+test('E163.6-21 真页几何验收脚本在位：/result 三场景＋/wealth/report × 双视口 × 六语，G1～G8 断言齐备（getBoundingClientRect 真值）', () => {
+  const V = read('scripts/e1636-verify.mjs');
+  for (const needle of [
+    '1440, 900, \'desktop\'', '390, 844, \'mobile\'', "'zh,en,fr,es,th,vi'", "'romance,business,friendship'",
+    'getBoundingClientRect()', 'getComputedStyle(stack)', 'G1 付费墙栈容器 flex-direction＝column', 'G2 主卡实渲染宽 ≥ 切换坐标容器 × 90%',
+    'G3 主卡与切换坐标同中心', 'G4 语种锁提示垂直堆叠于主卡正下方', 'G5 提示居中且横向完全落在主卡边界内', 'G7 页面零横向溢出', 'G8 提示条字号 /result ＝ /wealth/report',
+    '/wealth/report?', 'e156-pills-paywall-', 'n.t >= c.b - 0.5', 'c.w >= s.w * 0.9', "g.dir === 'column'", 'process.exit(fail ? 1 : 0)',
+  ]) assert.ok(V.includes(needle), '几何脚本缺 ' + needle);
+  assert.ok(!V.includes('mintTesterSession') && !V.includes('reset-purchase'), '几何验收须纯匿名只读（零会话铸造、零落库）');
+});

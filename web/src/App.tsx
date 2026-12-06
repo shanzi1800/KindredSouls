@@ -2270,11 +2270,16 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
             <p style={{ fontSize: '14px', lineHeight: 1.8, color: 'rgba(200,200,240,0.9)', fontWeight: 500 }}>{TXT.blurredPreview[lang] || TXT.blurredPreview.en}
             </p>
           </div>
-          <div style={{
-            position: 'relative', zIndex: 1,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '20px 0',
-          }}>
+          <div
+            data-testid="e1636-paywall-stack"
+            style={{
+              position: 'relative', zIndex: 1,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              padding: '20px 0',
+            }}>
+            {/* 🔴 E163.6（主公军令 2026-12-06）：本容器恒为纵向堆叠 —— 付费墙主卡在上、语种锁提示条在其正下方居中；
+                严禁移除 flexDirection: 'column'（E163.5 加入提示条后横向 flex 曾把主卡挤压成左半宽、提示条并排右侧；
+                几何闸门见 audit-e1635 E163.6-19 与 scripts/e1636-verify.mjs G1～G8） */}
             <PaywallCard lang={lang} loading={loading} activePlan={activePurchasePlan} onPurchase={handlePurchase} scene={e156Scene} />
             <E1635PrepayNotice lang={lang} /> {/* 🔒 E163.5 刀二：付费前明示（语种永久锁预告，支付按钮下方） */}
           </div>
