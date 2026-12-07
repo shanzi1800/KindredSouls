@@ -220,7 +220,8 @@ test('E124-12 ChatSheet 接线锚（密函静默接管＋互斥＋零 i18n 新�
   const src = read('web/src/components/FamiliarChatSheet.tsx');
   assert.ok(src.includes("import { detectLifestyleIntent } from '../lib/detectLifestyleIntent.mjs'"), 'detectLifestyleIntent 导入缺失');
   assert.ok(src.includes('const lifestyleIntent = scribeIntent ? null : detectLifestyleIntent(text)'), '密函静默接管链缺失');
-  assert.ok(src.includes('setLifestyleSlot(lifestyleIntent ? { aid, type: (lifestyleIntent.type as LifestyleCardType) } : null)'), 'lifestyleSlot 状态写入缺失');
+  // 🔴 后继化（E164 刀一，主公军令 2026-12-07）：槽状态增 books（动态路书；比选期为空 ⇒ 不出卡）
+  assert.ok(src.includes('setLifestyleSlot(_e164Card || (lifestyleIntent ? { aid, type: (lifestyleIntent.type as LifestyleCardType), books:'), 'lifestyleSlot 状态写入缺失'); // 🔴 后继化（E164 刀一补刀）：done 帧路书卡优先（_e164Card），关键词网退居兜底
   assert.ok(src.includes('<LifestyleMuseSlotCard'), '微缩插槽渲染缺失');
   assert.ok(src.includes('<LifestylePreviewModal'), '大图预览弹层缺失');
   assert.ok(src.includes('lifestyleSlot && !scribeSlot && !streaming'), '互斥守卫缺失（密函在场时生活卡不渲）');
@@ -234,7 +235,7 @@ test('E124-S13 链位自保：e124 入编（e120 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 132, `军规链段数须为 93（E124 入编后 92→93；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
+  assert.equal(segs.length, 133, `军规链段数须为 93（E124 入编后 92→93；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
   const iE124 = segs.findIndex((s) => s.includes('audit-e124-lifestyle-muse'));
   const iE120 = segs.findIndex((s) => s.includes('audit-e120-mood-amulet'));
   const iCap = segs.findIndex((s) => s.includes('audit-e40-compat'));

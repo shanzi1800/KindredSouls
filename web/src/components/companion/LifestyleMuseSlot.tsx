@@ -27,6 +27,29 @@ import { roadtripWaypointsOf, buildMultiStopMapsUrl } from '../../lib/nativeMapD
 type Lang = 'zh' | 'en' | 'fr' | 'es' | 'th' | 'vi';
 export type LifestyleCardType = 'style' | 'roadtrip';
 
+/** 🆕 E164 刀一（主公军令 2026-12-07）：动态路书对象（服务端按主人已选路线生成——route 路线名 /
+ *  stops 途经点 ≤3 / tips 避坑叮嘱；严格匹配选中路线，严禁错配另一条） */
+export interface E164Roadbook {
+  route: string;
+  stops: string[];
+  tips: string;
+}
+
+/** 🆕 E164：路书模板覆写（动态路书 ⇒ 路线名/途经点/叮嘱替换静态模板；其余版式字段沿用语言模板） */
+function applyRoadbook<T extends object>(tpl: T | null, book?: E164Roadbook | null): T | null {
+  if (!tpl || !book || !book.route) return tpl;
+  const stops = (Array.isArray(book.stops) ? book.stops : []).filter((x) => typeof x === 'string' && x).slice(0, 3);
+  const waypoints = stops.length
+    ? stops.map((name) => ({ name, query: name, sponsor_badge: null, secret_code: null }))
+    : [{ name: book.route, query: book.route, sponsor_badge: null, secret_code: null }];
+  return {
+    ...tpl,
+    prose: `${book.route}\n${stops.length ? stops.join(' → ') : ''}`,
+    companionWhisper: book.tips || String((tpl as { companionWhisper?: unknown }).companionWhisper || ''),
+    waypoints,
+  } as T;
+}
+
 /**
  * 🆕 E126-刀三（主公军令 2026-11-05 晚）：Geo-Locale 解耦——路书卡按物理生活区
  * 选变体（「选中文 ≠ 人在中国」）。Intl 时区兜底解析（fail-closed：未知时区 ⇒
@@ -122,13 +145,15 @@ function lifestyleFileName(type: LifestyleCardType): string {
 export interface LifestyleMuseSlotCardProps {
   type: string;
   lang: string;
-  onOpen: (type: LifestyleCardType) => void;
+  /** 🆕 E164 刀一：动态路书（roadtrip 且已确认落地时必带；style/静态形态缺省） */
+  book?: E164Roadbook | null;
+  onOpen: (type: LifestyleCardType, book?: E164Roadbook | null) => void;
 }
 
-export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ type, lang, onOpen }) => {
+export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ type, lang, book, onOpen }) => {
   if (!isLifestyleCardType(type)) return null; // fail-closed：白名单外不渲染
   const l = (LIFESTYLE_SLOT_UI as Record<string, (typeof LIFESTYLE_SLOT_UI)['zh']>)[lang] || LIFESTYLE_SLOT_UI.en;
-  const tpl = getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined);
+  const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
   if (!tpl) return null; // 模板缺失 fail-closed
   const isStyle = type === 'style';
   const title = isStyle ? l.styleTitle : l.roadtripTitle;
@@ -143,6 +168,7 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
   if (!isStyle) {
     const wp = roadtripWaypointsOf(tpl);
     const mapUrl = wp ? buildMultiStopMapsUrl(wp) : null;
+    const routeName = book && book.route ? String(book.route).slice(0, 40) : '';
     return (
       <div
         data-testid="lifestyle-muse-slot"
@@ -172,6 +198,16 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
             ✧ {headingName.slice(0, 14)}
           </span>
         </div>
+
+        {/* 🆕 E164 刀一：已选路线名（动态路书在场才渲染——严格匹配主人选中的那一条） */}
+        {!!routeName && (
+          <div
+            data-testid="e164-roadbook-route"
+            style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.4, color: '#F3E5AB', fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+          >
+            ✦ {routeName}
+          </div>
+        )}
 
         {/* 上半部：2.5D 暗金等高线星轨沙盘（三路牌原位升维） */}
         <RoadtripRouteMap lang={lang} waypoints={wp} height={200} />
@@ -299,12 +335,14 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
 
 export interface LifestylePreviewModalProps {
   type: string | null;
+  /** 🆕 E164 刀一：动态路书（在场 ⇒ 画布按已选路线渲染） */
+  book?: E164Roadbook | null;
   lang: string;
   hostName?: string;
   onClose: () => void;
 }
 
-export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ type, lang, hostName, onClose }) => {
+export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ type, book, lang, hostName, onClose }) => {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [renderErr, setRenderErr] = useState(false);
 
@@ -314,7 +352,7 @@ export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ ty
       setDataUrl(null); setRenderErr(false);
       if (!type || !isLifestyleCardType(type)) return; // fail-closed
       try {
-        const tpl = getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined);
+        const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
         if (!tpl) throw new Error('template missing');
         const canvas = createLifestyleCanvas();
         await renderLifestyleToCanvas(canvas, tpl, lang, {
@@ -331,11 +369,11 @@ export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ ty
       }
     })();
     return () => { alive = false; };
-  }, [type, lang, hostName]);
+  }, [type, lang, hostName, book]);
 
   if (!type || !isLifestyleCardType(type)) return null;
   const l = (LIFESTYLE_SLOT_UI as Record<string, (typeof LIFESTYLE_SLOT_UI)['zh']>)[lang] || LIFESTYLE_SLOT_UI.en;
-  const tpl = getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined);
+  const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
   const stampName = tpl ? String(tpl.title || 'lifestyle') : 'lifestyle';
   const fileName = lifestyleFileName(type);
 

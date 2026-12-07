@@ -291,14 +291,14 @@ test('E148-锁4c E112 层内句清洗：「主人刚刚开启了」＋旧「解�
 test('E148-锁5 链位：e148 紧居 e147 后、e40-compat 前；全链 116＋node-only 115＋python 恒尾', () => {
   const chain = PKG.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 132, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
+  assert.equal(segs.length, 133, `链总段必须为 116（实际 ${segs.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
   const iE148 = segs.findIndex((s) => s.includes('audit-e148-tarot-daily-sanctuary'));
   const iE147 = segs.findIndex((s) => s.includes('audit-e147-seasonal-guard'));
   const iCompat = segs.findIndex((s) => s.includes('e40-compat'));
   const nodeOnly = segs.filter((s) => !/python/i.test(s));
   assert.ok(iE147 >= 0 && iE148 === iE147 + 1, `e148 紧居 e147 后（iE147=${iE147}, iE148=${iE148}）`);
   assert.ok(iE148 < iCompat, 'e148 居 e40-compat 前');
-  assert.equal(nodeOnly.length, 131, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131
+  assert.equal(nodeOnly.length, 132, `node-only 段必须为 115（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132
   assert.ok(iCompat === segs.length - 2, `e40-compat 恒 len-2（iCompat=${iCompat}, len=${segs.length}）`);
   assert.ok(segs[segs.length - 1].includes('.py') || segs[segs.length - 1].includes('python'), 'python 恒链尾');
 });

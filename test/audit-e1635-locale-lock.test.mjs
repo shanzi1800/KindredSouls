@@ -312,16 +312,17 @@ test('E163.5-16 账号态快照：解析守卫与 /api/me 拉取落盘（无 tok
 test('E163.5-17 链位自保：入编于 audit-e163-chat-intellect 后、audit-e40-compat 前（e40 恒 len-2；全链 132 段）', () => {
   const script = PKG.scripts['test:astro'];
   const segs = script.split('&&').map((x) => x.trim()).filter(Boolean);
-  assert.equal(segs.length, 132, `链总段数须为 132（E163.5 入编后 131→132；实为 ${segs.length}）`);
+  assert.equal(segs.length, 133, `链总段数须为 133（E164 入编后 132→133；实为 ${segs.length}）`); // 🔴 后继化（E164 入编）：132→133
   const i163 = segs.findIndex((s) => s.includes('audit-e163-chat-intellect'));
   const i1635 = segs.findIndex((s) => s.includes('audit-e1635-locale-lock'));
+  const i164 = segs.findIndex((s) => s.includes('audit-e164-companion-intelligence')); // 🔴 后继化（E164 入编）：e164 紧随 e1635
   const i40 = segs.findIndex((s) => s.includes('audit-e40-compat-synastry'));
   assert.ok(i163 >= 0 && i1635 === i163 + 1, 'e1635 须紧随 audit-e163 之后');
-  assert.ok(i40 === i1635 + 1, 'audit-e40 须紧随 e1635（e40 恒 len-2）');
+  assert.ok(i164 === i1635 + 1 && i40 === i164 + 1, 'e164 须紧随 e1635、audit-e40 须紧随 e164（e40 恒 len-2）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry'), 'e40 恒 len-2');
   assert.ok(segs[segs.length - 1].startsWith('python3 '), 'python 终段 len-1');
   const nodeOnly = segs.filter((s) => s.startsWith('node --test'));
-  assert.equal(nodeOnly.length, 131, `node --test 段须 131（E163.5 入编后 node-only 130→131；实得 ${nodeOnly.length}）`);
+  assert.equal(nodeOnly.length, 132, `node --test 段须 131（E163.5 入编后 node-only 130→131；实得 ${nodeOnly.length}）`);   // 🔴 后继化（E164 入编）：node-only 131→132
 });
 
 /* ═══ E163.5-18 补刀（12-05 真页血训）：流式分片留白归一须保词边界 ═══ */

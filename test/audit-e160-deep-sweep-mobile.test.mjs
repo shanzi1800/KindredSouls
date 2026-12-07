@@ -549,9 +549,9 @@ test('E160-15 【链位自保】闸门挂入 test:astro 且不顶飞收口位（
 });
 
 /* ═══════ 九 · 封存守卫 ═══════ */
-test('E160-封存守卫：下一役标识 e164/E164 落盘前不得出现（🔴 后继化 E163 已立项：e163→e164）', () => {
+test('E160-封存守卫：下一役标识 e165/E165 落盘前不得出现（🔴 后继化 E163 已立项：e163→e164→e165（E164 入编顺延））', () => {
   // 🔴 后继化（E163）：E163 已立项执行，封存窗顺延至 e164/E164
-  for (const bad of ['e164', 'E164']) {
+  for (const bad of ['e165', 'E165']) { // 🔴 后继化（E164 入编）：下一役封存窗顺延 e165
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }

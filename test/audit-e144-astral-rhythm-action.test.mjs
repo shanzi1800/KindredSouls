@@ -110,8 +110,9 @@ test('E144-锁2a 零新增卡片/弹窗/底栏：📅 复用 .ks-chat-badge 11px
   const modalCount = (SHEET.match(/PreviewModal/g) || []).length;
   assert.ok(modalCount <= 6, `PreviewModal 引用面不得膨胀（实得 ${modalCount} 处 import/JSX，E144 零新增弹窗）`);
   // 零底栏膨胀：胶囊栏恒 chatQ1/chatQ3 基底两颗（E142.1 钦定铁律原样）
-  assert.ok(SHEET.includes("const pills = [t('familiar.chatQ1'), t('familiar.chatQ3')];"),
-    '胶囊栏须恒两颗基底（E142.1 铁律——E144 严禁加底栏按钮）');
+  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：胶囊栏改 chatQ3 固定核心 ＋ 2 枚分时动态胶囊（E164 纯核供给，非底栏按钮）
+  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(SHEET),
+    '胶囊栏须为 [chatQ3, ...e164DynamicPills]（E144 严禁另加底栏按钮）');
   // 嘴替交互＝行级 div 长在既有气泡内（非独立卡片组件）
   assert.ok(SHEET.includes('ks-chat-proxy-line'), '嘴替行须为气泡内行级元素（非卡片组件）');
   assert.ok(!/E144\w*Card|E144\w*Modal|E144\w*Sheet/.test(SHEET), '严禁新增 E144 卡片/弹窗/抽屉组件');
@@ -413,9 +414,9 @@ test('E144-锁6 链位：e144 居 e143 后、e40-compat 前；全链 112 段＋n
   assert.ok(i144 === i143 + 1, 'e144 须紧居 e143 之后（版本序铁律）');
   assert.ok(i40 > i144, 'e40-compat 须恒居 node 链尾（e144 不得插其后）');
   // 总段计数（含 python 尾）＝113（E146 插链后继化）
-  assert.equal(chain.length, 132, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
+  assert.equal(chain.length, 133, `链总段必须为 115（实际 ${chain.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
   const nodeOnly = chain.filter((s) => !/python/.test(s));
-  assert.equal(nodeOnly.length, 131, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131
+  assert.equal(nodeOnly.length, 132, `node-only 段必须为 114（实际 ${nodeOnly.length}）`);   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132
   assert.ok(/python/.test(chain[chain.length - 1]), 'python 段须恒为总链尾');
   // e40 恒 node 链尾（len-2 断言族守恒，python 在其外）
   assert.equal(i40, segs.length - 1, 'e40 须恒 node 链尾');

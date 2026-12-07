@@ -82,7 +82,8 @@ test('E66 B1 后端端点骨架：/api/familiar/chat + Gemini 流式主通道 + 
   //    ＋emitDelta 四层清洗链＋done 帧年鉴档案随行＋蒸馏持久化懒回填 ⇒ 窗口 26000→30000
   // 🆕 E162 后继化：chat route 新增双层路由（pro/lite/cap）＋会话准入＋输入截断＋滑动窗口＋成稿扣减（DeepSeek 降级实距 33008）⇒ 窗口 30000→36000
   // 🆕 E163 后继化：chat route 新增 E163 核加载＋实时时空锁＋后缀双锁＋流中守卫＋终帧自愈（DeepSeek 降级实距 35998，旧窗恰截字面）⇒ 窗口 36000→38000
-  const epBody = s.slice(epIdx, epIdx + 38000);
+  // 🔴 后继化（E164 刀二，主公军令 2026-12-07）：chat route 新增 IP 地理气象并行解析＋环境/协议/心法后缀块＋协议流过滤器（DeepSeek 降级实距后移）⇒ 窗口 38000→42000
+  const epBody = s.slice(epIdx, epIdx + 42000);
   assert.ok(epBody.includes('streamFamiliarChatDeepSeek'), '端点内缺降级调用');
   assert.ok(/降级|fallback/.test(epBody), '端点内缺降级注释/逻辑');
 });
@@ -139,9 +140,11 @@ test('E66 C1 前端抽屉舱：CTA 衔接 + 90ms 节流 + 语音槽位 + 零路�
   assert.ok(css.includes('477px'), '桌面端悬浮舱宽度应为 477px（E135 扩容 +15mm≈57px）');
   assert.ok(css.includes('contain: content'), '缺渲染隔离（E68 军令①）');
   assert.ok(css.includes('backdrop-filter'), '缺毛玻璃');
-  // E70：药丸行必须换行完整显示（旧横滚方案在真机无滚动提示 ⇒ 第三条被裁半截）
-  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(css), 'E70 药丸行必须 flex-wrap: wrap');
-  assert.ok(!/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(css), 'E70 药丸行禁横向滚动裁切');
+  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：E70 wrap 形态退役——胶囊栏改单行横向平滑滚动容器
+  //   （1 固定核心 ＋ 2 分时动态；滚动条隐藏、胶囊 nowrap 永不折行，容器自消化溢出 ⇒ 页面零横向滚动条）
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*nowrap/.test(css), 'E164 药丸行须 flex-wrap: nowrap（单行横滚）');
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(css), 'E164 药丸行须 overflow-x: auto');
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*scrollbar-width:\s*none/.test(css), 'E164 药丸行滚动条须隐藏');
   assert.ok(/\.ks-chat-pill\s*\{[^}]*max-width:\s*100%/.test(css), 'E70 单颗药丸须限宽 max-width: 100%');
   // E71：运势气泡避让中央标题（双距 44px）＋ 手绘漫画尖角（双 Tail 双层三角）
   assert.ok(/\.ks-fam-bubble\s*\{[^}]*margin-left:\s*44px/.test(css), 'E71 Milo 气泡须右移（margin-left 44px）');

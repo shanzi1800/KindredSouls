@@ -2809,15 +2809,26 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   text-align: center;
 }
 
+/* 🔴 后继化（E164 刀四，主公军令 2026-12-07）：胶囊栏改「1 固定核心校准 ＋ 2 按本地时间动态轮换」三颗——
+   单行横向平滑滚动容器（E70 的 wrap 整体换行形态退役：六语长文案在 390×844 下折行会挤压输入框），
+   滚动条隐藏、胶囊 flex-shrink:0 + nowrap 永不折行；容器自身消化横向溢出 ⇒ 页面零横向滚动条。 */
 .ks-chat-pills {
   display: flex;
-  flex-wrap: wrap; /* 🧩 E70：三颗药丸必须完整可见，禁横向滚动裁切（真机上横滚条无任何提示 ⇒ 第三条被挡住） */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   gap: 6px 7px;
   padding: 2px 0 8px;
   flex: 0 0 auto;
+  max-width: 100%;
 }
+.ks-chat-pills::-webkit-scrollbar { display: none; }
 .ks-chat-pill {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   max-width: 100%;
   font-size: 11.5px;
   line-height: 1.3;
@@ -2832,6 +2843,36 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 }
 .ks-chat-pill:hover:not(:disabled) { background: rgba(212, 175, 55, 0.2); }
 .ks-chat-pill:disabled { opacity: 0.45; cursor: default; }
+
+/* 🆕 E164 刀一（主公军令 2026-12-07）：候选路线确认胶囊——多方案比选期挂 assistant 气泡底部；
+   受控折行（flex-wrap，长地名在 390×844 窄屏不破框、不触发横向滚动条）；泰语强制 anywhere 折行。 */
+.ks-e164-route-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 100%;
+}
+.ks-e164-route-cta {
+  flex: 0 1 auto;
+  max-width: 100%;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  color: #141310;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.92), rgba(160, 120, 40, 0.92));
+  border: 1px solid #D4AF37;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.22);
+}
+.ks-e164-route-cta:disabled { opacity: 0.45; cursor: default; }
+html[lang="th"] .ks-e164-route-cta,
+html[lang="th"] [data-testid="e164-roadbook-route"] { overflow-wrap: anywhere; line-height: 1.55; }
 
 .ks-chat-bar {
   display: flex;

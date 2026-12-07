@@ -285,7 +285,7 @@ test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独�
   // 🔴 后继化（E159 实施于「三场景隔离/黑屏/经纬度」军令 2026-11-27；「支付回跳零点击自动生成」顺延 E161 封存——E160 已立项 2026-11-29，封存窗 e160→e161）
   // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
   // 🔴 后继化（E163 实施于「灵宠智商与时空引擎重塑 × 刀五缘分按盘持久化/塔罗独立出牌 × 刀七六语 1:1」军令 2026-12-04；下一役封存窗 e163→e164）
-  for (const bad of ["'/resonance'", '/invite/', 'e164', 'E164']) {
+  for (const bad of ["'/resonance'", '/invite/', 'e165', 'E165']) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }

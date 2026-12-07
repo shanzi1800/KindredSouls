@@ -150,8 +150,9 @@ test('E142-锁2b（🆕 E142.1 重写）冗余胶囊清除锁：姻缘胶囊退�
   assert.ok(!sheetCode.includes('_e142P1Pill'), 'ChatSheet 代码面严禁残留 _e142P1Pill 前置变量');
   assert.ok(!sheetCode.includes('topicPillLabel'), 'ChatSheet 代码面严禁残留 topicPillLabel 调用');
   // ③ pills 恒恰两颗（chatQ1 财运＋chatQ3 指引——军令钦定保留对）
-  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(SHEET),
-    'pills 数组须恰两颗 [chatQ1, chatQ3]（E142.1 冗余胶囊清除终态）');
+  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：pills 改「chatQ3 固定核心 ＋ 2 枚分时动态胶囊」
+  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(SHEET),
+    'pills 须为 [chatQ3, ...e164DynamicPills]（E164 分时动态胶囊形态）');
 });
 
 test('E142-锁2c 服务端 rk 归一化锚：REPORT_KIND 咬合修复（annual⇒yearly）', () => {

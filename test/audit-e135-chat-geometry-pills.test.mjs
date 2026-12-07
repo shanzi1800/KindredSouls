@@ -94,8 +94,9 @@ test('E135-C 刀三：提示条三精二——chatQ2 六语退役＋chatQ1/Q3 �
 
   // ① 组件侧：药丸数组恰两颗（chatQ1/chatQ3），chatQ2 调用零引用（注释提及不算）
   // 🆕 E142.1 后继化：P1 胶囊前置形态退役（军令刀二删冗余胶囊）——pills 恒恰两颗 chatQ1/chatQ3
-  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(sheet),
-    'pills 数组须恰两颗 [chatQ1, chatQ3]（E142.1 P1 前置胶囊退役回退形态）');
+  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：pills 改「chatQ3 固定核心 ＋ 2 枚分时动态胶囊」（chatQ1 退出胶囊栏）
+  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(sheet),
+    'pills 须为 [chatQ3, ...e164DynamicPills]（E164 分时动态胶囊形态）');
   assert.ok(!sheet.includes('_e142P1Pill'), 'P1 胶囊前置变量须退役（E142.1 刀二）');
   assert.ok(!/t\('familiar\.chatQ2'\)/.test(sheet), 'ChatSheet 仍调用退役键 familiar.chatQ2');
 
@@ -136,7 +137,7 @@ test('E135-S 链位自保：e135 入编（e134 后、e40-compat 前；全链 102
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 132, `军规链段数须为 103（E135 入编后 102→103；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132
+  assert.equal(segs.length, 133, `军规链段数须为 103（E135 入编后 102→103；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
   const iE135 = segs.findIndex((s) => s.includes('audit-e135-chat-geometry-pills'));
   const iE134 = segs.findIndex((s) => s.includes('audit-e134-aesthetic-25d-route-map'));
   const iCap = segs.findIndex((s) => s.includes('audit-e40-compat'));
