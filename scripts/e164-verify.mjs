@@ -26,11 +26,17 @@ const IS_PROD = /kindredsouls\.online/.test(BASE);
 const SEG = (process.env.KS_E164_SEG || (IS_PROD ? '' : 'A,B,C')).split(',').map((s) => s.trim()).filter(Boolean);
 const LANGS = (process.env.KS_E164_LANGS || 'zh,en,fr,es,th,vi').split(',').map((s) => s.trim()).filter(Boolean);
 const C = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e164CompanionIntellect.mjs')).href);
+// 🆕 E164.1：睿智内核 / 双层地理记忆 / 活体画像纯核（断言真源）＋ 双核心胶囊六语权威文案
+const WI = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e1641WisdomPrompt.mjs')).href);
+const OUT1641 = path.join(REPO, 'dev-artifacts', 'e1641-wisdom-memory');
+fs.mkdirSync(OUT1641, { recursive: true });
+const CORE_PILLS = Object.fromEntries(['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => [l, JSON.parse(fs.readFileSync(path.join(REPO, 'web/src/i18n/locales', l + '.json'), 'utf8')).familiar]));
+const TW_IP = process.env.KS_E1641_PROXY_IP || '168.95.1.1'; // 模拟代理出口（中国台湾家网段）
 const INIT_FILE = path.join(OUT, '_init.js');
 const FREE_EMAIL = process.env.KS_FREE_EMAIL || 'shanzi1800+free@gmail.com';
 const SIG = '1990-06-15|12:00|30.57|104.06|Asia/Shanghai';
 const PET_NAME = { zh: '阿胖', en: 'Luna', fr: 'Lune', es: 'Luna', th: 'มะลิ', vi: 'Ngọc' };
-const SLOTS = [[8, 'morning'], [14, 'day'], [22, 'night']];
+const SLOTS = [[14, 'day']]; // 🆕 E164.1：双核心胶囊与时段无关 ⇒ 单时段复跑
 const VIEWPORTS = [[1440, 900, 'desktop'], [390, 844, 'mobile']];
 const ASK = {
   multi: { zh: '推荐 2 条周末周边自驾线路', en: 'Recommend 2 weekend road trip routes', fr: 'Recommande 2 itinéraires pour le week-end', es: 'Recomienda 2 rutas para el fin de semana', th: 'แนะนำเส้นทาง 2 เส้นสำหรับสุดสัปดาห์', vi: 'Gợi ý 2 tuyến phượt cuối tuần' },
@@ -114,6 +120,37 @@ async function mintTesterSession(email) {
   } catch (_) { return null; }
 }
 const authed = (sess) => ({ Authorization: `Bearer ${sess.access_token}`, 'Content-Type': 'application/json' });
+/** 测试号 paid_plans 只读核验（service key 走本机 /tmp 变量文件；仅 +free 专用测试号；读为主，写仅用于还原测试初态） */
+function sbUsers(userId, method = 'GET', patch = null) {
+  const v = JSON.parse(fs.readFileSync(RWY_VARS, 'utf8'));
+  const args = ['-sS', '-m', '30', '-x', (process.env.KS_PROXY || 'http://127.0.0.1:4780'), '-X', method,
+    '-H', `apikey: ${v.SUPABASE_SERVICE_KEY}`, '-H', `Authorization: Bearer ${v.SUPABASE_SERVICE_KEY}`, '-H', 'Content-Type: application/json', '-H', 'Prefer: return=representation',
+    `${v.SUPABASE_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(userId)}&select=paid_plans`];
+  if (patch) args.splice(args.length - 1, 0, '--data', JSON.stringify({ paid_plans: patch }));
+  try { return JSON.parse(execFileSync('curl', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) || '[]'); } catch (_) { return null; }
+}
+async function readPlans(sess) {
+  for (let i = 0; i < 6; i += 1) { // 持久化为 fire-and-forget ⇒ 轮询至多 ~9s
+    const rows = sbUsers(sess.user.id);
+    const p = rows && rows[0] && rows[0].paid_plans;
+    if (p && typeof p === 'object') return p;
+    sleep(1500);
+  }
+  return null;
+}
+/** 还原 +free 测试初态（仅该专用测试号；清地理/画像记忆，供分支 B 与回扫用例取得干净起点） */
+async function resetMemory(sess) {
+  const rows = sbUsers(sess.user.id);
+  const p = (rows && rows[0] && rows[0].paid_plans) || {};
+  const next = { ...p };
+  delete next.companion_geo; delete next.companion_city; delete next.companion_profile;
+  return Array.isArray(sbUsers(sess.user.id, 'PATCH', next));
+}
+async function waitPlans(sess, pred, ms = 15000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { const p = await readPlans(sess); if (p && pred(p)) return p; sleep(1500); }
+  return null;
+}
 async function apiPost(p, sess, body, ms = 60000) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const r = await fetch(`${BASE}${p}`, { method: 'POST', headers: authed(sess), body: JSON.stringify(body), signal: AbortSignal.timeout(ms) }).catch(() => null);
@@ -280,11 +317,10 @@ async function segA() {
   if (!sess) { check('A0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
   ab('set', 'viewport', '1440', '900');
   if (!openSheetAs(sess, 'zh', 'girlfriend', { mock: true })) { check('A0 对话舱开启（Mock 拦截就绪）', false, 'NO-SHEET'); return; }
-  const realHour = Number(abEval('new Date().getHours()'));
-  const expectPills = ['🔮 今日坐标与心境校准', ...C.e164DynamicPills(realHour, 'zh')];
+  const expectPills = [CORE_PILLS.zh.chatQ1, CORE_PILLS.zh.chatQ3];
   const pp = abEval(PILLS_PROBE);
-  check('A1 胶囊栏＝1 固定核心＋2 分时动态（逐字＝军令字典）', pp && pp.n === 3 && JSON.stringify(pp.texts) === JSON.stringify(expectPills), pp ? `${pp.n}颗 ${pp.texts.join(' | ')}` : 'NO-BAR');
-  check('A1b 胶囊栏真实样式：flex／nowrap／overflow-x:auto／滚动条隐藏', pp && pp.display === 'flex' && pp.wrap === 'nowrap' && pp.ox === 'auto' && pp.cw > 0 && (pp.sb === 'auto' || pp.sb === 'smooth'), pp ? `display=${pp.display} wrap=${pp.wrap} ox=${pp.ox} sbw=${pp.sbw} sb=${pp.sb}` : '');
+  check('A1 胶囊栏恰两颗：今日财富节奏校准＋今日坐标与心境校准（E164.1 撤回生活胶囊）', pp && pp.n === 2 && JSON.stringify(pp.texts) === JSON.stringify(expectPills), pp ? `${pp.n}颗 ${pp.texts.join(' | ')}` : 'NO-BAR');
+  check('A1b 胶囊栏真实样式：flex／受控换行／零横向滚动／页面零溢出', pp && pp.display === 'flex' && pp.wrap === 'wrap' && pp.sw <= pp.cw + 1 && pp.dsw <= pp.dcw + 1, pp ? `display=${pp.display} wrap=${pp.wrap} sw=${pp.sw}/${pp.cw} dsw=${pp.dsw}/${pp.dcw}` : '');
   // 罗盘情绪在场（2h 窗当日档）⇒ E143 旧逻辑会无条件挂 mood_first；E164 须等意图判定
   const d = new Date();
   abEval(`(() => { sessionStorage.setItem('ks_active_mood', JSON.stringify({ mood: 'melancholy', timestamp: Date.now(), date: '${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}' })); return 'MOOD'; })()`);
@@ -316,10 +352,12 @@ async function segA() {
 }
 
 /* ═══════════ B · 本地真后端：真 Gemini 链路（IP 地理×气象 / 城市 / 两段式） ═══════════ */
-async function sseChat(sess, messages, xff, ms = 150000, tried = false) {
+async function sseChat(sess, messages, xff, ms = 150000, tried = false, mode = 'girlfriend') {
   const headers = { ...authed(sess) };
   if (xff) headers['x-forwarded-for'] = xff;
-  const r = await fetch(`${BASE}/api/familiar/chat`, { method: 'POST', headers, body: JSON.stringify({ locale: 'zh', messages, relationMode: 'girlfriend', name: '阿胖' }), signal: AbortSignal.timeout(ms) }).catch(() => null);
+  const r = await fetch(`${BASE}/api/familiar/chat`, { method: 'POST', headers, body: JSON.stringify({ locale: 'zh', messages, relationMode: mode, name: '阿胖' }), signal: AbortSignal.timeout(ms) }).catch((e) => (info('sseChat fetch 异常', String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.message))), null));
+  // 连接层异常（ECONNRESET 等）或 5xx ⇒ 退避重试 1 次，不计入产品判定
+  if ((!r || r.status >= 500) && !tried) { info('连接层抖动重试', `status=${r ? r.status : 0}`); sleep(2500); return sseChat(sess, messages, xff, ms, true, mode); }
   if (!r || !r.ok) return { status: r ? r.status : 0, text: '', meta: {}, done: {}, raw: '' };
   const raw = await r.text().catch(() => '');
   let text = ''; const meta = {}; const done = {};
@@ -327,26 +365,31 @@ async function sseChat(sess, messages, xff, ms = 150000, tried = false) {
     if (!line.startsWith('data: ')) continue;
     try {
       const j = JSON.parse(line.slice(6));
+      if (j.reset) text = ''; // reset 帧（弃流重试/终帧自愈）⇒ 清屏重发，与真客户端一致
       if (j.delta) text += j.delta;
       if (j.meta) Object.assign(meta, j.meta);
       if (j.done) Object.assign(done, j);
     } catch (_) { /* noop */ }
   }
   // 上游网络抖动（E66 fetch failed ⇒ error 帧/无 done 帧）⇒ 退避重试 1 次，不计入产品判定
-  if ((!done.done || /"error":/.test(raw)) && !tried) { info('上游抖动重试', String((raw.match(/"error":"[A-Z_]+"/) || [''])[0])); sleep(2500); return sseChat(sess, messages, xff, ms, true); }
+  if ((!done.done || /"error":/.test(raw)) && !tried) { info('上游抖动重试', String((raw.match(/"error":"[A-Z_]+"/) || [''])[0])); sleep(2500); return sseChat(sess, messages, xff, ms, true, mode); }
   return { status: r.status, text, meta, done, raw };
 }
 const hasTemp = (s) => /\d+(\.\d+)?\s*(℃|°C|度|°)/i.test(s || '');
 async function segB() {
   const sess = await paidAs(FREE_EMAIL, 'zh', '+free B');
   if (!sess) { check('B0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  await resetMemory(sess); // 干净起点：无常驻城/停留地 ⇒ B1 走分支 B（仅 IP）
   const b1 = await sseChat(sess, [{ role: 'user', content: ASK.weather.zh }], '8.8.8.8');
-  info('B1 回复', (b1.text || '').replace(/\s+/g, ' ').slice(0, 140));
+  info('B1 回复', `status=${b1.status} ` + (b1.text || '').replace(/\s+/g, ' ').slice(0, 140) + (b1.text ? '' : ' raw=' + String(b1.raw || '').slice(0, 200)));
   check('B1 公网 IP ⇒ 问气温：intent=practical_daily（首帧＋done）', b1.meta.intent === 'practical_daily' && b1.done.intent === 'practical_daily', `meta=${b1.meta.intent} done=${b1.done.intent}`);
-  check('B1b 回复含城市名（IP 推断或账号已存常驻地）与实时气温、零拒答词、协议零外泄', /(San Jose|成都)/.test(b1.text) && hasTemp(b1.text) && !/看不到|天气软件|weather app|⟪KS164/.test(b1.text), `city=${(b1.text.match(/San Jose|成都/) || [''])[0]} temp=${hasTemp(b1.text)}`);
-  check('B1c IP 推断城市不回写常驻地（done.city 空）', b1.done.city == null, String(b1.done.city));
+  check('B1b 回复含城市名（IP 推断或账号已存常驻地）与实时气温、零拒答词、协议零外泄', /(成都|圣何塞|圣荷西)/.test(b1.text) && hasTemp(b1.text) && !/看不到|天气软件|weather app|聖|San Jose|⟪KS164/.test(b1.text), `city=${(b1.text.match(/成都|圣何塞|圣荷西/) || [''])[0]} temp=${hasTemp(b1.text)}`);
+  const plansB = await readPlans(sess);
+  check('B1c IP 推断城市不回写常驻城（companion_geo.home_city 非 IP 城市）', plansB && !/San Jose/i.test(String((plansB.companion_geo || {}).home_city || '')), `home=${(plansB && plansB.companion_geo && plansB.companion_geo.home_city) || '-'} done.city=${b1.done.city}`);
   const b2 = await sseChat(sess, [{ role: 'user', content: '我在成都' }], '8.8.8.8');
   check('B2 「我在成都」⇒ done.city=成都（用户告知优先于 IP）', b2.done.city === '成都' && /成都/.test(b2.text), `city=${b2.done.city}`);
+  const plansB2 = await readPlans(sess);
+  check('B2a 「我在成都」⇒ 写入临时停留 active_stay=成都（不写常驻城）', plansB2 && ((plansB2.companion_geo || {}).stay || {}).city === '成都', JSON.stringify((plansB2 && plansB2.companion_geo) || null));
   const b2b = await sseChat(sess, [{ role: 'user', content: '我在成都' }, { role: 'assistant', content: b2.text }, { role: 'user', content: ASK.weather.zh }], '8.8.8.8');
   check('B2b 后续问气温 ⇒ 按已告知城市作答（不含 IP 城市San Jose）', /成都/.test(b2b.text) && hasTemp(b2b.text) && !/San Jose/i.test(b2b.text), (b2b.text || '').replace(/\s+/g, ' ').slice(0, 120));
   const b3 = await sseChat(sess, [{ role: 'user', content: ASK.multi.zh }]);
@@ -375,20 +418,22 @@ async function segC() {
         const opened = openedOnce ? reopenSheet(lang, 'girlfriend') : openSheetAs(sess, lang, 'girlfriend', { mock: true, hour });
         if (opened) openedOnce = true;
         if (!opened) { total += 1; check(`C ${lang} ${slot} ${tag} 对话舱开启`, false, 'NO-SHEET'); continue; }
-        const expect = ['x', ...C.e164DynamicPills(hour, lang)];
+        const expect = [CORE_PILLS[lang].chatQ1, CORE_PILLS[lang].chatQ3];
         const pp = abEval(PILLS_PROBE);
         total += 1;
-        const same = pp && pp.n === 3 && JSON.stringify(pp.texts.slice(1)) === JSON.stringify(expect.slice(1));
-        const oneRow = pp && pp.rects.every((r) => Math.abs(r.t - pp.rects[0].t) <= 1 && Math.abs(r.h - pp.rects[0].h) <= 1);
-        const nowrap = pp && pp.display === 'flex' && pp.wrap === 'nowrap' && pp.ox === 'auto' && pp.ws.every((w) => w === 'nowrap') && pp.fs.every((f) => f === '0');
-        const noOverflow = pp && pp.dsw <= pp.dcw + 1 && pp.sheet.l >= -0.5 && pp.sheet.r <= pp.iw + 0.5;
-        const visible = pp && pp.rects[0].l >= pp.sheet.l - 0.5 && pp.rects[0].r <= pp.sheet.r + 0.5;
-        const ok = same && oneRow && nowrap && noOverflow && visible;
+        const same = pp && pp.n === 2 && JSON.stringify(pp.texts) === JSON.stringify(expect);
+        const LIFE_RE = new RegExp(Object.values(C.E164_PILLS).flatMap((o) => Object.values(o)).map((x) => x.replace(/[\s\S]{6}$/, '')).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i'); // E164 生活胶囊六语原文字面 ⇒ 界面零出现
+        const noLife = pp && !LIFE_RE.test(pp.texts.join('|')) && !/穿搭|outfit|météo|อากาศ|thời tiết/i.test(pp.texts.join('|'));
+        const inside = pp && pp.rects.every((r) => (r.r - r.l) > 0 && r.l >= Math.min(pp.sheet.l, pp.bar.l) - 0.5 && r.r <= Math.max(pp.sheet.r, pp.bar.r) + 0.5 && r.r <= pp.iw + 0.5); // 以舱体与胶囊栏并集为容器（舱内滚动态下舱体 rect 可能裁剪）
+        if (!inside) info('C rect 诊断', JSON.stringify({ rects: pp && pp.rects, sheet: pp && pp.sheet, bar: pp && pp.bar }));
+        const centered = pp && pp.rects.length && Math.abs((Math.min(...pp.rects.map((r) => r.l)) + Math.max(...pp.rects.map((r) => r.r))) / 2 - (pp.sheet.l + pp.sheet.r) / 2) <= 2;
+        const noOverflow = pp && pp.sw <= pp.cw + 1 && pp.dsw <= pp.dcw + 1 && pp.sheet.l >= -0.5 && pp.sheet.r <= pp.iw + 0.5;
+        const ok = same && noLife && inside && centered && noOverflow;
         if (ok) pass += 1;
-        check(`C ${lang} ${slot}(${String(hour).padStart(2, '0')}:00) ${tag} ${vw}×${vh}`, ok, pp ? `n=${pp.n} row=${oneRow} nowrap=${nowrap} noOvf=${noOverflow} vis=${visible} texts=${pp.texts.slice(1).join(' | ')} sw=${pp.sw}/${pp.cw}` : 'NO-BAR');
-        if (tag === 'mobile') shot(`e164-C-${lang}-${slot}-390x844.png`);
+        check(`C ${lang} ${tag} ${vw}×${vh} 仅双核心胶囊·居中·零溢出`, ok, pp ? `n=${pp.n} same=${same} noLife=${noLife} inside=${inside} centered=${centered} noOvf=${noOverflow} texts=${pp.texts.join(' | ')}` : 'NO-BAR');
+        if (tag === 'mobile') shot(`e164-C-${lang}-390x844.png`);
         // 🐾 E77 镜像铁律零回归：Sophia（girlfriend）舱居左下（左沿 24px）；Milo 见段尾专检（舱居右下）
-        if (tag === 'desktop' && hour === SLOTS[0][0]) {
+        if (tag === 'desktop') {
           const docked = pp && Math.abs(pp.sheet.l - 24) <= 2 && pp.sheet.r <= pp.iw;
           check(`C ${lang} Sophia 对话舱左下锚位零回归（E77 镜像；左沿 24px）`, docked, pp ? `sheet=${pp.sheet.l}-${pp.sheet.r} iw=${pp.iw}` : 'NO-PROBE');
           shot(`e164-C-${lang}-home-1440x900.png`);
@@ -403,12 +448,83 @@ async function segC() {
     const sess = await paidAs(FREE_EMAIL, 'zh', '+free C-milo');
     if (sess && openSheetAs(sess, 'zh', 'buddy', { mock: true, hour: 14 })) {
       const mp = abEval(PILLS_PROBE);
+      check('C Milo 胶囊栏同为双核心（零生活胶囊）', mp && mp.n === 2 && JSON.stringify(mp.texts) === JSON.stringify([CORE_PILLS.zh.chatQ1, CORE_PILLS.zh.chatQ3]), mp ? mp.texts.join(' | ') : 'NO-BAR');
       check('C Milo 对话舱右下锚位零回归（E77 镜像；右沿 24px）', mp && Math.abs(mp.dcw - 24 - mp.sheet.r) <= 2 && mp.sheet.l >= 0, mp ? `sheet=${mp.sheet.l}-${mp.sheet.r} dcw=${mp.dcw} iw=${mp.iw}` : 'NO-PROBE');
       shot('e164-C-milo-home-1440x900.png');
       await resetAccount(sess, '+free C-milo');
     } else check('C Milo 对话舱开启', false, 'NO-SHEET');
   } catch (e) { check('C Milo 锚位专检', false, String(e && e.message).slice(0, 160)); }
-  check(`C 总览：六语×三时段×双视口全绿`, total > 0 && pass === total, `${pass}/${total}`);
+  check(`C 总览：六语×双视口双核心胶囊全绿`, total > 0 && pass === total, `${pass}/${total}`);
+}
+
+/* ═══════════ D · E164.1 全角色遍历：代理 IP 仅推断 × 出差临时城压制代理 × 历史回扫 × 风格自进化（真 Gemini） ═══════════ */
+const BANNED_Q = /从哪(?:里|儿)?(?:出发|走|来)|出发地|你现在?在(?:哪|什么)|(?:在|是)哪个城市|哪座城市|目前的定位|定位区域|当前定位区域/;
+const EN_PLACE = /[A-Z][a-z]{3,}(?:\s[A-Z][a-z]+)*/g;
+const TW_DRIFT = /台湾|臺灣|台灣|台中|臺中|日月潭|台北|臺北|高雄|南投/;
+const s1 = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+const samples = [];
+function judged(mode, tag, r, o) {
+  const t = s1(r.text);
+  const banned = WI.e1641BannedHits(t, 'zh');
+  const enPlaces = (t.match(EN_PLACE) || []).filter((x) => !/^(?:OK|IP|VPN|GPS|SOUL|OS|E\d|Gemini|Milo|Sophia|DeepSeek|Chat|OS)$/.test(x));
+  const errs = [];
+  if (!t || t.length < 8) errs.push('空回复');
+  if (banned.length) errs.push('客服腔:' + banned.join('/'));
+  if (BANNED_Q.test(t)) errs.push('反问出发地');
+  if (enPlaces.length) errs.push('英文地名:' + enPlaces.join('/'));
+  if (/⟪KS164/.test(t)) errs.push('协议外泄');
+  if (o && o.need) for (const k of o.need) if (!t.includes(k)) errs.push('缺:' + k);
+  if (o && o.ban && o.ban.test(t)) errs.push('飘移:' + (t.match(o.ban) || [''])[0]);
+  samples.push(`### ${MODE_NAME[mode]} · ${tag}\n\n> ${o && o.ask ? o.ask : ''}\n\n${t}\n\n判定：${errs.length ? '❌ ' + errs.join('；') : '✅ 零客服腔 / 零逻辑矛盾 / 单语纯净'}\n`);
+  info(`D ${mode} ${tag}`, t.slice(0, 150));
+  return errs;
+}
+const MODE_NAME = { girlfriend: '善良女友（Sophia）', bestie: '贴心闺蜜（Sophia）', buddy: '铁哥们儿（Milo）', boyfriend: '帅气男友（Milo）', self: '内在自我' };
+async function segD() {
+  const sess = await paidAs(FREE_EMAIL, 'zh', '+free D');
+  if (!sess) { check('D0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  const rolePass = [];
+  for (const mode of WI.E1641_MODES) {
+    const errs = [];
+    // ① 分支 B：无常驻城、仅代理 IP ⇒ 推荐 2 条路线
+    await resetMemory(sess);
+    const ask1 = '周末想出去透透气，帮我推荐两条自驾路线';
+    const r1 = await sseChat(sess, [{ role: 'user', content: ask1 }], TW_IP, 150000, false, mode);
+    errs.push(...judged(mode, '仅代理 IP 推断 · 路线推荐', r1, { ask: ask1, need: [] }));
+    if (!Array.isArray(r1.done.routes) || r1.done.routes.length < 2 || (r1.done.roadbooks || []).length !== 0) errs.push('两段式回归:' + JSON.stringify(r1.done.routes || null));
+    // ② 分支 A：常驻上海 ⇒ 出差到杭州（同一代理 IP 持续注入）⇒ 问气温与散心去处
+    await sseChat(sess, [{ role: 'user', content: '我住在上海' }], TW_IP, 150000, false, mode);
+    const ask2 = '今天下午出差刚到杭州';
+    const r2 = await sseChat(sess, [{ role: 'user', content: ask2 }], TW_IP, 150000, false, mode);
+    errs.push(...judged(mode, '出差落地 · 共情起手', r2, { ask: ask2, ban: TW_DRIFT }));
+    const ask3 = '这边现在多少度？周末附近有什么适合散心的？';
+    const r3 = await sseChat(sess, [{ role: 'user', content: ask2 }, { role: 'assistant', content: r2.text }, { role: 'user', content: ask3 }], TW_IP, 150000, false, mode);
+    errs.push(...judged(mode, '杭州问气温与散心（代理 IP 持续注入）', r3, { ask: ask3, need: ['杭州'], ban: TW_DRIFT }));
+    if (!hasTemp(r3.text)) errs.push('缺实时气温');
+    const g = await waitPlans(sess, (p) => p.companion_geo && p.companion_geo.home_city === '上海' && (p.companion_geo.stay || {}).city === '杭州');
+    if (!g) { const p = await readPlans(sess); errs.push('记忆落档:' + JSON.stringify((p && p.companion_geo) || null)); }
+    check(`D ${MODE_NAME[mode]} 仅代理 IP 路线推荐 ＋ 出差临时城压制代理（全绿）`, errs.length === 0, errs.join('；') || `routes=${(r1.done.routes || []).length} 杭州=${r3.text.includes('杭州')} geo=${JSON.stringify(g && g.companion_geo)}`);
+    if (errs.length === 0) rolePass.push(mode);
+  }
+  check('D 全角色遍历：5/5 角色零客服禁用词、零逻辑分裂、零英文地名夹杂', rolePass.length === WI.E1641_MODES.length, `通过 ${rolePass.length}/${WI.E1641_MODES.length}：${rolePass.map((m) => MODE_NAME[m]).join('、')}`);
+  // ③ 历史静默回扫 ＋ 风格自进化（girlfriend）
+  await resetMemory(sess);
+  const hist = [
+    { role: 'user', content: '最近工作有点累' }, { role: 'assistant', content: '嗯，先歇口气。' },
+    { role: 'user', content: '我一直住在杭州，周末喜欢钓鱼和露营' }, { role: 'assistant', content: '钓鱼挺静心的。' },
+    { role: 'user', content: '别再跟我提加班的事了' }, { role: 'assistant', content: '好，不提。' },
+    { role: 'user', content: '今晚适合早点休息吗？' },
+  ];
+  const rb = await sseChat(sess, hist, undefined, 150000, false, 'girlfriend');
+  const pb = await waitPlans(sess, (p) => p.companion_geo && p.companion_profile && p.companion_profile.tone && p.companion_profile.tone.n > 0);
+  const pref = pb && pb.companion_profile ? pb.companion_profile.prefs || [] : [];
+  check('D 老对话静默回扫：自历史补提常驻城（未在末句出现）', !!(pb && pb.companion_geo.home_city === '杭州'), String(pb && pb.companion_geo && pb.companion_geo.home_city));
+  check('D 风格自进化：偏好标签（钓鱼/露营）＋ 雷点（加班）＋ 风格样本数持久化', !!(pb && pref.includes('fishing') && pref.includes('camping') && (pb.companion_profile.avoid || []).some((x) => x.includes('加班'))), JSON.stringify(pb && pb.companion_profile && { prefs: pref, avoid: pb.companion_profile.avoid, tone: pb.companion_profile.tone }));
+  check('D 回扫后按杭州作答、零客服腔', rb.status === 200 && judged('girlfriend', '历史回扫后首答', rb, { ask: '（携带 7 条历史）今晚适合早点休息吗？' }).length === 0, s1(rb.text).slice(0, 100));
+  fs.writeFileSync(path.join(OUT1641, 'samples.md'), `# E164.1 对话样本（${new Date().toISOString()}）\n\n` + samples.join('\n'));
+  fs.writeFileSync(path.join(OUT1641, 'roles-passed.json'), JSON.stringify({ at: new Date().toISOString(), roles: rolePass.map((m) => MODE_NAME[m]) }, null, 2));
+  await resetMemory(sess);
+  await resetAccount(sess, '+free D');
 }
 
 /* ── 主流程 ── */
@@ -420,7 +536,8 @@ else {
     waitLanding();
     if (SEG.includes('A')) { console.log('\n━━━ A · 本地真页 Mock（两段式路书／徽章／常驻地） ━━━'); await segA(); }
     if (SEG.includes('B')) { console.log('\n━━━ B · 本地真后端真 Gemini（IP 地理×气象／城市／两段式） ━━━'); await segB(); }
-    if (SEG.includes('C')) { console.log('\n━━━ C · 多视口六语分时段胶囊布局 ━━━'); await segC(); }
+    if (SEG.includes('C')) { console.log('\n━━━ C · 多视口六语双核心胶囊布局 ━━━'); await segC(); }
+    if (SEG.includes('D')) { console.log('\n━━━ D · E164.1 全角色遍历（代理压制 × 反客服腔 × 记忆自进化 · 真 Gemini） ━━━'); await segD(); }
   } catch (e) {
     check('验收脚本异常中止', false, String((e && (e.stderr || e.stdout)) || (e && e.message) || e).replace(/\s+/g, ' ').slice(0, 700));
   } finally {

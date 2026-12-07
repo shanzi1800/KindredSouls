@@ -103,7 +103,7 @@ import { LifestyleMuseSlotCard, LifestylePreviewModal } from './companion/Lifest
 import type { LifestyleCardType, E164Roadbook } from './companion/LifestyleMuseSlot';
 // 🆕 E164（主公军令 2026-12-07）：灵宠「活人感」纯核——两段式路书确认状态机 / 意图分流 / 六语分时胶囊
 // @ts-ignore —— e164CompanionIntellect.mjs 纯 JS 逻辑核（形状由 E164 闸门守备）
-import { e164DynamicPills, e164RouteConfirmLabel, e164RouteAskKind, e164ExtractRouteCandidates, e164IsRouteConfirmText } from '../lib/e164CompanionIntellect.mjs';
+import { e164RouteConfirmLabel, e164RouteAskKind, e164ExtractRouteCandidates, e164IsRouteConfirmText } from '../lib/e164CompanionIntellect.mjs';
 // @ts-ignore —— e164CityMemory.mjs 纯 JS 逻辑核（常驻地记忆：ks_active_city 写入）
 import { writeActiveCity } from '../lib/e164CityMemory.mjs';
 // 🆕 E137-刀二（军令 2026-11-12）：星盘时令能量处方卡（服务端 meta 帧 wellnessRx
@@ -902,7 +902,8 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         messages: [...listRef.current, { id: uid, role: 'user', text }]
           .filter((m) => m.role === 'user' || (m.role === 'assistant' && m.text))
           .map((m) => ({ role: m.role, content: m.text }))
-          .slice(-8),
+          // 🆕 E164.1：随行最近 50 条（服务端只取末 8 条喂模型；其余仅供记忆静默回扫）
+          .slice(-50),
       };
       // 🆕 E129-刀三：首击标志消费即翻面（本舱后续消息不再携带——服务端
       //  仅在会话首击做节律检索，省去逐轮查询）
@@ -1251,9 +1252,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
    * 🆕 E142.1-刀一（军令 2026-11-17）：P1 话题胶囊前置退役——首句已自然引导
    *    姻缘/财富话题，再加「💑 姻缘与塔罗」胶囊属画蛇添足（军令病灶②）；
    *    胶囊栏恒为 chatQ1/chatQ3 基底两颗（e133 钦定词表铁律原样）。 */
-  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：胶囊栏改「1 枚固定核心校准（chatQ3 今日坐标与心境校准）
-  //    ＋ 2 枚按用户本地时间动态轮换的轻生活胶囊」（晨 06–11:59 / 日 12–18:59 / 夜 19–05:59；六语官方字典逐字）。
-  const pills = [t('familiar.chatQ3'), ...e164DynamicPills(circadianClock.hour, lang)];
+  // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：E164 分时段生活胶囊整体撤回——日常能力全部内化进 SOUL OS 内核，
+  //    用户随口问再答；胶囊栏恢复 chatQ1/chatQ3 纯双核心专业入口（E142.1 钦定铁律原样）。
+  const pills = [t('familiar.chatQ1'), t('familiar.chatQ3')];
   const avatar = ip === 'Milo' ? miloSprite : sophiaSprite;
 
   return createPortal(

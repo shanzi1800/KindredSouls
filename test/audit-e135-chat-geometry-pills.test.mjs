@@ -94,9 +94,9 @@ test('E135-C 刀三：提示条三精二——chatQ2 六语退役＋chatQ1/Q3 �
 
   // ① 组件侧：药丸数组恰两颗（chatQ1/chatQ3），chatQ2 调用零引用（注释提及不算）
   // 🆕 E142.1 后继化：P1 胶囊前置形态退役（军令刀二删冗余胶囊）——pills 恒恰两颗 chatQ1/chatQ3
-  // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：pills 改「chatQ3 固定核心 ＋ 2 枚分时动态胶囊」（chatQ1 退出胶囊栏）
-  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(sheet),
-    'pills 须为 [chatQ3, ...e164DynamicPills]（E164 分时动态胶囊形态）');
+  // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：分时段生活胶囊撤回 ⇒ pills 恒恰两颗 chatQ1/chatQ3（E142.1 原样）
+  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(sheet),
+    'pills 数组须恰两颗 [chatQ1, chatQ3]（E164.1 双核心纯专业入口）');
   assert.ok(!sheet.includes('_e142P1Pill'), 'P1 胶囊前置变量须退役（E142.1 刀二）');
   assert.ok(!/t\('familiar\.chatQ2'\)/.test(sheet), 'ChatSheet 仍调用退役键 familiar.chatQ2');
 

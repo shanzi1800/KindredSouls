@@ -111,8 +111,8 @@ test('E144-锁2a 零新增卡片/弹窗/底栏：📅 复用 .ks-chat-badge 11px
   assert.ok(modalCount <= 6, `PreviewModal 引用面不得膨胀（实得 ${modalCount} 处 import/JSX，E144 零新增弹窗）`);
   // 零底栏膨胀：胶囊栏恒 chatQ1/chatQ3 基底两颗（E142.1 钦定铁律原样）
   // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：胶囊栏改 chatQ3 固定核心 ＋ 2 枚分时动态胶囊（E164 纯核供给，非底栏按钮）
-  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(SHEET),
-    '胶囊栏须为 [chatQ3, ...e164DynamicPills]（E144 严禁另加底栏按钮）');
+  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(SHEET),
+    '胶囊栏须为 [chatQ1, chatQ3] 双核心（E144 严禁另加底栏按钮；E164.1 撤回分时胶囊）');
   // 嘴替交互＝行级 div 长在既有气泡内（非独立卡片组件）
   assert.ok(SHEET.includes('ks-chat-proxy-line'), '嘴替行须为气泡内行级元素（非卡片组件）');
   assert.ok(!/E144\w*Card|E144\w*Modal|E144\w*Sheet/.test(SHEET), '严禁新增 E144 卡片/弹窗/抽屉组件');

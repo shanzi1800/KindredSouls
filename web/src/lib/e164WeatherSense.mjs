@@ -94,9 +94,12 @@ export async function e164ResolveGeo(ip, opt) {
   const o = opt || {};
   if (!e164IsPublicIp(ip)) return null;
   const cache = o.cache;
-  const hit = cache ? cache.get(`geo:${ip}`) : undefined;
+  // 🆕 E164.1：ipwho 源站本地化（fr / es；zh 与其余 ⇒ en），缓存键含语种
+  // zh 例外：ipwho zh-CN 与 Open-Meteo zh 对海外城市均回繁体（如「聖荷西」）⇒ 取英文名，由提示词写成简体标准地名＋流中英文地名守卫
+  const langTag = ['fr', 'es'].includes(o.lang) ? o.lang : 'en';
+  const hit = cache ? cache.get(`geo:${ip}:${langTag}`) : undefined;
   if (hit !== undefined) return hit;
-  const j = await e164FetchJson(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+  const j = await e164FetchJson(`https://ipwho.is/${encodeURIComponent(ip)}?lang=${langTag}`, {
     fetchImpl: o.fetchImpl, timeoutMs: o.timeoutMs == null ? 1500 : o.timeoutMs,
   });
   const lat = j ? Number(j.latitude) : NaN;
@@ -109,7 +112,8 @@ export async function e164ResolveGeo(ip, opt) {
     countryCode: typeof j.country_code === 'string' ? String(j.country_code).toUpperCase().slice(0, 2) : '',
     lat, lon, timezone: str(j.timezone),
   } : null;
-  if (cache) cache.set(`geo:${ip}`, out, E164_GEO_TTL);
+  // 🆕 E164.1：仅成功结果进长缓存（瞬时超时不得让同城/同 IP 24h 无感知）
+  if (cache && out) cache.set(`geo:${ip}:${langTag}`, out, E164_GEO_TTL);
   return out;
 }
 
@@ -134,7 +138,7 @@ export async function e164GeocodeCity(city, lang, opt) {
     timezone: typeof r.timezone === 'string' ? r.timezone.slice(0, 64) : '',
     country: typeof r.country === 'string' ? r.country.trim().slice(0, 40) : '',
   } : null;
-  if (cache) cache.set(key, out, E164_GEO_TTL);
+  if (cache && out) cache.set(key, out, E164_GEO_TTL); // 🆕 E164.1：同上，失败不缓存
   return out;
 }
 

@@ -2470,26 +2470,19 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   text-align: center;
 }
 
-/* 🔴 后继化（E164 刀四，主公军令 2026-12-07）：胶囊栏改「1 固定核心校准 ＋ 2 按本地时间动态轮换」三颗——
-   单行横向平滑滚动容器（E70 的 wrap 整体换行形态退役：六语长文案在 390×844 下折行会挤压输入框），
-   滚动条隐藏、胶囊 flex-shrink:0 + nowrap 永不折行；容器自身消化横向溢出 ⇒ 页面零横向滚动条。 */
+/* 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：E164 三颗横滚胶囊栏退役，恢复 E70 双核心形态——
+   wrap 受控换行＋居中（六语长文案在 390×844 下折行不裁切、零横向溢出）。 */
 .ks-chat-pills {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  flex-wrap: wrap; /* 🧩 E70：药丸必须完整可见，禁横向滚动裁切 */
+  justify-content: center;
   gap: 6px 7px;
   padding: 2px 0 8px;
   flex: 0 0 auto;
   max-width: 100%;
 }
-.ks-chat-pills::-webkit-scrollbar { display: none; }
 .ks-chat-pill {
-  flex: 0 0 auto;
-  flex-shrink: 0;
-  white-space: nowrap;
+  flex: 0 1 auto;
   max-width: 100%;
   font-size: 11.5px;
   line-height: 1.3;

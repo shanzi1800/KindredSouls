@@ -336,7 +336,8 @@ test('E163-17 刀七：server STRICT_LOCALE_LOCK 首尾双注入＋langRaw 取 b
   assert.ok(SERVER.includes('_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : [])'), '流中守卫须剔除昵称后判偏移');
   assert.ok(SERVER.includes("(pronViolated || _e1421NameViolated || _e163Violated) && !pronRetried && !_e1421NameRetried"), '共用一次重试槽');
   assert.ok(SERVER.includes("_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind)"), '重试提示须六语');
-  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e163IsVio ? ('e163-' + _e163Kind + '-retry')"), '重试标签留痕');
+  // 🔴 后继化（E164.1）：英文地名违规纠偏（e1641-city-retry）并入同一重试槽，置于 e163 标签之前
+  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry')"), '重试标签留痕');
   const call = SERVER.indexOf('const systemText = buildFamiliarChatSystemPrompt({');
   const g115 = SERVER.indexOf('const g115 = _e115ResolveGenderContext(mode,');
   const rt = SERVER.indexOf('const _e163Rt = _e163 ? _e163.e163ResolveRealtime(body, _e142Time) : null;');

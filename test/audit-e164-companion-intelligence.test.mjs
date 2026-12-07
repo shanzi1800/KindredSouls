@@ -275,13 +275,16 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 /* ═══════════════ 接线锚 ═══════════════ */
 
-test('E164-12 服务端接线：核加载／并行气象解析（2500ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
+test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 52000); // 含 done 帧（路由起点 +46.9k）
+  const ep = SERVER.slice(epIdx, epIdx + 62000); // 含 done 帧（E164.1 后路由加长）
   assert.ok(SERVER.includes("await import('./web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('./web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
-  assert.ok(ep.includes('Promise.race([_e164SenseP') && ep.includes('r(null), 2500)'), '气象解析总预算 2500ms（绝不阻塞）');
+  assert.ok(ep.includes('Promise.race([_e164SenseP') && ep.includes('r(null), E164_SENSE_BUDGET_MS))'), '感知解析网络段总预算 E164_SENSE_BUDGET_MS（缺省 5000ms；绝不阻塞）');
+  assert.ok(SERVER.includes('E164_SENSE_BUDGET_MS) || 5000') && SERVER.includes('E164_NET_TIMEOUT_MS) || 2500'), '网络段预算常量（缺省 2500/5000ms，可经环境变量放宽供本地慢网验真）');
+  assert.ok(ep.indexOf('_e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History)') < ep.indexOf('const _e164SenseP =') && ep.includes("_e1641GeoSync.eff.branch === 'A'") && ep.includes('timedOut: true'), 'E164.1：地理态同步段先行落档；网络段超时以同步段兜底（分支 A 城市绝不因超时丢失，分支 B 超时退回轻问）');
+  assert.equal(ep.includes('timeoutMs: 2800'), false, '网络段单请求硬超时统一走 E164_NET_TIMEOUT_MS');
   assert.ok(ep.indexOf('_e164SenseP = _e164') < ep.indexOf('await resolveFamiliarChatTruth('), '气象解析与星历真值并行');
   assert.ok(ep.includes('onDelta, model: _e162Mdl'), '主流/续写/重试/兜底走协议过滤器');
   assert.equal(count(ep, 'onDelta: deltaGuard'), 0, 'deltaGuard 不再被流调用直接消费');
@@ -294,18 +297,19 @@ test('E164-12 服务端接线：核加载／并行气象解析（2500ms 预算�
   assert.ok(ep.includes('intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut'), 'done 帧契约字段');
   assert.ok(ep.includes("_e164.pb.buildProtocolBlock(lang)") && ep.includes('_e164.pb.buildDailyCraftBlock(lang)') && ep.includes('_e164.wxp.buildWeatherBlock(lang'), '提示词块注入 systemText');
   assert.ok(ep.includes('_e163Rt.hour >= 23 || _e163Rt.hour < 6'), '深夜 23:00–05:59 低噪模式按用户当地时间');
-  assert.ok(ep.includes("patchWealthPlans(auth.userId, { companion_city:"), '城市持久化走既有 paid_plans 字段（零表结构变更）');
+  assert.ok(SERVER.includes('const payload = { companion_geo: g1.e1641GeoPayload(geo) };') && SERVER.includes('if (geo.home_city) payload.companion_city = geo.home_city;'), '🔴 后继化（E164.1）：双层地理态持久化走既有 paid_plans 字段（零表结构变更）');
   assert.equal(/CREATE TABLE|ALTER TABLE/.test(ep), false, '零 DDL');
-  assert.ok(SERVER.includes('_e143ClientIpOf(req), { cache }'), 'IP 取 x-forwarded-for 首跳（代理链安全提取）');
+  assert.ok(SERVER.includes('ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });'), 'IP 取 x-forwarded-for 首跳（代理链安全提取；E164.1 仅分支 B 才查询）');
 });
 
-test('E164-13 前端接线：胶囊栏三颗单行横滚／心绪徽章意图门控／候选路线确认胶囊／动态路书卡／常驻地写入', () => {
-  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(SHEET), '1 固定核心 ＋ 2 分时动态胶囊');
-  assert.equal(count(SHEET, "t('familiar.chatQ1')") >= 1 && /const pills = \[t\('familiar\.chatQ1'\)/.test(SHEET), false, 'chatQ1 退出胶囊栏');
-  assert.ok(/\.ks-chat-pills\s*\{[^}]*display:\s*flex/.test(CSS) && /\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*nowrap/.test(CSS), '胶囊栏单行');
-  assert.ok(/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(CSS) && /\.ks-chat-pills\s*\{[^}]*scrollbar-width:\s*none/.test(CSS), '横向平滑滚动＋滚动条隐藏');
-  assert.ok(/\.ks-chat-pill\s*\{[^}]*flex-shrink:\s*0/.test(CSS) && /\.ks-chat-pill\s*\{[^}]*white-space:\s*nowrap/.test(CSS), '胶囊不收缩不折行');
-  assert.ok(/\.ks-chat-pills::-webkit-scrollbar\s*\{\s*display:\s*none;?\s*\}/.test(CSS), 'WebKit 滚动条隐藏');
+test('E164-13 前端接线：纯双核心胶囊（E164.1 撤回分时段生活胶囊）／心绪徽章意图门控／候选路线确认胶囊／动态路书卡／常驻地写入', () => {
+  // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：分时段生活胶囊整体撤回，能力内化进内核
+  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(SHEET), '胶囊栏恰两颗 [chatQ1, chatQ3]（纯双核心专业入口）');
+  assert.equal(SHEET.includes('e164DynamicPills'), false, '前端零引用分时段动态胶囊');
+  assert.equal(/chatQ[4-9]|morning_weather_outfit|night_clear_mind/.test(SHEET), false, '界面零生活胶囊文案');
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(CSS) && /\.ks-chat-pills\s*\{[^}]*justify-content:\s*center/.test(CSS), '胶囊栏受控换行＋居中');
+  assert.equal(/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(CSS), false, '零横向滚动');
+  assert.ok(SHEET.includes(".slice(-50),"), '随行最近 50 条供记忆静默回扫（模型仍只吃末 8 条）');
   assert.ok(SHEET.includes('e164MoodPendingRef.current = aid;'), 'mood_first 不再发送即挂（待意图判定）');
   assert.equal(/shouldShowBadge\(badgeLogRef\.current, 'mood_first'\)\) setBadgeOnMsg\(/.test(SHEET), false, '徽章不再在发送期无条件挂载（仅 commitMoodBadge 内提交）');
   assert.equal(count(SHEET, "setBadgeOnMsg({ id: aid, type: 'mood_first' });"), 1, 'mood_first 提交点唯一');
@@ -332,4 +336,155 @@ test('E164-14 链位自保：入编于 audit-e1635-locale-lock 后、audit-e40-c
   assert.ok(i1635 >= 0 && i164 === i1635 + 1, 'e164 须紧随 e1635');
   assert.ok(i40 === i164 + 1, 'audit-e40 须紧随 e164（e40 恒 len-2）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry') && segs[segs.length - 1].startsWith('python3 '), '链尾形制不变');
+});
+
+/* ════════════ 🧠 E164.1（主公军令 2026-12-07 定稿）：睿智内核 × 双层差旅记忆 × 活体画像 × 客服腔禁词 ════════════ */
+const G1 = await import('../web/src/lib/e1641GeoMemory.mjs');
+const LP = await import('../web/src/lib/e1641LivingProfile.mjs');
+const WI = await import('../web/src/lib/e1641WisdomPrompt.mjs');
+const DAY = 86400000;
+
+test('E164.1-15 双层差旅记忆：常驻城不被出差覆盖、active_stay 写入与 5 天软时效、返程清空', () => {
+  let geo = { home_city: '上海', home_updated_at: 0, stay: null };
+  const st = G1.e1641ClassifyStatement('今天下午出差刚到杭州', 'zh');
+  assert.deepEqual({ home: st.home, stay: st.stay }, { home: undefined, stay: '杭州' }, '出差句式只产出 stay');
+  const r = G1.e1641ApplyStatement(geo, st, 1000);
+  assert.equal(r.geo.home_city, '上海', 'home_city 保持上海未被覆盖');
+  assert.equal(r.geo.stay.city, '杭州', 'active_stay 写入杭州');
+  assert.equal(r.geo.stay.expires_at - r.geo.stay.updated_at, 5 * DAY, '默认 5 天软时效');
+  geo = r.geo;
+  const eff = G1.e1641EffectiveCity(geo, 2000, '台中市');
+  assert.deepEqual({ city: eff.city, tier: eff.tier, branch: eff.branch }, { city: '杭州', tier: 'stay', branch: 'A' }, '有效期内 100% 锁定 active_stay，彻底屏蔽代理 IP');
+  assert.equal(G1.e1641EffectiveCity(geo, 2000, '').branch, 'A', '分支 A 无需 IP');
+  // 超时：过期 ⇒ 不再生效；回家支路
+  const late = G1.e1641EffectiveCity(geo, 1000 + 5 * DAY + 1, '台中市');
+  assert.equal(late.tier, 'home'); assert.equal(late.city, '上海'); assert.equal(late.stayExpired, true, '过期标记供轻问返程');
+  const back = G1.e1641ClassifyStatement('回上海了', 'zh');
+  assert.equal(back.back, true, '返程句式识别');
+  assert.equal(G1.e1641ClearStay(geo).changed, true, '确认返程 ⇒ 清空 active_stay');
+  // 常驻城仅在明确表述常住时写入
+  const h = G1.e1641ClassifyStatement('我定居在苏州', 'zh');
+  assert.equal(G1.e1641ApplyStatement(geo, h, 3000).geo.home_city, '苏州', '明确常住 ⇒ 更新 home_city');
+  const plain = G1.e1641ClassifyStatement('我在成都', 'zh');
+  assert.equal(plain.home, undefined, '单纯「我在成都」不写常驻城');
+  // 无任何已知城市 ⇒ 分支 B（仅 IP）；均无 ⇒ 分支 C
+  assert.equal(G1.e1641EffectiveCity({ home_city: '', home_updated_at: 0, stay: null }, 0, 'San Jose').branch, 'B');
+  assert.equal(G1.e1641EffectiveCity({ home_city: '', home_updated_at: 0, stay: null }, 0, '').branch, 'C');
+  // 六语句式通用化（零城市特例）
+  assert.equal(G1.e1641ClassifyStatement('Just landed in Hangzhou on a business trip', 'en').stay, 'Hangzhou');
+  assert.equal(G1.e1641ClassifyStatement('I live in Shanghai', 'en').home, 'Shanghai');
+  assert.equal(G1.e1641ClassifyStatement('Je vis à Lyon', 'fr').home, 'Lyon');
+  assert.equal(G1.e1641ClassifyStatement('Mới bay đến Hà Nội công tác', 'vi').stay, 'Hà Nội');
+  assert.equal(G1.e1641ClassifyStatement('ฉันอาศัยอยู่ที่ขอนแก่น', 'th').home, 'ขอนแก่น');
+  assert.equal(G1.e1641ClassifyStatement('今天下雨吗', 'zh'), null, '闲聊零误判');
+  assert.equal(G1.e1641ClassifyStatement('去上班了', 'zh'), null, '通用词不当城市');
+  // 旧档迁移：companion_city 字符串 ⇒ home_city
+  assert.equal(G1.e1641ReadGeo({ companion_city: '成都' }).home_city, '成都');
+});
+
+test('E164.1-16 历史静默回扫：地理为空且有历史 ⇒ 自最近 50 条补提常住地；已有常驻城零动作', () => {
+  const hist = [
+    { role: 'user', content: '最近有点累' }, { role: 'assistant', content: '嗯。' },
+    { role: 'user', content: '我一直住在杭州' }, { role: 'user', content: '周末去哪' },
+  ];
+  const bf = G1.e1641BackfillGeo({ home_city: '', home_updated_at: 0, stay: null }, hist, 'zh', 9);
+  assert.equal(bf.changed, true); assert.equal(bf.geo.home_city, '杭州'); assert.equal(bf.scanned, 2, '自最近向前扫到即停')
+  assert.equal(G1.e1641BackfillGeo({ home_city: '上海', home_updated_at: 0, stay: null }, hist, 'zh', 9).changed, false, '已有常驻城不回扫');
+  assert.equal(G1.e1641BackfillGeo({ home_city: '', home_updated_at: 0, stay: null }, hist.slice(0, 2), 'zh', 9).changed, false, '无常住表述不臆造');
+});
+
+test('E164.1-17 活体画像三层蒸馏：偏好标签、雷点原话、近期大事、沟通风格滑动均值；仅变化才落盘', () => {
+  const base = LP.e1641ReadProfile({});
+  const d1 = LP.e1641Distill([
+    { role: 'user', content: '周末喜欢去山里徒步，晚上泡杯咖啡看书' },
+    { role: 'assistant', content: '听起来很好。' },
+    { role: 'user', content: '别再跟我提加班的事了' },
+    { role: 'user', content: '下周三面试有点紧张？' },
+  ], base, 'zh', 100);
+  assert.equal(d1.changed, true);
+  assert.ok(d1.profile.prefs.includes('hiking') && d1.profile.prefs.includes('coffee') && d1.profile.prefs.includes('reading'), '放松方式标签');
+  assert.deepEqual(d1.profile.avoid, ['加班的事'], '雷点记原话短语');
+  assert.equal(d1.profile.events.length, 1, '近期大事一句摘要');
+  assert.equal(d1.profile.tone.n, 3, '风格样本=主人发言数');
+  assert.ok(d1.profile.tone.q_rate > 0 && d1.profile.tone.q_rate < 1, '提问率滑动统计');
+  const d2 = LP.e1641Distill([{ role: 'user', content: '周末喜欢去山里徒步，晚上泡杯咖啡看书' }], d1.profile, 'zh', 200);
+  assert.equal(d2.changed, false, '无新信息 ⇒ 不落盘');
+  assert.equal(LP.e1641ToneBand(d1.profile.tone), 'short', '主人均长 <15 字 ⇒ short 档');
+  assert.equal(LP.e1641ToneBand({ n: 0 }), '', '无样本不渲染风格');
+  const pay = LP.e1641ProfilePayload(d1.profile);
+  assert.ok(Array.isArray(pay.prefs) && pay.tone.n === 3 && typeof pay.updated_at === 'number', '持久化形状');
+  const rt = LP.e1641ReadProfile({ companion_profile: pay });
+  assert.deepEqual(rt.prefs, d1.profile.prefs, '读档幂等');
+  const bf = LP.e1641BackfillProfile([{ role: 'user', content: '我喜欢钓鱼和露营' }, { role: 'user', content: '今天呢' }], base, 'zh', 1);
+  assert.equal(bf.changed, true, '老对话静默补提偏好');
+});
+
+test('E164.1-18 SOUL OS 睿智内核：六语置顶块、五角色四维声纹卡、客服腔禁词（全语种）', () => {
+  for (const l of LANGS) {
+    for (const mode of WI.E1641_MODES) {
+      const head = WI.buildWisdomHead(l, mode);
+      assert.ok(head.length > 200, `${l}/${mode} 置顶块非空`);
+      assert.equal((head.match(/^- /gm) || []).length, 8, `${l}/${mode}＝权重顺序＋弦外之音＋克制留白＋禁词＋四维声纹`);
+      const pack = WI.e1641Pack(l);
+      for (const d of pack.roles[mode].d) assert.ok(d.length > 8, `${l}/${mode} 四维齐备`);
+    }
+    // 单语纯净：zh/th 包零拉丁串语句子（专名 SOUL OS / E164.1 与地名示例除外）；fr/es/vi 包零汉字零泰文
+    const pack = WI.e1641Pack(l);
+    const flat = JSON.stringify(pack);
+    assert.equal(/[\u0e00-\u0e7f]/.test(flat) && l !== 'th', false, `${l} 零泰文串台`);
+    if (l !== 'zh') assert.equal(/[\u3400-\u9fff]/.test(flat.replace(/[\u3000-\u303f]/g, '')), false, `${l} 零汉字串台`);
+  }
+  assert.equal(WI.buildWisdomHead('zh', 'girlfriend').includes('善良女友'), true);
+  assert.equal(WI.buildWisdomHead('zh', 'buddy').includes('铁哥们儿'), true);
+  assert.equal(WI.buildWisdomHead('zh', 'self').includes('内在自我'), true);
+  // 客服腔禁词：六语命中与终帧整句剔除
+  assert.deepEqual(WI.e1641BannedHits('太棒啦！今天杭州 12℃。', 'zh'), ['太棒啦']);
+  assert.equal(WI.e1641StripBanned('太棒啦！今天杭州 12℃，带件外套。', 'zh'), '今天杭州 12℃，带件外套。', '禁词整句剔除');
+  assert.equal(WI.e1641StripBanned('太棒啦！', 'zh'), '太棒啦！', '全命中 ⇒ 原文透传（流中守卫重试兜底）');
+  assert.ok(WI.e1641BannedHits("Happy to help! Here you go.", 'en').length === 1);
+  assert.ok(WI.e1641BannedHits('Encantado de ayudarte', 'es').length === 1);
+  assert.ok(WI.e1641BannedHits('ยินดีที่จะช่วย', 'th').length === 1);
+  assert.ok(WI.e1641BannedHits('Rất vui được giúp bạn', 'vi').length === 1);
+  assert.equal(WI.e1641BannedHits('刚落地先别折腾远路，明天再去看湖。', 'zh').length, 0, '正常口吻零误伤');
+});
+
+test('E164.1-19 记忆块分支互斥：A 不反问、B 亮明转译地名并兜底代理、C 轻问；停留临近/过期轻问返程', () => {
+  const now = 1700000000000;
+  const geoA = { home_city: '上海', home_updated_at: 0, stay: { city: '杭州', updated_at: now, expires_at: now + 2 * DAY } };
+  const a = WI.buildMemoryBlock('zh', { geo: geoA, eff: G1.e1641EffectiveCity(geoA, now, ''), now });
+  assert.ok(a.includes('临时停留：杭州') && a.includes('分支 A') && !a.includes('分支 B') && !a.includes('分支 C'), '分支 A 互斥');
+  assert.ok(a.includes('忽略任何 IP 定位') && a.includes('严禁反问'), 'A：锁 stay、零反问');
+  const b = WI.buildMemoryBlock('zh', { geo: { home_city: '', home_updated_at: 0, stay: null }, eff: { city: 'San Jose', tier: 'ip', branch: 'B' }, ipRaw: 'San Jose', now });
+  assert.ok(b.includes('分支 B') && b.includes('标准地名') && b.includes('代理') && b.includes('严禁一边反问出发地一边硬推路线'), 'B：转译地名＋代理兜底＋禁首尾矛盾');
+  const c = WI.buildMemoryBlock('fr', { geo: { home_city: '', home_updated_at: 0, stay: null }, eff: { city: '', tier: 'none', branch: 'C' }, now });
+  assert.ok(c.includes('Branche C') && !c.includes('Branche B'), 'C：仅轻问');
+  const near = WI.buildMemoryBlock('en', { geo: { home_city: '', home_updated_at: 0, stay: { city: 'Kyoto', updated_at: now, expires_at: now + 3 * 3600000 } }, eff: G1.e1641EffectiveCity({ home_city: '', home_updated_at: 0, stay: { city: 'Kyoto', updated_at: now, expires_at: now + 3 * 3600000 } }, now, ''), now });
+  assert.ok(near.includes('nearing its soft expiry'), '临近软时效轻问返程');
+  const exp = WI.buildMemoryBlock('zh', { geo: { home_city: '上海', home_updated_at: 0, stay: { city: '杭州', updated_at: now - 6 * DAY, expires_at: now - DAY } }, eff: G1.e1641EffectiveCity({ home_city: '上海', home_updated_at: 0, stay: { city: '杭州', updated_at: now - 6 * DAY, expires_at: now - DAY } }, now, ''), now });
+  assert.ok(exp.includes('已超过软时效') && exp.includes('常驻城市：上海'), '过期 ⇒ 轻问返程并回归常驻城');
+  const mem = WI.buildMemoryBlock('zh', { geo: geoA, eff: G1.e1641EffectiveCity(geoA, now, ''), profile: { prefs: ['hiking', 'coffee'], avoid: ['加班'], events: ['下周三面试'], tone: { n: 5, q_rate: 0.6 } }, toneBand: 'short', now });
+  assert.ok(mem.includes('徒步、咖啡') && mem.includes('加班') && mem.includes('下周三面试') && mem.includes('1–2 句') && mem.includes('先给结论'), '活体画像三层进提示词');
+});
+
+test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源／分支 A 不查 IP／流中禁词守卫／终帧剔除／画像蒸馏落盘', () => {
+  const epIdx2 = SERVER.indexOf("app.post('/api/familiar/chat'");
+  const ep2 = SERVER.slice(epIdx2, epIdx2 + 62000);
+  assert.ok(ep2.indexOf('_w.buildWisdomHead(lang, mode)') < ep2.indexOf('const systemTextOut =') && ep2.includes('const systemTextOut = _e1641Head ? `${_e1641Head}\\n\\n${systemText}` : systemText;'), '睿智内核＋角色声纹卡＋活体记忆物理置顶');
+  assert.equal(count(ep2, 'systemText: systemTextOut,'), 5, 'Gemini 主链/续写/兜底/重试五处共用置顶文本（双通道一致）');
+  assert.equal(count(ep2, 'systemText,'), 0, '零旁路（12-07 真页血训：简写属性改名曾致系统提示词传空 ⇒ 必须显式 systemText: systemTextOut）');
+  assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });"), '仅分支 B 才解析 IP（分支 A 彻底屏蔽代理）');
+  assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试');
+  assert.ok(SERVER.includes('_e164.wp.e1641StripBanned(_e163Healed.text, lang, '), '终帧客服腔整句剔除');
+  assert.ok(ep2.includes('_lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now())') && ep2.includes('patchWealthPlans(_uid, { companion_profile: _pay })'), '画像蒸馏（含历史回扫）变化才落盘');
+  assert.ok(ep2.includes('const _e1641History = (Array.isArray(body.messages) ? body.messages : [])'), '历史回扫窗口取原始入参');
+  assert.equal(/CREATE TABLE|ALTER TABLE/.test(SERVER.slice(SERVER.indexOf('async function _e164ResolveSense('), SERVER.indexOf('async function _e164ResolveSense(') + 8000)), false, '零 DDL');
+  assert.ok(read('web/src/lib/e164WeatherSense.mjs').includes("langTag = ['fr', 'es'].includes(o.lang) ? o.lang : 'en'"), 'IP 城市名源站本地化（fr/es；zh 取英文——源站 zh 对海外城市回繁体，改由提示词写简体＋流中英文地名守卫）');
+  assert.ok(SERVER.includes("if (_e1641IpEn && _e163Acc.includes(_e1641IpEn)) _e1641Hits.push(_e1641IpEn);") && SERVER.includes("lang !== 'en' && lang !== 'zh' && latinOnly(ipGeo.city)"), 'zh 仅 IP 分支：英文 IP 地名夹进简体回复 ⇒ 弃流重试；zh 不走 Open-Meteo 繁体转译');
+  assert.ok(SERVER.includes("_e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn)") && SERVER.includes("e1641StripBanned(_e163Healed.text, lang, _e1641IpEn ? [_e1641IpEn] : [])"), 'E164.1：英文地名违规 ⇒ 重试注入地名转写纠偏；终帧残留整句剔除');
+  const _h = WI.e1641CityRetryHint('zh', 'Taipei');
+  assert.ok(/Taipei/.test(_h) && /[\u4e00-\u9fff]/.test(_h) && !/[\u3040-\u30ff]/.test(_h) && WI.e1641CityRetryHint('en', 'Taipei') === '' && WI.e1641CityRetryHint('th', 'Taipei') === '', '地名转写纠偏：仅 zh 启用，六语纯净');
+  const _sx = WI.e1641StripBanned('杭州现在十三度。Taipei 小贴士：带伞。周末去九溪走走。', 'zh', ['Taipei']);
+  assert.ok(!_sx.includes('Taipei') && !_sx.includes('小贴士') && _sx.includes('九溪'), '终帧兜底：含英文地名/客服禁词的整句剔除，余句保留');
+  assert.ok(WI.e1641StripBanned('小贴士', 'zh', ['Taipei']).includes('小贴士'), '终帧兜底：全部命中 ⇒ 原文透传（不吐空）');
+  for (const l of ['zh', 'en', 'fr', 'es', 'th', 'vi']) assert.ok(WI.buildMemoryBlock(l, { geo: { home_city: '上海', stay: { city: '杭州', updated_at: Date.now(), expires_at: Date.now() + 86400000 } }, eff: { branch: 'A', tier: 'stay', city: '杭州', stayNear: false, stayExpired: false }, profile: null, ipRaw: '', now: Date.now() }).includes('杭州'), `分支 A 记忆块含当前城市（${l}）`);
 });

@@ -23476,6 +23476,9 @@ let _e164WxMod = null;
 let _e164CityMod = null;
 let _e164PbMod = null;
 let _e164WxPbMod = null;
+let _e1641GeoMod = null;
+let _e1641LpMod = null;
+let _e1641WpMod = null;
 async function _e164Core() {
   try {
     if (!_e164Mod) {
@@ -23484,8 +23487,12 @@ async function _e164Core() {
       _e164CityMod = await import('./web/src/lib/e164CityMemory.mjs');
       _e164PbMod = await import('./web/src/lib/e164PromptBlocks.mjs');
       _e164WxPbMod = await import('./web/src/lib/e164WeatherPrompt.mjs');
+      // 🆕 E164.1（主公军令 2026-12-07 定稿）：双层差旅记忆 / 活体画像 / 睿智内核三纯核
+      _e1641GeoMod = await import('./web/src/lib/e1641GeoMemory.mjs');
+      _e1641LpMod = await import('./web/src/lib/e1641LivingProfile.mjs');
+      _e1641WpMod = await import('./web/src/lib/e1641WisdomPrompt.mjs');
     }
-    return { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod };
+    return { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod, g1: _e1641GeoMod, lp: _e1641LpMod, wp: _e1641WpMod };
   } catch {
     return null;
   }
@@ -23517,40 +23524,97 @@ function e164CreateCacheShim() {
 }
 /** E164 刀二：已按 IP 城市作答过的账号集合（首答自然核对一次；封顶 500 FIFO） */
 const E164_IP_CONFIRMED = new Set();
-/** E164 刀二：常驻地 × 实时气象并行解析（亲口告知 ＞ 已存 paid_plans.companion_city ＞ IP 推断；
+/** E164.1：双层空间记忆 × 实时气象并行解析（有效期内 active_stay ＞ home_city ＞ IP 推断；E164 刀二顺位升级——
  *  任一步失败 ⇒ 降级继续；整体异常 ⇒ null。IP 仅在无已存城市时查询——VPN 飘移兜底）。 */
-async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp) {
+// 🆕 E164.1：网络段单请求硬超时与总预算（生产缺省 2500ms / 5000ms；本地慢网验真可经环境变量放宽）
+const E164_NET_TIMEOUT_MS = Number(process.env.E164_NET_TIMEOUT_MS) || 2500;
+const E164_SENSE_BUDGET_MS = Number(process.env.E164_SENSE_BUDGET_MS) || 5000;
+function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
+  const g1 = core.g1;
+  const now = Date.now();
+  // 🆕 E164.1：双层地理态（home_city × active_stay）——读档 → 老对话静默回扫 → 本轮表述应用 → 返程清空
+  let geo = g1.e1641ReadGeo((auth && auth.plans) || {});
+  let geoChanged = false;
+  if (!geo.home_city && Array.isArray(history) && history.length) {
+    const bf = g1.e1641BackfillGeo(geo, history, lang, now);
+    if (bf.changed) { geo = bf.geo; geoChanged = true; console.log(`[E164.1] geo backfill scanned=${bf.scanned} home=1`); }
+  }
+  const stmt = g1.e1641ClassifyStatement(lastUserText, lang);
+  let stated = null;
+  if (stmt && (stmt.home || stmt.stay)) {
+    const r = g1.e1641ApplyStatement(geo, stmt, now);
+    geo = r.geo; geoChanged = geoChanged || r.changed; stated = stmt.stay || stmt.home || null;
+  } else if (stmt && stmt.city && stmt.city !== geo.home_city) {
+    // 单纯「我在 X」⇒ 临时停留（常驻城只在明确表述常住时写入）
+    const r = g1.e1641ApplyStatement(geo, { stay: stmt.city }, now);
+    geo = r.geo; geoChanged = geoChanged || r.changed; stated = stmt.city;
+  }
+  if (stmt && stmt.back) {
+    const r = g1.e1641ClearStay(geo);
+    if (r.changed) { geo = r.geo; geoChanged = true; }
+  }
+  const eff0 = g1.e1641EffectiveCity(geo, now, '');
+  if (eff0.stayExpired) { geo = g1.e1641ClearStay(geo).geo; geoChanged = true; }
+  const eff = eff0.stayExpired ? g1.e1641EffectiveCity(geo, now, '') : eff0;
+  if (geoChanged && auth && auth.userId) {
+    const payload = { companion_geo: g1.e1641GeoPayload(geo) };
+    if (geo.home_city) payload.companion_city = geo.home_city;
+    const uid = auth.userId;
+    const pgeo = geo;
+    console.log(`[E164.1] geo save home=${pgeo.home_city || '-'} stay=${pgeo.stay ? pgeo.stay.city : '-'} branch=${eff.branch}`);
+    setImmediate(() => { patchWealthPlans(uid, payload).catch(() => { /* fail-soft */ }); });
+  }
+  return { geo, eff, stated };
+}
+async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, history, preSync) {
   try {
     const cache = E164_SENSE_CACHE || undefined;
-    const stated = core.city.e164ExtractCity(lastUserText, lang) || null;
-    const saved = (auth && auth.plans && typeof auth.plans.companion_city === 'string')
-      ? auth.plans.companion_city.trim().slice(0, 40) : '';
+    const g1 = core.g1;
+    const now = Date.now();
+    // 🆕 E164.1：同步段（读档/回扫/表述应用/返程清空/落档）已先行完成——网络段超时绝不丢失 stay/home 态
+    const pre = preSync || _e1641ResolveGeoSync(core, auth, lastUserText, lang, history);
+    const t0 = Date.now();
+    const geo = pre.geo;
+    const stated = pre.stated;
+    // 分支判定先行：A（stay/home 命中）⇒ 绝不查询 IP；仅 B 才解析 IP
     let ipGeo = null;
-    if (!stated && !saved) {
-      ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache });
+    if (pre.eff.branch !== 'A') {
+      ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });
     }
-    const resolved = core.city.e164ResolveCity({ stated, saved, ip: ipGeo ? ipGeo.city : '' });
-    if (!resolved) return { city: '', source: null, weather: null, stated, firstIpAnswer: false };
+    const eff = g1.e1641EffectiveCity(geo, now, ipGeo ? ipGeo.city : '');
+    if (!eff.city) return { city: '', source: null, tier: 'none', branch: 'C', weather: null, stated, firstIpAnswer: false, geo, eff, ipRaw: '' };
+    // 坐标：IP 自带；stay/home ⇒ 地理编码（当前语种地名）
     let lat = ipGeo ? ipGeo.lat : NaN;
     let lon = ipGeo ? ipGeo.lon : NaN;
-    let cityLabel = resolved.city;
-    if (resolved.source === 'user') {
-      const gc = await core.weather.e164GeocodeCity(resolved.city, lang, { cache });
-      if (gc) { lat = gc.lat; lon = gc.lon; cityLabel = gc.name || cityLabel; }
+    let cityLabel = eff.city;
+    const ipRaw = ipGeo ? ipGeo.city : '';
+    const latinOnly = (x) => /^[\x00-\x7F]+$/.test(String(x || ''));
+    let labelP = Promise.resolve(null);
+    if (!ipGeo) {
+      labelP = core.weather.e164GeocodeCity(eff.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+    } else if (lang !== 'en' && lang !== 'zh' && latinOnly(ipGeo.city)) {
+      // 🆕 E164.1：英文 IP 城市名 ⇒ 当前语种转译（Open-Meteo 地名库 language=lang；未果 ⇒ 提示词转译规则兜底）
+      labelP = core.weather.e164GeocodeCity(ipGeo.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
     }
-    const weather = (Number.isFinite(lat) && Number.isFinite(lon))
-      ? await core.weather.e164FetchWeather(lat, lon, { cache }) : null;
+    const weatherP = (Number.isFinite(lat) && Number.isFinite(lon))
+      ? core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : Promise.resolve(null);
+    const [gc, weather] = await Promise.all([labelP, weatherP]);
+    if (gc) {
+      if (!ipGeo) { lat = gc.lat; lon = gc.lon; cityLabel = gc.name || cityLabel; }
+      else if (gc.name && !latinOnly(gc.name)) cityLabel = gc.name;
+    }
+    const wFinal = weather || ((Number.isFinite(lat) && Number.isFinite(lon)) ? await core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : null);
+    console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? gc.name : '-'} wx=${!!wFinal} label=${cityLabel}`);
     const uid = auth && auth.userId ? String(auth.userId) : '';
     let firstIpAnswer = false;
-    if (resolved.source === 'ip') {
+    if (eff.tier === 'ip') {
       firstIpAnswer = uid ? !E164_IP_CONFIRMED.has(uid) : true;
-      // 仅当本轮确属「天气/周边」类实用问答才记为已核对（闲聊轮不消耗首次核对）
       if (uid && markIp === true) {
         if (E164_IP_CONFIRMED.size > 500) E164_IP_CONFIRMED.delete(E164_IP_CONFIRMED.values().next().value);
         E164_IP_CONFIRMED.add(uid);
       }
     }
-    return { city: cityLabel, source: resolved.source, weather, stated, firstIpAnswer };
+    return { city: cityLabel, source: eff.tier, tier: eff.tier, branch: eff.branch, weather: wFinal, stated, firstIpAnswer, geo, eff, ipRaw };
   } catch {
     return null;
   }
@@ -23908,11 +23972,28 @@ app.post('/api/familiar/chat', async (req, res) => {
   // 🆕 E164 刀二（主公军令 2026-12-07）：IP 地理 × 实时气象 × 常驻地记忆——与星历真值并行解析；
   //    总预算 2500ms（超时/失败 ⇒ null 静默降级，绝不阻塞灵宠回复）。
   const _e164LastUserText = String(messages[messages.length - 1].content || '');
+  // 🆕 E164.1：老对话静默回扫窗口（原始入参最近 60 条 user/assistant，仅供记忆补提；LLM 仍只吃末 8 条）
+  const _e1641History = (Array.isArray(body.messages) ? body.messages : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-60);
+  const _e1641GeoSync = _e164 ? _e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History) : null;
   const _e164SenseP = _e164 ? _e164ResolveSense(_e164, req, auth, _e164LastUserText, lang,
-    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang)) : Promise.resolve(null);
+    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang), _e1641History, _e1641GeoSync) : Promise.resolve(null);
   const truth = await resolveFamiliarChatTruth(body, auth, lang);
-  const _e164Sense = await Promise.race([_e164SenseP, new Promise((r) => setTimeout(() => r(null), 2500))]);
-  if (_e164Sense) console.log(`[E164] sense city=${_e164Sense.city || 'UNKNOWN'} source=${_e164Sense.source || 'none'} wx=${!!_e164Sense.weather}`);
+  let _e164Sense = await Promise.race([_e164SenseP, new Promise((r) => setTimeout(() => r(null), E164_SENSE_BUDGET_MS))]);
+  // 🆕 E164.1：网络段（IP/地名转译/气象）超时 ⇒ 以同步段地理态兜底——分支 A 的 stay/home 城市绝不因超时丢失（仅缺实时气象）；
+  //    仅 IP 可用的分支 B 超时 ⇒ 退回分支 C 轻问（绝不瞎猜城市）
+  if (!_e164Sense && _e1641GeoSync && _e1641GeoSync.eff.branch === 'A') {
+    const _g = _e1641GeoSync;
+    _e164Sense = { city: _g.eff.city, source: _g.eff.tier, tier: _g.eff.tier, branch: 'A', weather: null, stated: _g.stated, firstIpAnswer: false, geo: _g.geo, eff: _g.eff, ipRaw: '', timedOut: true };
+    console.log(`[E164] sense net-timeout ⇒ geo-sync fallback city=${_g.eff.city} source=${_g.eff.tier}`);
+  }
+  if (_e164Sense) console.log(`[E164] sense city=${_e164Sense.city || 'UNKNOWN'} source=${_e164Sense.source || 'none'} branch=${_e164Sense.branch} wx=${!!_e164Sense.weather}`);
+  // 🆕 E164.1：记忆块三真源（地理态 / 有效城市裁决 / 活体画像）——感知超时亦由档内真值兜底（此时不查 IP ⇒ 分支 A/C）
+  const _e1641GeoNow = _e164 ? (_e164Sense ? _e164Sense.geo : _e164.g1.e1641ReadGeo(auth.plans)) : null;
+  const _e1641Eff = _e164 ? (_e164Sense ? _e164Sense.eff : _e164.g1.e1641EffectiveCity(_e1641GeoNow, Date.now(), '')) : null;
+  const _e1641Profile = _e164 ? _e164.lp.e1641ReadProfile(auth.plans) : null;
+  const _e1641IpEn = (lang === 'zh' && _e164Sense && _e164Sense.tier === 'ip' && /^[\x00-\x7F]{3,40}$/.test(String(_e164Sense.ipRaw || ''))) ? String(_e164Sense.ipRaw) : '';
   // 🏆 E109-刀一：当次付费报告塔罗优先绑定——合法 reportTarot（服务端查表
   //    fail-closed）作为 prompt 第四层唯一塔罗真值（新盘「恋人」直接贯通）；
   //    缺省/非法 ⇒ 回退 E107 主人本命核（守无报告会话的既有体验）。
@@ -24287,6 +24368,22 @@ app.post('/api/familiar/chat', async (req, res) => {
           return '';
         }
       })()
+  // 🆕 E164.1（主公军令 2026-12-07 定稿）：SOUL OS 睿智内核 × 角色四维声纹卡 × 活体记忆——物理置顶
+  //    （权重：① 底色＋角色 ＞ ② 记忆 ＞ ③ 环境/星象 ＞ ④ 工具规则；Gemini 主通道与 DeepSeek 兜底共用同一文本）。
+  const _e1641Head = _e164 ? (function () {
+    try {
+      const _w = _e164.wp;
+      return _w.buildWisdomHead(lang, mode) + '\n\n' + _w.buildMemoryBlock(lang, {
+        geo: _e1641GeoNow, eff: _e1641Eff, profile: _e1641Profile, now: Date.now(),
+        ipRaw: _e164Sense ? _e164Sense.ipRaw : '',
+        toneBand: _e164.lp.e1641ToneBand(_e1641Profile && _e1641Profile.tone),
+      });
+    } catch (e1641) {
+      console.warn('[E164.1] head block failed:', e1641 && e1641.message);
+      return '';
+    }
+  })() : '';
+  const systemTextOut = _e1641Head ? `${_e1641Head}\n\n${systemText}` : systemText;
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；
   //    user_profiles.display_name 列就绪即插即生效，列缺失/网络失败 ⇒ 静默跳过）
   if (_e118Name && auth.userId) {
@@ -24349,7 +24446,10 @@ app.post('/api/familiar/chat', async (req, res) => {
       _e163Acc += t;
       if (!_e163Violated && _e163Acc.length >= 24) {
         const _e163Hits = _e163.detectBannedCliche(_e163Acc, lang);
-        const _e163Drift = _e163Hits.length ? 'cliche' : _e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []);
+        const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];
+        // 🆕 E164.1：zh 仅 IP 分支——英文 IP 地名不得原样夹进简体回复（须写成简体标准地名）
+        if (_e1641IpEn && _e163Acc.includes(_e1641IpEn)) _e1641Hits.push(_e1641IpEn);
+        const _e163Drift = _e163Hits.length ? 'cliche' : (_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []) || (_e1641Hits.length ? 'e1641-cs' : ''));
         if (_e163Drift) {
           _e163Violated = true;
           _e163Kind = String(_e163Drift);
@@ -24400,7 +24500,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     // 🆕 E142.1-刀三：续写路径统一走 emitDelta（品牌清洗出流口全覆盖）
     const delta = (t) => onDelta(t); // 🆕 E164：续写路径同走协议过滤器
     const cont = await fetchFamiliarChatGeminiOnce({
-      systemText,
+      systemText: systemTextOut,
       model: _e162Mdl,
       messages: [...messages, { role: 'assistant', content: partial }, { role: 'user', content: hint }],
       signal: ctrl.signal,
@@ -24454,7 +24554,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     })}\n\n`);
     try {
       text = await streamFamiliarChatGemini({
-        systemText, messages, signal: ctrl.signal,
+        systemText: systemTextOut, messages, signal: ctrl.signal,
         onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
       });
     } catch (e1) {
@@ -24465,6 +24565,8 @@ app.post('/api/familiar/chat', async (req, res) => {
         const _e1421IsNameVio = _e1421NameViolated && !pronViolated && !_e163Violated;
         // 🆕 E163：套话/语种偏移违规优先于唤名违规（代词违规仍最高）
         const _e163IsVio = _e163Violated && !pronViolated && !_e1421NameViolated;
+        // 🆕 E164.1：zh 仅 IP 分支英文地名违规 ⇒ 重试注入「地名转写」纠偏（而非泛化套话纠偏）
+        const _e1641CityVio = _e163IsVio && _e163Kind === 'e1641-cs' && !!_e1641IpEn && _e163Acc.includes(_e1641IpEn);
         pronRetried = true;
         _e1421NameRetried = true;
         pronViolated = false;
@@ -24479,12 +24581,12 @@ app.post('/api/familiar/chat', async (req, res) => {
         text = '';
         try {
           text = await streamFamiliarChatGemini({
-            systemText,
-            messages: [...messages, { role: 'user', content: _e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115)) }],
+            systemText: systemTextOut,
+            messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
             signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
-          model = 'gemini-3.5-flash:' + (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry'));
+          model = 'gemini-3.5-flash:' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry')));
         } catch (e2) {
           // 重试失败：不掩盖主链路（text 为空 ⇒ 走既有 EMPTY_COMPLETION 收口）
           if (!ctrl.signal.aborted) console.warn('[E115/E142.1] 违规重试失败:', e2 && e2.message);
@@ -24503,7 +24605,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         console.warn('[E66] gemini 流式失败，改非流式兜底:', e1 && e1.message);
         try {
           text = await fetchFamiliarChatGeminiOnce({
-            systemText, messages, signal: ctrl.signal,
+            systemText: systemTextOut, messages, signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
           model = 'gemini-3.5-flash:once';
@@ -24513,7 +24615,7 @@ app.post('/api/familiar/chat', async (req, res) => {
           model = 'deepseek-chat';
           try { res.write(`data: ${JSON.stringify({ meta: { ip, name, model, fallback: true } })}\n\n`); } catch { /* noop */ }
           text = await streamFamiliarChatDeepSeek({
-            systemText, messages, signal: ctrl.signal,
+            systemText: systemTextOut, messages, signal: ctrl.signal,
             onDelta, // 🆕 E164：DeepSeek 兜底同走协议过滤器（双轨一致）
           });
         }
@@ -24543,6 +24645,15 @@ app.post('/api/familiar/chat', async (req, res) => {
       try {
         const _e163DirName = (truth.fortune && truth.fortune.direction && truth.fortune.direction.name) || null;
         const _e163Healed = _e163.healFinalText(text, { lang, dirName: _e163DirName });
+        // 🆕 E164.1：客服腔/导游腔禁词整句剔除（E163 自愈之后；全部命中 ⇒ 原文透传）
+        if (_e164 && _e164.wp) {
+          const _e1641Stripped = _e164.wp.e1641StripBanned(_e163Healed.text, lang, _e1641IpEn ? [_e1641IpEn] : []);
+          if (_e1641Stripped !== _e163Healed.text) {
+            console.log(`[E164.1] final strip customer-service cliches lang=${lang} len=${_e163Healed.text.length}->${_e1641Stripped.length}`);
+            _e163Healed.text = _e1641Stripped;
+            _e163Healed.changed = true;
+          }
+        }
         if (_e163Healed.changed) {
           console.log(`[E163] final heal lang=${lang} len=${text.length}->${_e163Healed.text.length} cliches=${_e163Healed.hits.length}`);
           if (_e163Healed.text) {
@@ -24586,13 +24697,35 @@ app.post('/api/familiar/chat', async (req, res) => {
           lang, proto: _e164Proto, assistantText: text,
         });
         const _e164Intent = _e164.e164MergeIntent(_e164IntentPre, _e164Proto);
-        const _e164CityOut = (_e164Sense && _e164Sense.stated) || (_e164Proto && _e164Proto.city) || null;
+        const _e164CityOut = (_e1641Eff && _e1641Eff.city) || (_e164Proto && _e164Proto.city) || null;
         _e164Done = { intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut };
         console.log(`[E164] intent=${_e164Intent} stage=${_e164Stage.stage} routes=${_e164Stage.routes.length} books=${_e164Stage.roadbooks.length} city=${_e164CityOut || 'n/a'} proto=${_e164Proto ? 1 : 0}`);
-        // 用户亲口告知城市 ⇒ 持久化至既有 paid_plans.companion_city（现有字段，零表结构变更；fire-and-forget）
-        if (_e164CityOut && auth.userId) {
-          const _e164CitySave = String(_e164CityOut).slice(0, 40);
-          setImmediate(() => { patchWealthPlans(auth.userId, { companion_city: _e164CitySave }).catch(() => { /* fail-soft */ }); });
+        // 🔴 后继化（E164.1）：城市持久化已前移至 _e164ResolveSense（双层地理态 companion_geo ＋ companion_city 镜像）
+        // 🆕 E164.1：模型回传城市（协议 city）且本轮无亲口表述 ⇒ 仅作临时停留落档（绝不写常驻城）
+        if (_e164Proto && _e164Proto.city && !(_e164Sense && _e164Sense.stated) && _e1641GeoNow && auth.userId) {
+          try {
+            const _pc = String(_e164Proto.city).trim().slice(0, 40);
+            if (_pc && _pc !== _e1641GeoNow.home_city && !(_e1641GeoNow.stay && _e1641GeoNow.stay.city === _pc)) {
+              const _pg = _e164.g1.e1641ApplyStatement(_e1641GeoNow, { stay: _pc }, Date.now());
+              setImmediate(() => { patchWealthPlans(auth.userId, { companion_geo: _e164.g1.e1641GeoPayload(_pg.geo) }).catch(() => { /* fail-soft */ }); });
+            }
+          } catch { /* fail-soft */ }
+        }
+        // 🆕 E164.1（主公军令 2026-12-07 定稿）：活体画像三层蒸馏（偏好/雷点/大事 ＋ 沟通风格滑动均值）——
+        //    纯函数同步极快；PATCH 仅在内容变化时 fire-and-forget 落盘（paid_plans.companion_profile，零表结构变更）。
+        if (_e164.lp && auth.userId) {
+          try {
+            const _lp = _e164.lp;
+            const _p0 = _lp.e1641ReadProfile(auth.plans);
+            const _pb = _lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now());
+            const _pd = _lp.e1641Distill([...messages, { role: 'assistant', content: text }], _pb.changed ? _pb.profile : _p0, lang, Date.now());
+            if (_pd.changed || _pb.changed) {
+              const _uid = auth.userId;
+              const _pay = _lp.e1641ProfilePayload(_pd.profile);
+              console.log(`[E164.1] profile save prefs=${_pd.profile.prefs.length} avoid=${_pd.profile.avoid.length} events=${_pd.profile.events.length} turns=${_pd.profile.tone.n}`);
+              setImmediate(() => { patchWealthPlans(_uid, { companion_profile: _pay }).catch(() => { /* fail-soft */ }); });
+            }
+          } catch { /* fail-closed */ }
         }
       } catch (e164) { console.warn('[E164] done settle failed:', e164 && e164.message); }
     }

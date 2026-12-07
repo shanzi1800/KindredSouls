@@ -151,8 +151,8 @@ test('E142-锁2b（🆕 E142.1 重写）冗余胶囊清除锁：姻缘胶囊退�
   assert.ok(!sheetCode.includes('topicPillLabel'), 'ChatSheet 代码面严禁残留 topicPillLabel 调用');
   // ③ pills 恒恰两颗（chatQ1 财运＋chatQ3 指引——军令钦定保留对）
   // 🔴 后继化（E164 刀四，主公军令 2026-12-07）：pills 改「chatQ3 固定核心 ＋ 2 枚分时动态胶囊」
-  assert.ok(/const pills = \[t\('familiar\.chatQ3'\), \.\.\.e164DynamicPills\(circadianClock\.hour, lang\)\];/.test(SHEET),
-    'pills 须为 [chatQ3, ...e164DynamicPills]（E164 分时动态胶囊形态）');
+  assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(SHEET),
+    'pills 数组须恰两颗 [chatQ1, chatQ3]（E164.1 双核心纯专业入口）');
 });
 
 test('E142-锁2c 服务端 rk 归一化锚：REPORT_KIND 咬合修复（annual⇒yearly）', () => {
@@ -391,7 +391,8 @@ test('E142.1-锁C3 服务端三重熔断锚：IDENTITY 唤名铁律＋deltaGuard
   assert.ok(SERVER.includes('const _e1421Allowed = _e1421QuotaLeft > 0 ? 1 : 0;'), '流中守卫须按配额定上限');
   assert.ok(SERVER.includes('_e1421NameViolated = true;'), '超限须置违规位（弃流重试）');
   // 🆕 E163 后继化：E163 套话/语种偏移违规并入同一槽（e163-<kind>-retry 标签；name/pronoun 留痕不变）
-  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry'));"),
+  // 🔴 后继化（E164.1）：E164.1 英文地名纠偏标签并入同一槽（e1641-city-retry 居首；e163/name/pronoun 留痕不变）
+  assert.ok(SERVER.includes("model = 'gemini-3.5-flash:' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry')));"),
     '重试槽合并须留痕 name-retry/pronoun-retry（E163 三闸合并形）');
   // ③ done 帧权威计数回传（客户端向上同步）
   assert.ok(SERVER.includes('nameQuota: _e1421DoneQuota'), 'done 帧须随行 nameQuota');

@@ -1,0 +1,149 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 🌱 E164.1 LIVING PROFILE（主公军令 2026-12-07 定稿）：活体画像三层蒸馏（纯核·零 LLM·六语·同步极快）
+ *   ① 空间与现实状态（城市由 e1641GeoMemory 负责；此处只记近期大事 events）
+ *   ② 情绪与生活偏好（偏爱的放松方式 prefs 标签 ＋ 忌讳的雷点 avoid 原话短语）
+ *   ③ 沟通风格进化 tone_evolution（主人篇幅/提问率/感叹率的滑动均值 ⇒ 回复节奏越聊越贴合）
+ *   存储：既有 paid_plans.companion_profile（JSON，零表结构变更）；只在内容变化时落盘。
+ * 🔴 纪律：只记高置信形态；原始对话不出日志；坏形状 ⇒ 空画像；合并幂等。
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+export const E1641_PROFILE_CAP = Object.freeze({ prefs: 10, avoid: 6, events: 6 });
+
+/** 放松方式标签 ⇒ 六语关键词（宁窄勿宽） */
+const PREF_KW = {
+  hiking: { zh: '徒步|爬山|登山|远足', en: 'hik|trekk', fr: 'randonn', es: 'senderism|hik|trekk|caminata', th: 'เดินป่า|ปีนเขา|เดินเขา', vi: 'leo núi|đi bộ đường dài|trekking' },
+  fishing: { zh: '钓鱼|垂钓', en: 'fish', fr: 'pêche|peche', es: 'pesca', th: 'ตกปลา', vi: 'câu cá' },
+  reading: { zh: '看书|读书|阅读', en: 'read|book', fr: 'lis|lecture', es: 'le[íe]|libro', th: 'อ่านหนังสือ|อ่าน', vi: 'đọc sách|đọc' },
+  film: { zh: '电影|看剧|追剧', en: 'movie|film|series|show', fr: 'film|série|serie', es: 'película|pelicula|serie', th: 'ดูหนัง|หนัง|ซีรีส์', vi: 'phim|xem phim' },
+  coffee: { zh: '咖啡', en: 'coffee|café|cafe', fr: 'café|cafe', es: 'café|cafe', th: 'กาแฟ', vi: 'cà phê|ca phe' },
+  hot_spring: { zh: '温泉', en: 'hot spring|onsen', fr: 'source chaude|thermes', es: 'aguas termales|termas', th: 'น้ำพุร้อน|ออนเซ็น', vi: 'suối nước nóng|onsen' },
+  camping: { zh: '露营', en: 'camp', fr: 'camping|bivouac', es: 'camping|acampar', th: 'แคมป์|แคมป์ปิ้ง', vi: 'cắm trại' },
+  swimming: { zh: '游泳|游泳馆', en: 'swim', fr: 'natation|nager', es: 'nadar|natación|natacion', th: 'ว่ายน้ำ', vi: 'bơi' },
+  gym: { zh: '健身|撸铁|举铁', en: 'gym|workout|lift', fr: 'salle de sport|musculation', es: 'gimnasio|entrenar', th: 'ฟิตเนส|ยิม|ออกกำลังกาย', vi: 'gym|tập tạ|thể hình' },
+  running: { zh: '跑步|夜跑|晨跑', en: 'run|jog', fr: 'courir|course à pied', es: 'correr|trotar', th: 'วิ่ง', vi: 'chạy bộ' },
+  music: { zh: '听歌|音乐|吉他|钢琴|乐队|演唱会', en: 'music|guitar|piano|band|concert', fr: 'musique|guitare|piano|concert', es: 'música|musica|guitarra|piano|concierto', th: 'ดนตรี|กีตาร์|เปียโน|คอนเสิร์ต', vi: 'nhạc|guitar|đàn piano|buổi hòa nhạc' },
+  painting: { zh: '画画|水彩|油画|书法', en: 'paint|draw|sketch|calligraphy', fr: 'peindre|peinture|dessin', es: 'pintar|dibujo|acuarela', th: 'วาดภาพ|ระบายสี|เขียนพู่กัน', vi: 'vẽ| hội họa|hội họa' },
+  roadtrip: { zh: '自驾|兜风|骑行|骑车', en: 'road ?trip|driving|cycling|bike', fr: 'road ?trip|vélo|velo|balade en voiture', es: 'road ?trip|bici|ciclismo|conducir', th: 'ขับรถท่องเที่ยว|ปั่นจักรยาน', vi: 'đi phượt|đạp xe|lái xe đi chơi' },
+  cooking: { zh: '做饭|烹饪|烘焙|下厨', en: 'cook|baking', fr: 'cuisin|pâtiss|patiss', es: 'cocin|hornear', th: 'ทำอาหาร|อบขนม', vi: 'nấu ăn|làm bánh' },
+  yoga: { zh: '瑜伽|冥想|打坐', en: 'yoga|meditat', fr: 'yoga|méditation|meditation', es: 'yoga|meditación|meditacion', th: 'โยคะ|สมาธิ|นั่งสมาธิ', vi: 'yoga|thiền' },
+};
+export const E1641_PREF_KEYS = Object.freeze(Object.keys(PREF_KW));
+
+/** 近期大事关键词（命中 ⇒ 记一句原话摘要，≤40 字） */
+const EVENT_KW = {
+  zh: '出差|面试|搬家|考试|生日|结婚|手术|答辩|述职|汇报|旅行|旅游|领证|入职|离职',
+  en: 'interview|moving|moved|exam|birthday|wedding|surgery|business trip|presentation|resign|new job',
+  fr: 'entretien|déménagement|demenagement|examen|anniversaire|mariage|opération|operation|voyage|nouveau travail',
+  es: 'entrevista|mudanza|examen|cumpleaños|cumpleanos|boda|operación|operacion|viaje|nuevo trabajo',
+  th: 'สัมภาษณ์|สอบ|ย้ายบ้าน|วันเกิด|แต่งงาน|ผ่าตัด|เดินทาง|ประชุม|งานใหม่',
+  vi: 'phỏng vấn|chuyển nhà|kỳ thi|sinh nhật|cưới|phẫu thuật|công tác|thuyết trình|nghỉ việc|công việc mới',
+};
+
+const AVOID_RE = {
+  zh: /(?:不喜欢|不爱|讨厌|别再|别提|别跟我提|受不了|忌讳|别劝我|不要|最烦)([^，。！？,.!?;；\s]{1,14})/g,
+  en: /(?:I (?:hate|dislike|can't stand|really don't like)|stop (?:telling|asking|recommending)|don't (?:mention|bring up)|allergic to)\s+([^,.!?;]{1,40})/gi,
+  fr: /(?:je déteste|je n'aime pas|je ne supporte pas|ne me parle plus de|arrête de me dire|je suis allergique)\s+([^,.!?;]{1,40})/gi,
+  es: /(?:odio|no me gusta|no soporto|no me hables de|deja de decirme|soy alérgic[oa] a|soy alergic[oa] a)\s+([^,.!?;]{1,40})/gi,
+  th: /(?:ไม่ชอบ|เกลียด|เบื่อ|หยุดพูดถึง|แพ้)([^.!?]{1,30})/g,
+  vi: /(?:tôi ghét|tôi không thích|không thích|đừng nhắc|đừng bảo tôi|tôi bị dị ứng|không chịu nổi)\s+([^,.!?;]{1,40})/gi,
+};
+
+const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** 读既有 paid_plans.companion_profile ⇒ 形状守卫后的画像 */
+export function e1641ReadProfile(plans) {
+  const p = plans && typeof plans === 'object' && plans.companion_profile && typeof plans.companion_profile === 'object' ? plans.companion_profile : {};
+  const arr = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === 'string' && v).map((v) => clip(v, 60)) : []);
+  const t = p.tone && typeof p.tone === 'object' ? p.tone : {};
+  const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+  return {
+    prefs: arr(p.prefs).filter((k) => PREF_KW[k]).slice(0, E1641_PROFILE_CAP.prefs),
+    avoid: arr(p.avoid).slice(0, E1641_PROFILE_CAP.avoid),
+    events: arr(p.events).slice(0, E1641_PROFILE_CAP.events),
+    tone: { n: Math.floor(num(t.n)), avg_chars: num(t.avg_chars), q_rate: num(t.q_rate), ex_rate: num(t.ex_rate) },
+    updated_at: num(p.updated_at),
+  };
+}
+
+/** 滑动均值合并（主人侧风格统计） */
+function mergeTone(prev, add) {
+  const n = prev.n + add.n;
+  if (!n) return { n: 0, avg_chars: 0, q_rate: 0, ex_rate: 0 };
+  const w = (k) => (prev[k] * prev.n + add[k] * add.n) / n;
+  return { n, avg_chars: w('avg_chars'), q_rate: w('q_rate'), ex_rate: w('ex_rate') };
+}
+
+function toneOf(users) {
+  const n = users.length;
+  if (!n) return { n: 0, avg_chars: 0, q_rate: 0, ex_rate: 0 };
+  let chars = 0, q = 0, ex = 0;
+  for (const u of users) { chars += u.length; if (/[?？]/.test(u)) q += 1; if (/[!！]/.test(u)) ex += 1; }
+  return { n, avg_chars: chars / n, q_rate: q / n, ex_rate: ex / n };
+}
+
+/**
+ * 一轮（或一段历史）蒸馏：只看 user 侧发言。
+ * @param {Array<{role:string, content:string}>} messages
+ * @param {ReturnType<e1641ReadProfile>} prev
+ */
+export function e1641Distill(messages, prev, lang, now) {
+  const l = ['zh', 'en', 'fr', 'es', 'th', 'vi'].includes(lang) ? lang : 'en';
+  const base = e1641ReadProfile({ companion_profile: prev });
+  const users = (Array.isArray(messages) ? messages : [])
+    .filter((m) => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim())
+    .slice(-E1641_PROFILE_CAP.events * 10)
+    .map((m) => m.content.trim());
+  if (!users.length) return { profile: base, changed: false };
+  const prefs = base.prefs.slice();
+  const avoid = base.avoid.slice();
+  const events = base.events.slice();
+  for (const u of users) {
+    for (const [k, kw] of Object.entries(PREF_KW)) {
+      if (!prefs.includes(k) && new RegExp(kw[l], 'i').test(u)) prefs.push(k);
+    }
+    const m = new RegExp(AVOID_RE[l].source, 'i').exec(u); // 带 g 标志的 match 不回捕获组 ⇒ 重建无 g 执行器
+    if (m) { const v = clip(String(m[1] || '').replace(/^(?:跟我|和你|给你|向您|向你们)?(?:提|说|讲|劝|建议|提起|再提|再说起?)+/, '').replace(/(?:了|啦|呢)$/, ''), 16); if (v.length >= 1) { const i = avoid.indexOf(v); if (i !== -1) avoid.splice(i, 1); avoid.unshift(v); } }
+    if (new RegExp(EVENT_KW[l], 'i').test(u)) {
+      const v = clip(u.replace(/[，。！？,.!?;；\n].*$/g, '') || u, 40);
+      if (!events.includes(v)) { events.unshift(v); }
+    }
+  }
+  const out = {
+    prefs: prefs.slice(0, E1641_PROFILE_CAP.prefs),
+    avoid: avoid.slice(0, E1641_PROFILE_CAP.avoid),
+    events: events.slice(0, E1641_PROFILE_CAP.events),
+    tone: mergeTone(base.tone, toneOf(users)),
+    updated_at: now,
+  };
+  // 落盘节流：列表任一变化即写；风格滑动均值每累积 8 轮才写一次（避免逐轮 PATCH）
+  const listsChanged = ['prefs', 'avoid', 'events'].some((k) => JSON.stringify(out[k]) !== JSON.stringify(base[k]));
+  const toneStep = Math.floor(out.tone.n / 8) > Math.floor(base.tone.n / 8) || (base.tone.n === 0 && out.tone.n > 0);
+  const changed = listsChanged || toneStep;
+  return { profile: out, changed };
+}
+
+/** 老对话静默回扫：画像为空且有历史 ⇒ 最近 50 条 user 发言补提偏好/雷点/大事（城市由 e1641BackfillGeo 负责） */
+export function e1641BackfillProfile(history, prev, lang, now) {
+  const base = e1641ReadProfile({ companion_profile: prev });
+  if (base.prefs.length || base.avoid.length || !Array.isArray(history) || history.length < 2) return { profile: base, changed: false };
+  return e1641Distill(history.slice(-50), base, lang, now);
+}
+
+/** 持久化形状（仅存有值字段；tone 无样本 ⇒ 不写） */
+export function e1641ProfilePayload(p) {
+  const out = { updated_at: p.updated_at };
+  if (p.prefs.length) out.prefs = p.prefs;
+  if (p.avoid.length) out.avoid = p.avoid;
+  if (p.events.length) out.events = p.events;
+  if (p.tone.n > 0) out.tone = { n: p.tone.n, avg_chars: Math.round(p.tone.avg_chars * 10) / 10, q_rate: Math.round(p.tone.q_rate * 100) / 100, ex_rate: Math.round(p.tone.ex_rate * 100) / 100 };
+  return out;
+}
+
+/** 沟通风格档位（供提示词渲染）：short | mid | long */
+export function e1641ToneBand(tone) {
+  const t = tone && Number(tone.n) > 0 ? tone : null;
+  if (!t) return '';
+  if (t.avg_chars < 15) return 'short';
+  if (t.avg_chars <= 60) return 'mid';
+  return 'long';
+}
