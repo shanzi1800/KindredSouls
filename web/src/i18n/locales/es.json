@@ -140,7 +140,11 @@
     "helloWealthYearly": "Ya desplegué todo el mapa de riqueza de tu año... el vaivén de las cuatro estaciones se ve clarísimo, y en mitad del año brilla una oportunidad de quiebre única. ¿Lo recorremos estación por estación, sin prisa?",
     "helloDaily": "¡Un nuevo día, y los astros volvieron a girar para ti! Acabo de desplegar el mapa del cielo de hoy y de calibrar tus coordenadas y tu estado de ánimo. Ahora mismo, ¿prefieres primero hablar de cómo te sientes, o escuchar una nota suave de las estrellas?",
     "starTooltip": "Estrellas de Resonancia: canjeables por atuendos exclusivos de tu Bestia Alma en la versión 2.0",
-    "alignRhythm": "El ritmo de hoy favorece la claridad: enfócate en lo esencial."
+    "alignRhythm": "El ritmo de hoy favorece la claridad: enfócate en lo esencial.",
+    "ritual_solar_card_cta": "Revelar Carta de Retorno Solar",
+    "solar_card_title": "Retorno Solar · Carta Dorada",
+    "ritual_bond_toast": "+15 Vínculo Estelar",
+    "ritual_replay_aria": "Repetir destello estelar"
   },
   "wellness_rx_title": "✦ Remedio Astral de Estación ✦",
   "rx_functional_food": "Elixir Botánico y Nutrición",

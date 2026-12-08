@@ -470,6 +470,9 @@ export function e164ValidateProto(raw) {
   if (books.length) out.roadbooks = books.slice(0, 2);
   const city = String(raw.city == null ? '' : raw.city).trim().slice(0, 40);
   if (city) out.city = city;
+  // 🆕 E165：太阳回归签卡流年定调语（仅 solar_return 仪式轮由提示词要求输出）
+  const solar = (typeof raw.solar_line === 'string' ? raw.solar_line : '').replace(/[\n\r⟪⟫]/g, ' ').trim().slice(0, 120);
+  if (solar) out.solar_line = solar;
   return Object.keys(out).length ? out : null;
 }
 

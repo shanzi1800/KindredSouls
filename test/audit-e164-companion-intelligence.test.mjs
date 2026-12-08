@@ -7,7 +7,7 @@
  *   刀三  意图分流（practical_daily 隐藏「已接住你的今日心绪」徽章；emotional_support 才展示）
  *   刀四  六语分时段动态胶囊（军令字典逐字）＋ 胶囊栏单行横滚
  *   协议  ⟪KS164:{json}⟫ 回复尾协议流中剥离（跨分片 / 坏 JSON / 未闭合）
- *   链位  本闸门入编（全链 133 段；e164 位于 audit-e1635 后、audit-e40 前）
+ *   链位  本闸门入编（全链 133 段；e164 位于 audit-e1635 后、audit-e40 前）——🔴 后继化（E165 入编）：全链 134 段，e164 居 e165 前
  * ═══════════════════════════════════════════════════════════════════════════
  */
 import test from 'node:test';
@@ -329,12 +329,13 @@ test('E164-13 前端接线：纯双核心胶囊（E164.1 撤回分时段生活�
 
 test('E164-14 链位自保：入编于 audit-e1635-locale-lock 后、audit-e40-compat 前（e40 恒 len-2；全链 133 段）', () => {
   const segs = PKG.scripts['test:astro'].split('&&').map((x) => x.trim()).filter(Boolean);
-  assert.equal(segs.length, 133, `链总段数须为 133（E164 入编后 132→133；实为 ${segs.length}）`);
+  assert.equal(segs.length, 134, `链总段数须为 133（E164 入编后 132→133；实为 ${segs.length}）`);   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const i1635 = segs.findIndex((s) => s.includes('audit-e1635-locale-lock'));
   const i164 = segs.findIndex((s) => s.includes('audit-e164-companion-intelligence'));
   const i40 = segs.findIndex((s) => s.includes('audit-e40-compat-synastry'));
   assert.ok(i1635 >= 0 && i164 === i1635 + 1, 'e164 须紧随 e1635');
-  assert.ok(i40 === i164 + 1, 'audit-e40 须紧随 e164（e40 恒 len-2）');
+  const i165 = segs.findIndex((s) => s.includes('audit-e165-ritual-engine')); // 🔴 后继化（E165 入编）：e165 紧随 e164
+  assert.ok(i165 === i164 + 1 && i40 === i165 + 1, 'e165 须紧随 e164、audit-e40 须紧随 e165（e40 恒 len-2）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry') && segs[segs.length - 1].startsWith('python3 '), '链尾形制不变');
 });
 
@@ -470,7 +471,9 @@ test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源�
   const epIdx2 = SERVER.indexOf("app.post('/api/familiar/chat'");
   const ep2 = SERVER.slice(epIdx2, epIdx2 + 62000);
   assert.ok(ep2.indexOf('_w.buildWisdomHead(lang, mode)') < ep2.indexOf('const systemTextOut =') && ep2.includes('const systemTextOut = _e1641Head ? `${_e1641Head}\\n\\n${systemText}` : systemText;'), '睿智内核＋角色声纹卡＋活体记忆物理置顶');
-  assert.equal(count(ep2, 'systemText: systemTextOut,'), 5, 'Gemini 主链/续写/兜底/重试五处共用置顶文本（双通道一致）');
+  // 🔴 后继化（E165）：五处流调用改吃 _e165System（＝systemTextOut 或叠加仪式祝福头/回应纪律；E165 闸门守备其构造）
+  assert.equal(count(ep2, 'systemText: _e165System,'), 5, 'Gemini 主链/续写/兜底/重试五处共用置顶文本（双通道一致）');
+  assert.equal(count(ep2, 'systemText: systemTextOut,'), 0, 'E165：流调用统一经 _e165System（零旁路）');
   assert.equal(count(ep2, 'systemText,'), 0, '零旁路（12-07 真页血训：简写属性改名曾致系统提示词传空 ⇒ 必须显式 systemText: systemTextOut）');
   assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });"), '仅分支 B 才解析 IP（分支 A 彻底屏蔽代理）');
   assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试');

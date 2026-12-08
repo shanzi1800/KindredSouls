@@ -140,7 +140,7 @@ describe('V448 i18n Key 门禁', () => {
     // 🆕 E153-刀三（军令 2026-11-24）: 悬浮卡节奏行单源 familiar.alignRhythm 入列
     //   （六语同步新增，键集合全等不变；luckLead/chatCta 值换血零键数增减）
     // 141 → 142
-    assert.strictEqual(p.total, 142, 'E153 悬浮卡节奏行键入列后基准键数应为 142');
+    assert.strictEqual(p.total, 146, 'E165 仪式引擎四键入列后基准键数应为 146');   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：142→146（familiar.ritual_solar_card_cta / solar_card_title / ritual_bond_toast / ritual_replay_aria）
   });
 
   test('⑥ 死键已彻底清除（防回流）', () => {

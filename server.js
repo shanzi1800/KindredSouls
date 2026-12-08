@@ -23479,6 +23479,56 @@ let _e164WxPbMod = null;
 let _e1641GeoMod = null;
 let _e1641LpMod = null;
 let _e1641WpMod = null;
+// 🆕 E165（主公军令 2026-12-08）：全球六语节日与太阳回归仪式引擎纯核（核缺席 ⇒ 零破坏）
+let _e165Mod = null;
+async function _e165Core() {
+  try {
+    if (!_e165Mod) _e165Mod = await import('./web/src/lib/e165RitualCalendar.mjs');
+    return _e165Mod;
+  } catch {
+    return null;
+  }
+}
+/** 地理编码国别名 → ISO2（Open-Meteo country_code 缺席时兜底；en/zh 常用国名） */
+const E165_COUNTRY_NAMES = Object.freeze({
+  'china': 'CN', '中国': 'CN', 'united states': 'US', 'usa': 'US', '美国': 'US', 'united kingdom': 'GB', '英国': 'GB',
+  'france': 'FR', '法国': 'FR', 'spain': 'ES', 'españa': 'ES', '西班牙': 'ES', 'thailand': 'TH', '泰国': 'TH', 'vietnam': 'VN', '越南': 'VN',
+  'canada': 'CA', '加拿大': 'CA', 'australia': 'AU', '澳大利亚': 'AU', 'mexico': 'MX', 'méxico': 'MX', '墨西哥': 'MX',
+  'singapore': 'SG', '新加坡': 'SG', 'japan': 'JP', '日本': 'JP', 'germany': 'DE', '德国': 'DE', 'italy': 'IT', '意大利': 'IT',
+  'new zealand': 'NZ', '新西兰': 'NZ', 'south korea': 'KR', '韩国': 'KR', 'malaysia': 'MY', '马来西亚': 'MY', 'indonesia': 'ID', '印度尼西亚': 'ID',
+});
+/** 已知都会离线归属兜底（地理编码缺席/超时；[国别, IANA 时区, 纬度]）——仅供判定当地日期/半球/国别节日，不参与任何城市推荐 */
+const E165_CITY_FALLBACK = Object.freeze({
+  '上海': ['CN', 'Asia/Shanghai', 31.23], 'shanghai': ['CN', 'Asia/Shanghai', 31.23], '北京': ['CN', 'Asia/Shanghai', 39.9], 'beijing': ['CN', 'Asia/Shanghai', 39.9],
+  '成都': ['CN', 'Asia/Shanghai', 30.57], 'chengdu': ['CN', 'Asia/Shanghai', 30.57], '杭州': ['CN', 'Asia/Shanghai', 30.27], 'hangzhou': ['CN', 'Asia/Shanghai', 30.27],
+  '深圳': ['CN', 'Asia/Shanghai', 22.54], 'shenzhen': ['CN', 'Asia/Shanghai', 22.54], '广州': ['CN', 'Asia/Shanghai', 23.13], 'guangzhou': ['CN', 'Asia/Shanghai', 23.13],
+  '香港': ['HK', 'Asia/Hong_Kong', 22.32], 'hong kong': ['HK', 'Asia/Hong_Kong', 22.32], '台北': ['TW', 'Asia/Taipei', 25.03], 'taipei': ['TW', 'Asia/Taipei', 25.03],
+  '伦敦': ['GB', 'Europe/London', 51.51], 'london': ['GB', 'Europe/London', 51.51], '纽约': ['US', 'America/New_York', 40.71], 'new york': ['US', 'America/New_York', 40.71],
+  '旧金山': ['US', 'America/Los_Angeles', 37.77], 'san francisco': ['US', 'America/Los_Angeles', 37.77], 'san josé': ['US', 'America/Los_Angeles', 37.34], 'san jose': ['US', 'America/Los_Angeles', 37.34],
+  '巴黎': ['FR', 'Europe/Paris', 48.86], 'paris': ['FR', 'Europe/Paris', 48.86], '马德里': ['ES', 'Europe/Madrid', 40.42], 'madrid': ['ES', 'Europe/Madrid', 40.42],
+  '曼谷': ['TH', 'Asia/Bangkok', 13.76], 'bangkok': ['TH', 'Asia/Bangkok', 13.76], '河内': ['VN', 'Asia/Ho_Chi_Minh', 21.03], 'hanoi': ['VN', 'Asia/Ho_Chi_Minh', 21.03],
+  '胡志明市': ['VN', 'Asia/Ho_Chi_Minh', 10.82], 'ho chi minh city': ['VN', 'Asia/Ho_Chi_Minh', 10.82], '悉尼': ['AU', 'Australia/Sydney', -33.87], 'sydney': ['AU', 'Australia/Sydney', -33.87],
+  '墨尔本': ['AU', 'Australia/Melbourne', -37.81], 'melbourne': ['AU', 'Australia/Melbourne', -37.81], '多伦多': ['CA', 'America/Toronto', 43.65], 'toronto': ['CA', 'America/Toronto', 43.65],
+  '新加坡': ['SG', 'Asia/Singapore', 1.35], 'singapore': ['SG', 'Asia/Singapore', 1.35], '东京': ['JP', 'Asia/Tokyo', 35.68], 'tokyo': ['JP', 'Asia/Tokyo', 35.68],
+  '墨西哥城': ['MX', 'America/Mexico_City', 19.43], 'mexico city': ['MX', 'America/Mexico_City', 19.43], '奥克兰': ['NZ', 'Pacific/Auckland', -36.85], 'auckland': ['NZ', 'Pacific/Auckland', -36.85],
+});
+/** 仪式地理归属：stay meta ＞ home meta ＞ 本轮 IP 地理 ＞ 已知城市字典 ＞ 客户端时区偏移兜底 */
+function _e165PlaceOf(plans, sense, body) {
+  const g = plans && typeof plans === 'object' && plans.companion_geo && typeof plans.companion_geo === 'object' ? plans.companion_geo : {};
+  const tier = sense && sense.tier;
+  const meta = tier === 'stay' ? (g.stay && g.stay.meta) : (tier === 'home' ? g.home_meta : null);
+  const city = String((sense && sense.city) || '').trim();
+  const fb = E165_CITY_FALLBACK[city.toLowerCase()] || null;
+  const ip = (sense && sense.branch === 'B' && sense.ipGeo) || null;
+  const src = meta || ip || fb || {};
+  const clientOff = body && Number.isFinite(Number(body.tzOffsetMin)) ? Number(body.tzOffsetMin) : NaN;
+  return {
+    country: String(src.countryCode || src.country || (fb ? fb[0] : '') || '').toUpperCase().slice(0, 2),
+    tz: String(src.timezone || src.tz || (fb ? fb[1] : '') || ''),
+    lat: Number.isFinite(Number(src.lat)) ? Number(src.lat) : (fb ? fb[2] : NaN),
+    tzOffsetMin: clientOff,
+  };
+}
 async function _e164Core() {
   try {
     if (!_e164Mod) {
@@ -23574,7 +23624,7 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     // 🆕 E164.1：同步段（读档/回扫/表述应用/返程清空/落档）已先行完成——网络段超时绝不丢失 stay/home 态
     const pre = preSync || _e1641ResolveGeoSync(core, auth, lastUserText, lang, history);
     const t0 = Date.now();
-    const geo = pre.geo;
+    let geo = pre.geo;
     const stated = pre.stated;
     // 分支判定先行：A（stay/home 命中）⇒ 绝不查询 IP；仅 B 才解析 IP
     let ipGeo = null;
@@ -23604,6 +23654,20 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
       else if (gc.name && !latinOnly(gc.name)) cityLabel = gc.name;
     }
     const wFinal = weather || ((Number.isFinite(lat) && Number.isFinite(lon)) ? await core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : null);
+    // 🆕 E165（主公军令 2026-12-08）：地理归属元数据（时区/纬度/国别）随双层记忆落档——仪式引擎据此判定当地日期/南北半球/国别节日
+    try {
+      if (gc && (eff.tier === 'stay' || eff.tier === 'home')) {
+        const _m = { tz: String(gc.timezone || ''), lat: gc.lat, country: String(gc.countryCode || E165_COUNTRY_NAMES[String(gc.country || '').toLowerCase()] || '').toUpperCase().slice(0, 2) };
+        const _cur = eff.tier === 'stay' ? (geo.stay && geo.stay.meta) : geo.home_meta;
+        if ((_m.tz || _m.country) && (!_cur || _cur.tz !== _m.tz || _cur.country !== _m.country)) {
+          geo = eff.tier === 'stay' ? { ...geo, stay: { ...geo.stay, meta: _m } } : { ...geo, home_meta: _m };
+          if (auth && auth.userId) {
+            const _uid = auth.userId; const _pg = geo;
+            setImmediate(() => { patchWealthPlans(_uid, { companion_geo: g1.e1641GeoPayload(_pg) }).catch(() => { /* fail-soft */ }); });
+          }
+        }
+      }
+    } catch { /* fail-soft */ }
     console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? gc.name : '-'} wx=${!!wFinal} label=${cityLabel}`);
     const uid = auth && auth.userId ? String(auth.userId) : '';
     let firstIpAnswer = false;
@@ -23614,7 +23678,7 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
         E164_IP_CONFIRMED.add(uid);
       }
     }
-    return { city: cityLabel, source: eff.tier, tier: eff.tier, branch: eff.branch, weather: wFinal, stated, firstIpAnswer, geo, eff, ipRaw };
+    return { city: cityLabel, source: eff.tier, tier: eff.tier, branch: eff.branch, weather: wFinal, stated, firstIpAnswer, geo, eff, ipRaw, ipGeo };
   } catch {
     return null;
   }
@@ -23987,6 +24051,63 @@ app.post('/api/familiar/chat', async (req, res) => {
     const _g = _e1641GeoSync;
     _e164Sense = { city: _g.eff.city, source: _g.eff.tier, tier: _g.eff.tier, branch: 'A', weather: null, stated: _g.stated, firstIpAnswer: false, geo: _g.geo, eff: _g.eff, ipRaw: '', timedOut: true };
     console.log(`[E164] sense net-timeout ⇒ geo-sync fallback city=${_g.eff.city} source=${_g.eff.tier}`);
+  }
+  // 🆕 E165（主公军令 2026-12-08）：全球六语节日与太阳回归仪式引擎——
+  //    同日冲突优先级：生日 ＞ 语种/国别专属节日 ＞ 跨年/二至日 ＞ SwissEph 满月/新月；国别按 stay＞home＞IP 归属；
+  //    开舱探针（body.ritualProbe）：本周期未绽放 ⇒ 注入仪式祝福头生成寄语并标记已绽放；无仪式/已绽放 ⇒ 零模型帧直回。
+  const _e165 = await _e165Core();
+  let _e165Ritual = null;
+  if (_e165) {
+    try {
+      _e165Ritual = _e165.e165ResolveRitual({
+        now: Date.now(), lang, place: _e165PlaceOf(auth.plans, _e164Sense, body),
+        birth: auth.userBirthDate || String((body.birth && body.birth.date) || '').slice(0, 10),
+      });
+    } catch (e165) { _e165Ritual = null; }
+  }
+  const _e165IsProbe = body.ritualProbe === true;
+  const _e165Seen = !!(_e165Ritual && _e165.e165RitualSeen(auth.plans, _e165Ritual.cycleKey));
+  if (_e165IsProbe && (!_e165Ritual || _e165Seen)) {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (res.flushHeaders) res.flushHeaders();
+    try { res.write(`data: ${JSON.stringify({ done: true, chars: 0, model: 'ritual-probe', ritual: null })}\n\n`); } catch { /* 客户端已断开 */ }
+    return res.end();
+  }
+  let _e165Bless = false; // 本轮＝仪式祝福生成
+  if (_e165Ritual && _e165IsProbe && !_e165Seen) {
+    _e165Bless = true;
+    // 末条用户消息替换为服务端本地化起势句（不信任客户端文本）
+    messages = [...messages.slice(0, -1), { role: 'user', content: _e165.e165RitualCue(lang) }];
+    const _st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now());
+    auth.plans = { ...(auth.plans || {}), companion_ritual: _st };
+    if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_ritual: _st }).catch(() => { /* fail-soft */ }); }); }
+    console.log(`[E165] ritual bless key=${_e165Ritual.key} cycle=${_e165Ritual.cycleKey} fx=${_e165Ritual.fx} hemi=${_e165Ritual.hemisphere}`);
+  }
+  // 语义感应（仅当日有仪式且非探针轮）：① 回赠祝福 ⇒ 默契 +15（user_id＋event_key＋year 幂等锁）② 心愿 ⇒ 静默封存进灵宠长期记忆
+  let _e165Echo = null;
+  let _e165Wish = null;
+  if (_e165Ritual && !_e165IsProbe) {
+    if (_e165.e165SenseBlessing(_e164LastUserText, lang)) {
+      const _c = _e165.e165ClaimEcho(auth.plans, _e165Ritual.cycleKey, Date.now());
+      if (_c.award) {
+        auth.plans = { ...(auth.plans || {}), companion_ritual: _c.state };
+        if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_ritual: _c.state }).catch(() => { /* fail-soft */ }); }); }
+      }
+      _e165Echo = { award: _c.award, bonus: _e165.E165_BOND_BONUS, key: _e165Ritual.key };
+      console.log(`[E165] blessing echo award=${_c.award} key=${_e165Ritual.key}`);
+    }
+    const _w = _e165.e165ExtractWish(_e164LastUserText, lang);
+    if (_w) {
+      const _pr = _e164.lp.e1641ReadProfile(auth.plans);
+      const _wishes = (_pr.wishes || []).filter((x) => x.text !== _w).concat([{ text: _w, date: new Date().toISOString().slice(0, 10), ritual: _e165Ritual.key }]).slice(-_e165.E165_WISH_CAP);
+      const _np = { ..._pr, wishes: _wishes };
+      auth.plans = { ...(auth.plans || {}), companion_profile: _e164.lp.e1641ProfilePayload(_np) };
+      if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_profile: _e164.lp.e1641ProfilePayload(_np) }).catch(() => { /* fail-soft */ }); }); }
+      _e165Wish = { stored: true, key: _e165Ritual.key };
+      console.log('[E165] wish sealed key=' + _e165Ritual.key);
+    }
   }
   if (_e164Sense) console.log(`[E164] sense city=${_e164Sense.city || 'UNKNOWN'} source=${_e164Sense.source || 'none'} branch=${_e164Sense.branch} wx=${!!_e164Sense.weather}`);
   // 🆕 E164.1：记忆块三真源（地理态 / 有效城市裁决 / 活体画像）——感知超时亦由档内真值兜底（此时不查 IP ⇒ 分支 A/C）
@@ -24384,6 +24505,17 @@ app.post('/api/familiar/chat', async (req, res) => {
     }
   })() : '';
   const systemTextOut = _e1641Head ? `${_e1641Head}\n\n${systemText}` : systemText;
+  // 🆕 E165：仪式祝福头（置于睿智内核之后、基础人设之前）／回礼·心愿回应纪律（后缀）——Gemini 主链与 DeepSeek 兜底共用同一文本
+  let _e165System = systemTextOut;
+  try {
+    if (_e165 && _e165Ritual && _e165Bless) {
+      const _sun = truth && truth.natal && truth.natal.sun && truth.natal.sun.sign ? String(truth.natal.sun.sign) : '';
+      _e165System = `${_e1641Head}\n\n${_e165.e165RitualHead(lang, _e165Ritual, { sun: _sun })}\n\n${systemText}`;
+    } else if (_e165 && (_e165Echo || _e165Wish)) {
+      const _e165Sfx = _e165.e165TurnSuffix(lang, { echo: !!_e165Echo, wish: _e165Wish ? _e165.e165ExtractWish(_e164LastUserText, lang) : '' });
+      if (_e165Sfx) _e165System = `${systemTextOut}\n\n${_e165Sfx}`;
+    }
+  } catch (e165s) { _e165System = systemTextOut; }
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；
   //    user_profiles.display_name 列就绪即插即生效，列缺失/网络失败 ⇒ 静默跳过）
   if (_e118Name && auth.userId) {
@@ -24500,7 +24632,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     // 🆕 E142.1-刀三：续写路径统一走 emitDelta（品牌清洗出流口全覆盖）
     const delta = (t) => onDelta(t); // 🆕 E164：续写路径同走协议过滤器
     const cont = await fetchFamiliarChatGeminiOnce({
-      systemText: systemTextOut,
+      systemText: _e165System,
       model: _e162Mdl,
       messages: [...messages, { role: 'assistant', content: partial }, { role: 'user', content: hint }],
       signal: ctrl.signal,
@@ -24554,7 +24686,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     })}\n\n`);
     try {
       text = await streamFamiliarChatGemini({
-        systemText: systemTextOut, messages, signal: ctrl.signal,
+        systemText: _e165System, messages, signal: ctrl.signal,
         onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
       });
     } catch (e1) {
@@ -24581,7 +24713,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         text = '';
         try {
           text = await streamFamiliarChatGemini({
-            systemText: systemTextOut,
+            systemText: _e165System,
             messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
             signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
@@ -24605,7 +24737,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         console.warn('[E66] gemini 流式失败，改非流式兜底:', e1 && e1.message);
         try {
           text = await fetchFamiliarChatGeminiOnce({
-            systemText: systemTextOut, messages, signal: ctrl.signal,
+            systemText: _e165System, messages, signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
           model = 'gemini-3.5-flash:once';
@@ -24615,7 +24747,7 @@ app.post('/api/familiar/chat', async (req, res) => {
           model = 'deepseek-chat';
           try { res.write(`data: ${JSON.stringify({ meta: { ip, name, model, fallback: true } })}\n\n`); } catch { /* noop */ }
           text = await streamFamiliarChatDeepSeek({
-            systemText: systemTextOut, messages, signal: ctrl.signal,
+            systemText: _e165System, messages, signal: ctrl.signal,
             onDelta, // 🆕 E164：DeepSeek 兜底同走协议过滤器（双轨一致）
           });
         }
@@ -24688,6 +24820,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     //    （done 帧 routes/roadbooks 为前端唯一真源：propose ⇒ 路书强制置空只出确认胶囊；
     //    commit ⇒ 路书严格匹配选中路线；city ⇒ 前端写 ks_active_city ＋ 服务端持久化 paid_plans.companion_city）。
     let _e164Done = {};
+    const _e165Done = {};
     if (_e164) {
       try {
         const _e164PrevAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
@@ -24699,6 +24832,13 @@ app.post('/api/familiar/chat', async (req, res) => {
         const _e164Intent = _e164.e164MergeIntent(_e164IntentPre, _e164Proto);
         const _e164CityOut = (_e1641Eff && _e1641Eff.city) || (_e164Proto && _e164Proto.city) || null;
         _e164Done = { intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut };
+        // 🆕 E165：仪式帧（祝福轮：ritual 元数据＋太阳回归签卡素材；回礼轮：ritualEcho；心愿轮：ritualWish）
+        if (_e165 && _e165Ritual && _e165Bless) {
+          _e165Done.ritual = { key: _e165Ritual.key, cycleKey: _e165Ritual.cycleKey, fx: _e165Ritual.fx, name: _e165Ritual.name, hemisphere: _e165Ritual.hemisphere,
+            sunSign: (truth && truth.natal && truth.natal.sun && truth.natal.sun.sign) || '', solarLine: String((_e164Proto && _e164Proto.solar_line) || '').slice(0, 120), year: new Date().getFullYear() };
+        }
+        if (_e165Echo) _e165Done.ritualEcho = { award: _e165Echo.award, bonus: _e165Echo.bonus, key: _e165Echo.key };
+        if (_e165Wish) _e165Done.ritualWish = { stored: true, key: _e165Wish.key };
         console.log(`[E164] intent=${_e164Intent} stage=${_e164Stage.stage} routes=${_e164Stage.routes.length} books=${_e164Stage.roadbooks.length} city=${_e164CityOut || 'n/a'} proto=${_e164Proto ? 1 : 0}`);
         // 🔴 后继化（E164.1）：城市持久化已前移至 _e164ResolveSense（双层地理态 companion_geo ＋ companion_city 镜像）
         // 🆕 E164.1：模型回传城市（协议 city）且本轮无亲口表述 ⇒ 仅作临时停留落档（绝不写常驻城）
@@ -24782,7 +24922,7 @@ app.post('/api/familiar/chat', async (req, res) => {
       if (!_e162C.ok) console.log('[E162] chat ledger commit skipped: ' + _e162C.reason);
     }
     finished = true;
-    res.write(`data: ${JSON.stringify({ done: true, chars: text.length, model, nameQuota: _e1421DoneQuota, chronicle: _e147ChronicleMeta, ..._e164Done, microAction: (_e149EmotionSignal ? { emotion_key: _e149EmotionSignal, action_summary: ((E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal] || {})[lang] || E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal].zh), created_date: new Date().toISOString().slice(0, 10) } : null) })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true, chars: text.length, model, nameQuota: _e1421DoneQuota, chronicle: _e147ChronicleMeta, ..._e164Done, ..._e165Done, microAction: (_e149EmotionSignal ? { emotion_key: _e149EmotionSignal, action_summary: ((E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal] || {})[lang] || E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal].zh), created_date: new Date().toISOString().slice(0, 10) } : null) })}\n\n`);
     // 🆕 E147-刀四（军令 2026-11-19）：年鉴双门槛持久化——setImmediate
     //  fire-and-forget（patchWealthPlans 读-合并-写；权益命中且锚缺失 ⇒ 懒
     //  回填 chronicle_anchor_at＝now；蒸馏轨迹写回 chronicle_sessions）。

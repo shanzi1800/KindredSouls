@@ -287,7 +287,7 @@ test('E126-S13 链位自保：e126 入编（e125 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 133, `军规链段数须为 95（E126 入编后 94→95；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(segs.length, 134, `军规链段数须为 95（E126 入编后 94→95；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const iE126 = segs.findIndex((s) => s.includes('audit-e126-geo-locale'));
   const iE125 = segs.findIndex((s) => s.includes('audit-e125-canvas-typography'));
   const iCompat = segs.findIndex((s) => s.includes('audit-e40-compat'));

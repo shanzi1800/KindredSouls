@@ -312,7 +312,7 @@ test('E139-09 i18n 六语 7 键：军令词表逐字比对＋键集合六语全�
   }
   // 139 基线（audit-i18n-keys ⑤ 断言须已刷）
   const gate = read('test/audit-i18n-keys.test.js');
-  assert.ok(gate.includes('assert.strictEqual(p.total, 142'), 'i18n 元闸门基准须 139（132＋7 军令键）');
+  assert.ok(gate.includes('assert.strictEqual(p.total, 146'), 'i18n 元闸门基准须 139（132＋7 军令键）');
 });
 
 /* ═══ E139-10 军规链段数自证（插链后 106→107）═══ */
@@ -320,7 +320,7 @@ test('E139-10 军规链段数：package.json test:astro 全链 107 段（e139 �
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 133, `军规链段数须 107（E139 入编后 106→107；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(segs.length, 134, `军规链段数须 107（E139 入编后 106→107；实 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const joined = segs.join(' && ');
   const iE138 = joined.indexOf('audit-e138-tester-vip-funnel-sandbox');
   const iE139 = joined.indexOf('audit-e139-astro-wealth-advisory');

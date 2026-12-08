@@ -38,6 +38,7 @@ const ZH = {
     prefs: (list) => `- 偏爱的放松方式：${list}。`,
     avoid: (list) => `- 雷点（主动避开，不主动提起）：${list}。`,
     events: (list) => `- 近期大事：${list}。`,
+    wishes: (list) => `- 寄存的心愿（来年今日可温柔问起是否如愿，平时不主动翻旧账）：${list}。`,
     tone: { short: '- 风格进化：主人说话简短 ⇒ 回复更短更干脆（1–2 句）。', mid: '- 风格进化：主人篇幅适中 ⇒ 2–3 句，留白。', long: '- 风格进化：主人爱展开 ⇒ 可展开到 3–4 句，仍不堆砌。', q: ' 主人多为求解 ⇒ 先给结论，再一句缘由。' },
   },
   pref: { hiking: '徒步', fishing: '钓鱼', reading: '阅读', film: '电影剧集', coffee: '咖啡', hot_spring: '温泉', camping: '露营', swimming: '游泳', gym: '健身', running: '跑步', music: '音乐', painting: '画画', roadtrip: '自驾骑行', cooking: '下厨', yoga: '瑜伽冥想' },
@@ -71,6 +72,7 @@ const EN = {
     prefs: (list) => `- Favoured ways to unwind: ${list}.`,
     avoid: (list) => `- Sore spots (steer clear, never bring up): ${list}.`,
     events: (list) => `- Recent events: ${list}.`,
+    wishes: (list) => `- Entrusted wishes (you may gently ask about them on the same date next year; never bring them up unprompted): ${list}.`,
     tone: { short: '- Style evolution: the user writes short lines => reply shorter and crisper (1–2 sentences).', mid: '- Style evolution: medium-length user messages => 2–3 sentences with breathing room.', long: '- Style evolution: the user likes to elaborate => 3–4 sentences are fine, still no lists.', q: ' Mostly solution-seeking => conclusion first, then one line of why.' },
   },
   pref: { hiking: 'hiking', fishing: 'fishing', reading: 'reading', film: 'films & series', coffee: 'coffee', hot_spring: 'hot springs', camping: 'camping', swimming: 'swimming', gym: 'the gym', running: 'running', music: 'music', painting: 'painting', roadtrip: 'drives & cycling', cooking: 'cooking', yoga: 'yoga & meditation' },
@@ -142,6 +144,8 @@ export function buildMemoryBlock(lang, o) {
   if (Array.isArray(pr.prefs) && pr.prefs.length) lines.push(m.prefs(pr.prefs.map((k) => p.pref[k] || k).join(p.sep || '、')));
   if (Array.isArray(pr.avoid) && pr.avoid.length) lines.push(m.avoid(pr.avoid.join('；')));
   if (Array.isArray(pr.events) && pr.events.length) lines.push(m.events(pr.events.join('；')));
+  // 🆕 E165：心愿封存记忆线（最近 3 条；仅节日/生日/月相仪式中封存）
+  if (Array.isArray(pr.wishes) && pr.wishes.length && m.wishes) lines.push(m.wishes(pr.wishes.slice(-3).map((w) => `${w.date || ''} ${w.text}${w.ritual ? `（${w.ritual}）` : ''}`).join('；')));
   const band = x.toneBand || '';
   if (band && m.tone[band]) lines.push(m.tone[band] + (pr.tone && Number(pr.tone.q_rate) >= 0.5 ? m.tone.q : ''));
   return lines.join('\n');

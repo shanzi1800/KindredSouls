@@ -140,7 +140,11 @@
     "helloWealthYearly": "I've spread out your entire year's wealth map... The rise and fall across the four seasons is clear, and mid-year glows with one rare breakthrough. Shall we unfold it season by season, nice and slow?",
     "helloDaily": "A new day, and the stars have turned for you again! I've just spread out today's star map and calibrated your coordinates and state of mind. Right now — would you rather talk about how you're feeling, or hear a gentle note from the stars?",
     "starTooltip": "Soul Resonance Stars: redeemable for exclusive Soul Beast outfits in version 2.0",
-    "alignRhythm": "Today's rhythm favors clarity—focus on what truly moves you forward."
+    "alignRhythm": "Today's rhythm favors clarity—focus on what truly moves you forward.",
+    "ritual_solar_card_cta": "Unveil Solar Return Gold Card",
+    "solar_card_title": "Solar Return · Annual Gold Card",
+    "ritual_bond_toast": "+15 Soul Bond",
+    "ritual_replay_aria": "Replay Starlight"
   },
   "wellness_rx_title": "✦ Seasonal Astral Remedy ✦",
   "rx_functional_food": "Botanical Elixir & Nourishment",

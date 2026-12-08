@@ -125,16 +125,17 @@ export function e1641ReadGeo(plans) {
   const st = g && g.stay && typeof g.stay === 'object' ? g.stay : null;
   const stayCity = st && typeof st.city === 'string' ? cleanCity(st.city) : '';
   const stay = stayCity ? { city: stayCity, updated_at: Number(st.updated_at) || 0, expires_at: Number(st.expires_at) || 0 } : null;
-  return { home_city: home, home_updated_at: Number(g && g.home_updated_at) || 0, stay };
+  const meta = (x) => (x && typeof x === 'object' && typeof x.tz === 'string' && x.tz ? { tz: x.tz.slice(0, 64), lat: Number(x.lat), country: typeof x.country === 'string' ? x.country.slice(0, 2).toUpperCase() : '' } : null);
+  return { home_city: home, home_updated_at: Number(g && g.home_updated_at) || 0, home_meta: meta(g && g.home_meta), stay: stay && g.stay && meta(g.stay.meta) ? { ...stay, meta: meta(g.stay.meta) } : stay };
 }
 
 /** 应用本轮表述（home 仅明确常住才写；stay 永不覆盖 home；同城的 stay 视作已在常驻 ⇒ 不写） */
 export function e1641ApplyStatement(geo, stmt, now) {
-  const g = { home_city: geo.home_city, home_updated_at: geo.home_updated_at, stay: geo.stay };
+  const g = { home_city: geo.home_city, home_updated_at: geo.home_updated_at, home_meta: geo.home_meta, stay: geo.stay };
   let changed = false;
-  if (stmt.home && stmt.home !== g.home_city) { g.home_city = stmt.home; g.home_updated_at = now; changed = true; if (g.stay && g.stay.city === stmt.home) { g.stay = null; } }
+  if (stmt.home && stmt.home !== g.home_city) { g.home_city = stmt.home; g.home_updated_at = now; g.home_meta = null; changed = true; if (g.stay && g.stay.city === stmt.home) { g.stay = null; } }
   if (stmt.stay && stmt.stay !== g.home_city && !(g.stay && g.stay.city === stmt.stay && g.stay.expires_at > now)) {
-    g.stay = { city: stmt.stay, updated_at: now, expires_at: now + E1641_STAY_TTL_MS }; changed = true;
+    g.stay = { city: stmt.stay, updated_at: now, expires_at: now + E1641_STAY_TTL_MS }; changed = true; // 🆕 E165：换城即丢弃旧 meta（归属随新城市重新解析）
   }
   return { geo: g, changed };
 }
@@ -142,14 +143,14 @@ export function e1641ApplyStatement(geo, stmt, now) {
 /** 确认返程 ⇒ 清空 active_stay */
 export function e1641ClearStay(geo) {
   if (!geo.stay) return { geo, changed: false };
-  return { geo: { home_city: geo.home_city, home_updated_at: geo.home_updated_at, stay: null }, changed: true };
+  return { geo: { home_city: geo.home_city, home_updated_at: geo.home_updated_at, home_meta: geo.home_meta, stay: null }, changed: true };
 }
 
 /** 导出持久化形状（仅存有值字段） */
 export function e1641GeoPayload(geo) {
   const out = {};
-  if (geo.home_city) { out.home_city = geo.home_city; out.home_updated_at = geo.home_updated_at; }
-  if (geo.stay) out.stay = { city: geo.stay.city, updated_at: geo.stay.updated_at, expires_at: geo.stay.expires_at };
+  if (geo.home_city) { out.home_city = geo.home_city; out.home_updated_at = geo.home_updated_at; if (geo.home_meta) out.home_meta = geo.home_meta; } // 🆕 E165：归属元数据随档
+  if (geo.stay) { out.stay = { city: geo.stay.city, updated_at: geo.stay.updated_at, expires_at: geo.stay.expires_at }; if (geo.stay.meta) out.stay.meta = geo.stay.meta; }
   return out;
 }
 

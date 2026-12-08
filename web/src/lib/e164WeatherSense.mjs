@@ -137,6 +137,7 @@ export async function e164GeocodeCity(city, lang, opt) {
     lat, lon,
     timezone: typeof r.timezone === 'string' ? r.timezone.slice(0, 64) : '',
     country: typeof r.country === 'string' ? r.country.trim().slice(0, 40) : '',
+    countryCode: typeof r.country_code === 'string' ? String(r.country_code).toUpperCase().slice(0, 2) : '', // 🆕 E165：国别归属真源
   } : null;
   if (cache && out) cache.set(key, out, E164_GEO_TTL); // 🆕 E164.1：同上，失败不缓存
   return out;

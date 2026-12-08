@@ -199,7 +199,7 @@ test('E129-06 livingAgentClient 三函数＋罗盘静默入库＋ChatSheet 首�
   assert.ok(MOOD.includes('logMoodSilently(selected);'), '罗盘确认 ⇒ 静默入库（fire-and-forget 不 await）');
   // ChatSheet 首击接线
   assert.ok(SHEET.includes('const firstStrikeRef = useRef(true);'), 'firstStrikeRef 在位');
-  assert.ok(SHEET.includes('sessionOpen: firstStrikeRef.current === true ? true : undefined'), '首击 body.sessionOpen 接线');
+  assert.ok(SHEET.includes('sessionOpen: (firstStrikeRef.current === true && !e165Probe) ? true : undefined'), '首击 body.sessionOpen 接线');   // 🔴 后继化（E165 入编）：仪式探针轮不消耗首击标志（用户首条真实消息仍为会话首击）
   assert.ok(SHEET.indexOf('firstStrikeRef.current = false;') > SHEET.indexOf("app.post") || SHEET.includes('firstStrikeRef.current = false;'), '首击消费即翻面');
   // ⭕ E130（主公军令 2026-11-09）：递卡/双弹层/付费拉取全数清退（神圣净土）
   assert.ok(!SHEET.includes('sacred-scroll-offer-card'), '递卡 testid 已清退');
@@ -258,7 +258,7 @@ test('E129-S10 链位自保：e129 入编（e127 后、e40-compat 前；全链 9
   const pkg = JSON.parse(read('package.json'));
   const chain = pkg.scripts['test:astro'];
   const segs = chain.split('&&').map((s) => s.trim()).filter(Boolean);
-  assert.equal(segs.length, 133, `军规链段数下界（E131 入编后 98→99；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(segs.length, 134, `军规链段数下界（E131 入编后 98→99；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const iE129 = segs.findIndex((s) => s.includes('audit-e129-living-soul'));
   const iE127 = segs.findIndex((s) => s.includes('audit-e127-legal-routing-modal'));
   const iCompat = segs.findIndex((s) => s.includes('audit-e40-compat'));

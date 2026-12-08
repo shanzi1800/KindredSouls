@@ -371,7 +371,7 @@ test('E163-19 严格边界：PAYMENT_MODE=sandbox 维持、四档定价不动、
 test('E163-20 链位自保：入编于 audit-e1625-final-closeout 后、audit-e40-compat 前（e40 恒 len-2；全链 131 段）', () => {
   const script = PKG.scripts['test:astro'];
   const segs = script.split('&&').map((x) => x.trim()).filter(Boolean);
-  assert.equal(segs.length, 133, `链总段数须为 131（E163 入编后 130→131；实为 ${segs.length}）`);   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(segs.length, 134, `链总段数须为 131（E163 入编后 130→131；实为 ${segs.length}）`);   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const i1625 = segs.findIndex((s) => s.includes('audit-e1625-final-closeout'));
   const i163 = segs.findIndex((s) => s.includes('audit-e163-chat-intellect'));
   const i40 = segs.findIndex((s) => s.includes('audit-e40-compat-synastry'));
@@ -379,9 +379,10 @@ test('E163-20 链位自保：入编于 audit-e1625-final-closeout 后、audit-e4
   // 🔴 后继化（E163.5 入编）：e1635 插于 e163 后、e40 前 ⇒ e40 改为紧随 e1635
   const i1635 = segs.findIndex((s) => s.includes('audit-e1635-locale-lock'));
   const i164 = segs.findIndex((s) => s.includes('audit-e164-companion-intelligence')); // 🔴 后继化（E164 入编）：e164 紧随 e1635
-  assert.ok(i1635 === i163 + 1 && i164 === i1635 + 1 && i40 === i164 + 1, 'e1635 须紧随 e163、e164 须紧随 e1635、audit-e40 须紧随 e164（e40 恒 len-2）');
+  const i165 = segs.findIndex((s) => s.includes('audit-e165-ritual-engine')); // 🔴 后继化（E165 入编）：e165 紧随 e164
+  assert.ok(i1635 === i163 + 1 && i164 === i1635 + 1 && i165 === i164 + 1 && i40 === i165 + 1, 'e1635 须紧随 e163、e164 须紧随 e1635、e165 须紧随 e164、audit-e40 须紧随 e165（e40 恒 len-2）');
   assert.ok(segs[segs.length - 2].includes('audit-e40-compat-synastry'), 'e40 恒 len-2');
   assert.ok(segs[segs.length - 1].startsWith('python3 '), 'python 终段 len-1');
   const nodeOnly = segs.filter((s) => s.startsWith('node --test'));
-  assert.equal(nodeOnly.length, 132, `node --test 段须 130（E163 入编后 node-only 129→130；实得 ${nodeOnly.length}）`);   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132
+  assert.equal(nodeOnly.length, 133, `node --test 段须 130（E163 入编后 node-only 129→130；实得 ${nodeOnly.length}）`);   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
 });

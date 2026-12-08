@@ -140,7 +140,11 @@
     "helloWealthYearly": "J'ai déplié toute la carte de richesse de ton année... la courbe des quatre saisons est limpide, et le milieu d'année brille d'une rare occasion de bascule. On la déroule saison par saison, tout doucement ?",
     "helloDaily": "Un nouveau jour, et les astres tournent à nouveau pour toi ! Je viens d'étaler la carte du ciel du jour et d'accorder tes coordonnées et ton état d'esprit. Là, maintenant — tu préfères d'abord parler de ce que tu ressens, ou écouter une petite note des étoiles ?",
     "starTooltip": "Étoiles de Résonance : échangeables contre des tenues exclusives pour ta Bête d'Âme en version 2.0",
-    "alignRhythm": "Le rythme du jour invite à la clarté : concentrez-vous sur l'essentiel."
+    "alignRhythm": "Le rythme du jour invite à la clarté : concentrez-vous sur l'essentiel.",
+    "ritual_solar_card_cta": "Révéler ma carte Révolution Solaire",
+    "solar_card_title": "Révolution Solaire · Carte d’Or",
+    "ritual_bond_toast": "+15 Lien Complice",
+    "ritual_replay_aria": "Rejouer l’éclat stellaire"
   },
   "wellness_rx_title": "✦ Élixir Astral de Saison ✦",
   "rx_functional_food": "Infusion Botanique & Nutrition",

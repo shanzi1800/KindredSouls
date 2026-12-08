@@ -115,6 +115,13 @@ import type { WellnessRxMeta } from './companion/WellnessRxSlot';
 //    渲染零重算；主按钮灵宠真名追问直发 send）
 import { WealthAdvisorySlotCard, isWealthAdvisoryMeta } from './companion/WealthAdvisorySlot';
 import type { WealthAdvisoryMeta } from './companion/WealthAdvisorySlot';
+// 🆕 E165（主公军令 2026-12-08）：全球六语节日与太阳回归仪式引擎——开舱探针起势句 / 默契加分常量 / 黑金粒子引擎 / 太阳回归签卡导出
+// @ts-ignore —— e165RitualCalendar.mjs 纯 JS 逻辑核（形状由 E165 闸门守备）
+import { e165RitualCue, E165_BOND_BONUS } from '../lib/e165RitualCalendar.mjs';
+// @ts-ignore —— e165RitualFx.mjs 纯 JS 粒子引擎（按需挂载、播完即毁）
+import { e165PlayRitualFx } from '../lib/e165RitualFx.mjs';
+import { exportSolarReturnCard, solarSignLabel, solarArchetype } from '../lib/solarReturnCard.mjs';
+import type { SolarCardLang } from '../lib/solarReturnCard.mjs';
 // ⚖️ E130-PURE-SANCTUARY-RESTORE（主公军令 2026-11-09）：对话舱＝神圣陪伴净土——
 //    E129-刀四的羊皮卷长卷弹层（z-140）与内嵌收银托盘（z-141）整体清退；
 //    付费引导改为话语间含蓄点拨，交易动作回归 WealthPaywall 专门付费墙页面
@@ -140,10 +147,24 @@ type HelloMode =
   | 'love_core' | 'love_monthly' | 'love_yearly'
   | 'wealth_core' | 'wealth_monthly' | 'wealth_yearly';
 
+/** 🆕 E165：仪式祝福气泡元数据（服务端 done 帧 ritual 真源；✨ 重放 / 太阳回归签卡入口据此渲染） */
+interface E165RitualMeta {
+  key: string;
+  cycleKey: string;
+  fx: string;
+  name: string;
+  hemisphere: string;
+  sunSign: string;
+  solarLine: string;
+  year?: number;
+}
+
 interface ChatMsg {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  /** 🆕 E165：仪式祝福气泡（null/undefined＝普通气泡） */
+  ritual?: E165RitualMeta | null;
 }
 
 interface Props {
@@ -340,6 +361,15 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
   /* 🆕 E144-刀三（军令 2026-11-18）：跨日重逢微标锚（✨ 挂首条/末条 assistant
    *  气泡顶部——E143 微标同槽；单会话 1 次）。 */
   const [reunionBadge, setReunionBadge] = useState<{ id: string } | null>(null);
+  /* 🆕 E165（主公军令 2026-12-08）：仪式引擎——
+   *  · 开舱探针：服务端判定当日仪式（生日＞语种/国别节日＞跨年/二至＞SwissEph 月相）且本周期未绽放 ⇒ 以角色声纹
+   *    生成 2–4 句祝福接管首语位并自动绽放光效 1 次；无仪式/已绽放 ⇒ 零模型帧直回、静态问候原样保留。
+   *  · 回礼祝福 ⇒ 二次星火＋「灵犀默契 +15」轻提示（服务端 user_id＋event_key＋year 幂等锁）；
+   *    心愿 ⇒ 静默落入灵宠长期记忆（零弹窗零表单）。
+   *  · 粒子画布按需挂载播完即毁（4.0s＋0.6s 淡出）；生日当天唯一暗金签卡入口。 */
+  const [bondToast, setBondToast] = useState<{ id: string } | null>(null);
+  const e165FxRef = useRef<{ stop: () => void } | null>(null);
+  const e165ProbeRef = useRef<'idle' | 'armed' | 'done'>('idle');
   /* 🆕 E144-刀二（军令 2026-11-18）：昼夜时钟快照（开舱锚定——状态栏色温
    *  前缀＋舱体色温 class 单源；06:00–17:59 暖金 / 18:00–05:59 星夜紫）。 */
   const [circadianClock, setCircadianClock] = useState<{ hour: number; minute: number }>(() => {
@@ -598,7 +628,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         }
         setHelloMode((sess && (sess as { greetingMode?: HelloMode }).greetingMode) || mode);
         const _e144Restored = sessionToChatMsgs(sess);
-        setMsgs(_e144Restored);
+        // 🆕 E165 补刀（真页血训 12-08）：会话档只存文本 ⇒ 开舱水合晚于仪式复原 effect 落地时会把仪式元数据整表覆盖
+        //  （祝福文字在、✨ 与签卡入口丢）。按同日 ks_e165_ritual 档回挂到首条助手气泡（文本须逐字一致；fail-soft）。
+        setMsgs(e165ReattachRitual(_e144Restored, sig, today, store));
         // 🆕 E143-刀三：微标去重集合随会话档回填（白名单净化；旧档无字段 ⇒ 空集）
         const _e143Log = (sess as { badgeLog?: string[] }).badgeLog;
         badgeLogRef.current = Array.isArray(_e143Log) ? _e143Log.filter((x) => typeof x === 'string') : [];
@@ -665,6 +697,8 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     if (!open) return;
     setMsgs((prev) => {
       if (!(prev.length === 1 && prev[0].id === 'hello')) return prev;
+      // 🆕 E165：仪式祝福已接管首语位 ⇒ 切语言不覆写（祝福为模型生成的当日寄语）
+      if (prev[0].ritual) return prev;
       return [{ id: 'hello', role: 'assistant', text: helloFor(helloMode) }];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -707,13 +741,38 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
 
   useEffect(() => () => stopThrottle(), [stopThrottle]);
 
-  const send = useCallback(async (raw: string) => {
+  /* 🆕 E165：绽放仪式光效（按需挂载、播完即毁；单实例——重放/二次星火先停前一场） */
+  const e165PlayFx = useCallback((fx: string) => {
+    try {
+      if (e165FxRef.current) e165FxRef.current.stop();
+      e165FxRef.current = e165PlayRitualFx(fx);
+    } catch { e165FxRef.current = null; /* 粒子失败绝不影响对话 */ }
+  }, []);
+  /* 🆕 E165：太阳回归黑金签卡导出（唯一克制入口；纯本地 1080×1920 PNG） */
+  const handleSolarExport = useCallback(async (rt: E165RitualMeta) => {
+    try {
+      const r = await exportSolarReturnCard({
+        lang: (['zh', 'en', 'fr', 'es', 'th', 'vi'].includes(lang) ? lang : 'en') as SolarCardLang,
+        title: t('familiar.solar_card_title'), sign: rt.sunSign || '',
+        signLabel: solarSignLabel(lang, rt.sunSign), archetype: solarArchetype(lang, rt.sunSign),
+        line: rt.solarLine || rt.name, cardTitle: t('familiar.solar_card_title'),
+        brand: 'KindredSouls · kindredsouls.online', year: rt.year,
+      });
+      try { (window as unknown as { __ksE165Solar?: unknown }).__ksE165Solar = { width: r.width, height: r.height, bytes: r.blob.size, url: r.url }; } catch { /* noop */ }
+    } catch { setNotice(t('familiar.chatNetErr')); }
+  }, [lang, t]);
+  const send = useCallback(async (raw: string, opt?: { ritualProbe?: boolean }) => {
     const text = String(raw || '').trim();
     if (!text || streaming) return;
     setNotice(null);
     const uid = `u-${Date.now()}`;
     const aid = `a-${Date.now()}`;
-    setMsgs((prev) => [...prev, { id: uid, role: 'user', text }, { id: aid, role: 'assistant', text: '' }]);
+    // 🆕 E165：仪式探针轮——不显示用户气泡（起势句由服务端本地化替换），仅挂 assistant 空壳承接祝福
+    const e165Probe = !!opt?.ritualProbe;
+    const e165HelloBackup = e165Probe ? ((listRef.current.find((m) => m.id === 'hello') || {}).text || '') : '';
+    let e165Meta: E165RitualMeta | null = null;
+    let e165EchoAward = false;
+    setMsgs((prev) => (e165Probe ? [...prev, { id: aid, role: 'assistant', text: '' }] : [...prev, { id: uid, role: 'user', text }, { id: aid, role: 'assistant', text: '' }]));
     e164RoutesRef.current = []; // 🆕 E164 刀一：新轮次先清候选/路书真源（done 帧回填）
     e164BooksRef.current = [];
     setRouteCtas(null);
@@ -856,7 +915,10 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         name,
         // 🆕 E129-刀三：会话首击标志（服务端 sessionOpen===true 严格判定 ⇒ 主动
         //  节律检索：未决事件回溯＋月相微仪式；非首击不传 ⇒ 服务端零查询零破坏）
-        sessionOpen: firstStrikeRef.current === true ? true : undefined,
+        sessionOpen: (firstStrikeRef.current === true && !e165Probe) ? true : undefined,
+        // 🆕 E165：仪式探针标记＋终端时区偏移（服务端当地日期判定的兜底真源）
+        ritualProbe: e165Probe ? true : undefined,
+        tzOffsetMin: -new Date().getTimezoneOffset(),
         // 🆕 E126-刀三：物理区域时区随行（服务端白名单 fail-closed）
         timezone,
         // 🆕 E142-刀三：用户终端时钟三件套随行（服务端形状守卫后注入 prompt）
@@ -946,6 +1008,16 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
           try {
             const j = JSON.parse(payload);
             if (j.delta) bufRef.current += j.delta;
+            // 🆕 E165：探针轮首帧 ⇒ 祝福接管首语位（撤下静态问候；无仪式时收尾复原）
+            if (e165Probe && j.delta && e165HelloBackup) {
+              setMsgs((prev) => (prev.some((m) => m.id === 'hello') ? prev.filter((m) => m.id !== 'hello') : prev));
+            }
+            if (j.done && j.ritual && typeof j.ritual === 'object' && typeof j.ritual.key === 'string' && typeof j.ritual.fx === 'string') {
+              e165Meta = { key: j.ritual.key, cycleKey: String(j.ritual.cycleKey || ''), fx: j.ritual.fx, name: String(j.ritual.name || ''),
+                hemisphere: String(j.ritual.hemisphere || ''), sunSign: String(j.ritual.sunSign || ''), solarLine: String(j.ritual.solarLine || ''), year: Number(j.ritual.year) || undefined };
+            }
+            // 🆕 E165：回礼祝福 ⇒ 默契 +15（服务端幂等：同周期仅首次 award=true）
+            if (j.done && j.ritualEcho && typeof j.ritualEcho === 'object' && j.ritualEcho.award === true) e165EchoAward = true;
             // 🆕 E164 刀三/刀一/刀二（主公军令 2026-12-07）：意图首帧 ⇒ 心绪微标门控；
             //    done 帧 routes/roadbooks/city ⇒ 候选路线 / 已选路书 / 常驻地记忆真源。
             const _e164IntentNow = (j.meta && typeof j.meta.intent === 'string') ? j.meta.intent
@@ -1056,6 +1128,32 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       stopThrottle();
       setStreaming(false);
       setMsgs((prev) => prev.filter((m) => m.text || m.role === 'user'));
+      /* 🆕 E165：探针收口——仪式祝福落地 ⇒ 接管首语位（id 沿用 hello，会话档/切语言链零改动）＋随档留存元数据＋自动绽放 1 次；
+       * 无仪式 ⇒ 静态问候原样复原。回礼轮 award ⇒ 二次香槟金星火＋默契轻提示。心愿轮静默（零弹窗）。 */
+      if (e165Probe) {
+        const _meta = e165Meta;
+        setMsgs((prev) => {
+          const shell = prev.find((m) => m.id === aid);
+          const rest = prev.filter((m) => m.id !== aid && m.id !== 'hello');
+          if (_meta && shell && shell.text) return [{ id: 'hello', role: 'assistant', text: shell.text, ritual: _meta }, ...rest];
+          return [{ id: 'hello', role: 'assistant', text: e165HelloBackup }, ...rest];
+        });
+        if (_meta) {
+          e165PlayFx(_meta.fx);
+        }
+      } else if (e165EchoAward) {
+        e165PlayFx('champagne_fireworks');
+        setBondToast({ id: aid });
+        setAvatarBreathe(true);
+        try {
+          const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+          const applied = applyBondDelta(bondStateRef.current, E165_BOND_BONUS);
+          bondStateRef.current = applied.state;
+          setBondState(applied.state);
+          writeSoulBondState(ls, applied.state);
+          appendResonanceLog(ls, { kind: 'bond' });
+        } catch { /* 隐私模式 fail-soft */ }
+      }
       /* 🏆 E121-SCRIBE-SLOT 刀一：流式收口（!streaming）后意图探测——本轮用户
        * 文本 detectScribeIntent 命中（apology 优先于 longing）⇒ 激活微缩密函
        * 插槽（绑定本轮 aid，紧随该条 assistant 气泡下方渲染）；未命中 ⇒ null
@@ -1137,6 +1235,69 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     void send(msg);
   }, [pendingAsk, open, streaming, send, onPendingAskConsumed]);
 
+/** 🆕 E165 补刀：会话档水合后回挂当日仪式元数据（首条助手气泡文本与留存档逐字一致才回挂；异常一律原样返回） */
+const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: string, store: Storage | null): ChatMsg[] => {
+  try {
+    const stored = JSON.parse((store && store.getItem(`ks_e165_ritual:${sig}:${today}`)) || 'null') as { meta?: E165RitualMeta; text?: string } | null;
+    if (!stored || !stored.meta || typeof stored.meta.fx !== 'string' || !stored.text) return list;
+    const i = list.findIndex((m) => m.role === 'assistant');
+    if (i < 0 || list[i].ritual) return list;
+    const norm = (x: string) => x.replace(/\s+/g, ' ').trim();
+    if (norm(list[i].text) !== norm(stored.text)) return list;
+    return list.map((m, k) => (k === i ? { ...m, ritual: stored.meta as E165RitualMeta } : m));
+  } catch { return list; }
+}, []);
+  /* 🆕 E165（主公军令 2026-12-08）：开舱仪式探针——
+   *  · 当日已绽放的仪式祝福 ⇒ 随 localStorage 档复原到首条 assistant 气泡（✨ 可重放，不自动重放）；
+   *  · 否则开舱 700ms 后发一次探针（服务端判定当日仪式＋周期去重；无仪式 ⇒ 零模型帧、静态问候原样保留）。 */
+  useEffect(() => {
+    if (!open) return;
+    const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    const key = `ks_e165_ritual:${sessionSigRef.current}:${sessionDateRef.current}`;
+    let stored: { meta?: E165RitualMeta; text?: string } | null = null;
+    try { stored = JSON.parse((ls && ls.getItem(key)) || 'null'); } catch { stored = null; }
+    if (stored && stored.meta && typeof stored.meta.fx === 'string' && stored.text) {
+      const sm = stored.meta; const st = stored.text;
+      setMsgs((prev) => {
+        if (prev.some((m) => m.ritual)) return prev;
+        if (prev.length === 1 && prev[0].id === 'hello') return [{ ...prev[0], text: st, ritual: sm }];
+        return prev.map((m, i) => (i === 0 && m.role === 'assistant' ? { ...m, ritual: sm } : m));
+      });
+      e165ProbeRef.current = 'done';
+      return undefined;
+    }
+    if (e165ProbeRef.current !== 'idle') return undefined;
+    e165ProbeRef.current = 'armed';
+    const tm = window.setTimeout(() => {
+      if (e165ProbeRef.current !== 'armed') return;
+      e165ProbeRef.current = 'done';
+      void send(e165RitualCue(lang), { ritualProbe: true });
+    }, 700);
+    return () => { window.clearTimeout(tm); if (e165ProbeRef.current === 'armed') e165ProbeRef.current = 'idle'; };
+  }, [open, send, lang]);
+  /* 🆕 E165：仪式祝福随档留存（流式落地后写；重开同日复原 ✨ 与签卡入口） */
+  useEffect(() => {
+    if (!open || streaming) return;
+    const m = msgs.find((x) => x.ritual && x.text);
+    if (!m || !m.ritual) return;
+    try {
+      const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+      if (ls) ls.setItem(`ks_e165_ritual:${sessionSigRef.current}:${sessionDateRef.current}`, JSON.stringify({ meta: m.ritual, text: m.text }));
+    } catch { /* 隐私模式 fail-soft */ }
+  }, [msgs, open, streaming]);
+  /* 🆕 E165：默契轻提示 1.8s 自熄；关舱即停粒子画布（零残留） */
+  useEffect(() => {
+    if (!bondToast) return;
+    const tm = window.setTimeout(() => setBondToast(null), 1800);
+    return () => window.clearTimeout(tm);
+  }, [bondToast]);
+  useEffect(() => {
+    if (open) return;
+    if (e165FxRef.current) { e165FxRef.current.stop(); e165FxRef.current = null; }
+    setBondToast(null);
+    e165ProbeRef.current = 'idle';
+    return undefined;
+  }, [open]);
   /* ── 下滑手势收起（触屏；鼠标拖拽不接管，避免桌面误触） ── */
   /* 🆕 E143-刀三：星光呼吸复位（1.5s 动画＋100ms 缓冲自动熄灭——纯 CSS
    *  关键帧零算力，App.css ksAstralBreathe） */
@@ -1323,7 +1484,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
 
         <div className="ks-chat-flow" ref={flowRef}>
           {msgs.map((m) => (
-            <div key={m.id} className={`ks-chat-bubble ks-chat-${m.role}`}>
+            <div key={m.id} className={`ks-chat-bubble ks-chat-${m.role}${m.ritual ? ' ks-e165-ritual' : ''}`}>
               {/* 🆕 E143-刀三（军令 2026-11-17）：显式记忆星光微标——本轮回复
                   气泡顶部 11px 毛玻璃星光胶囊（六语自容；单会话同类型恰 1 次；
                   fail-closed 坏类型/白名单外永不挂）。 */}
@@ -1338,6 +1499,23 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
                 <div className="ks-chat-badge" data-testid="astral-reunion-badge">
                   {astralReunionBadgeLabel(lang)}
                 </div>
+              )}
+              {/* 🆕 E165：仪式气泡右上角 ✨ 极克制重放图标（纯图标零文字噪音；六语 aria-label）＋默契轻提示 */}
+              {m.role === 'assistant' && m.ritual && (
+                <button
+                  type="button"
+                  className="ks-e165-replay"
+                  data-testid="e165-replay"
+                  data-fx={m.ritual.fx}
+                  aria-label={t('familiar.ritual_replay_aria')}
+                  title={t('familiar.ritual_replay_aria')}
+                  onClick={() => e165PlayFx(m.ritual ? m.ritual.fx : 'lunar_halo')}
+                >
+                  ✨
+                </button>
+              )}
+              {m.role === 'assistant' && bondToast && bondToast.id === m.id && (
+                <span className="ks-e165-bond-toast" data-testid="e165-bond-toast">{t('familiar.ritual_bond_toast')}</span>
               )}
               {/* 🆕 E144-刀五（军令 2026-11-18）：assistant 气泡逐行渲染——
                   ▫️ 嘴替行（parseProxyLine 命中）⇒ 行级轻点复制（✓ 已复制
@@ -1391,6 +1569,17 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
                     </button>
                   ))}
                 </div>
+              )}
+              {/* 🆕 E165：太阳回归黑金签卡——全引擎唯一入口（仅生日当天、太阳回归寄语下；暗金细线、无营销） */}
+              {m.role === 'assistant' && m.ritual && m.ritual.key === 'solar_return' && !streaming && (
+                <button
+                  type="button"
+                  className="ks-e165-solar-cta"
+                  data-testid="e165-solar-cta"
+                  onClick={() => { void handleSolarExport(m.ritual as E165RitualMeta); }}
+                >
+                  {t('familiar.ritual_solar_card_cta')}
+                </button>
               )}
               {m.role === 'assistant' && m.text === '' && streaming && (
                 <span className="ks-chat-typing" aria-label={t('familiar.chatThinking')}>

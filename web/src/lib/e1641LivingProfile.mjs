@@ -62,6 +62,9 @@ export function e1641ReadProfile(plans) {
     events: arr(p.events).slice(0, E1641_PROFILE_CAP.events),
     tone: { n: Math.floor(num(t.n)), avg_chars: num(t.avg_chars), q_rate: num(t.q_rate), ex_rate: num(t.ex_rate) },
     updated_at: num(p.updated_at),
+    // 🆕 E165：仪式心愿封存（{text,date,ritual}；随活体画像持久化，供来年今日灵宠主动回访）
+    wishes: (Array.isArray(p.wishes) ? p.wishes : []).filter((w) => w && typeof w === 'object' && typeof w.text === 'string' && w.text.trim())
+      .map((w) => ({ text: clip(w.text, 160), date: String(w.date || '').slice(0, 10), ritual: clip(String(w.ritual || ''), 40) })).slice(-12),
   };
 }
 
@@ -113,6 +116,7 @@ export function e1641Distill(messages, prev, lang, now) {
     avoid: avoid.slice(0, E1641_PROFILE_CAP.avoid),
     events: events.slice(0, E1641_PROFILE_CAP.events),
     tone: mergeTone(base.tone, toneOf(users)),
+    wishes: base.wishes, // 🆕 E165：心愿封存随蒸馏原样透传（不参与 changed 判定）
     updated_at: now,
   };
   // 落盘节流：列表任一变化即写；风格滑动均值每累积 8 轮才写一次（避免逐轮 PATCH）
@@ -135,6 +139,7 @@ export function e1641ProfilePayload(p) {
   if (p.prefs.length) out.prefs = p.prefs;
   if (p.avoid.length) out.avoid = p.avoid;
   if (p.events.length) out.events = p.events;
+  if (p.wishes && p.wishes.length) out.wishes = p.wishes; // 🆕 E165
   if (p.tone.n > 0) out.tone = { n: p.tone.n, avg_chars: Math.round(p.tone.avg_chars * 10) / 10, q_rate: Math.round(p.tone.q_rate * 100) / 100, ex_rate: Math.round(p.tone.ex_rate * 100) / 100 };
   return out;
 }

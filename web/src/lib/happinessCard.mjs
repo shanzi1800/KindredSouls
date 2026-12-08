@@ -32,7 +32,8 @@ const SERIF = {
 
 export const HAPPINESS_THEMES = Object.freeze(['romance', 'business', 'friendship', 'wealth_abundance']);
 
-function mulberry32(seed) {
+// ✦ E165：以下基础件导出供「太阳回归黑金签卡」(solarReturnCard.mjs) 复用同一离线引擎母版
+export function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -92,7 +93,7 @@ function drawEmblem(ctx, cx, cy, theme) {
   ctx.restore();
 }
 
-function star(ctx, cx, cy, ro, ri, color, fill) {
+export function star(ctx, cx, cy, ro, ri, color, fill) {
   ctx.save();
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -107,7 +108,7 @@ function star(ctx, cx, cy, ro, ri, color, fill) {
 }
 
 /* ── 金缮刻度（内外框之间的 72 道刻度；四角为长刻度）── */
-function drawFrame(ctx, W, H) {
+export function drawFrame(ctx, W, H) {
   const o = 46, i = 66;
   ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
   ctx.strokeRect(o, o, W - o * 2, H - o * 2);
@@ -134,7 +135,7 @@ function wrap(ctx, text, locale, opts) {
   return wrapCardText(String(text == null ? '' : text), locale, measure, Object.assign({ segmenter: locale === 'th' ? thSegmenter() : undefined, minFontSize: 20 }, opts));
 }
 
-function drawWrapped(ctx, lines, x, y, lineHeight, font, color, align) {
+export function drawWrapped(ctx, lines, x, y, lineHeight, font, color, align) {
   ctx.save();
   ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.textBaseline = 'top';
   lines.forEach((ln, k) => ctx.fillText(ln, x, y + k * lineHeight));

@@ -100,7 +100,7 @@ test('A4 引擎镜像同源（E139 Q1 / E137 Q3 触发锚与 locales 逐字）',
 
 test('A5 i18n 基准 141（E151 合规三键入列）＋六语键集合全等', () => {
   const gateSrc = read('test/audit-i18n-keys.test.js');
-  assert.ok(gateSrc.includes('assert.strictEqual(p.total, 142'), 'V448 基准未后继化 141');
+  assert.ok(gateSrc.includes('assert.strictEqual(p.total, 146'), 'V448 基准未后继化 141');
   const base = Object.keys(flatten(loc('zh'))).sort().join(',');
   for (const l of LANGS.slice(1)) {
     assert.equal(Object.keys(flatten(loc(l))).sort().join(','), base,
@@ -248,8 +248,8 @@ test('G1 链位：e151 居 e150 后 e40-compat 前＋全链 120 段＋node-only 
   const script = pkg.scripts['test:astro'];
   const all = script.split('&&').map((s) => s.trim());
   const segs = all.filter((s) => s.startsWith('node --test'));
-  assert.equal(all.length, 133, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
-  assert.equal(segs.length, 132, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E164 入编）：node-only 131→132
+  assert.equal(all.length, 134, `全链总段须 120（E152 插链后继化；实得 ${all.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
+  assert.equal(segs.length, 133, `node --test 段须 119（E152 插链后继化；实得 ${segs.length}）`);   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E161.5 入编）：126→128；E162 入编：127→128   // 🔴 后继化（E162.5 入编）：node-only 128→129   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E164 入编）：node-only 131→132   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   assert.ok(all[all.length - 1].startsWith('python3 '), 'python3 恒链尾');
   const names = segs.map((s) => (s.match(/test\/([\w.-]+)\.test\.mjs/) || [])[1] || '');
   const i150 = names.indexOf('audit-e150-refresh-amnesia-gate');

@@ -188,8 +188,8 @@ test('E141-08 链位与插链：111 总段（110 node＋python 链尾；E143 插
   assert.ok(i140 > 0 && i141 === i140 + 1, 'e141 须紧居 e140 之后（版本序铁律）');
   assert.ok(i40 > i141, 'e40-compat 须恒居 node 链尾（e141 不得插其后）');
   // 总段计数（含 python 尾）＝111（E143 插链后继化）
-  assert.equal(all.length, 133, `链总段必须为 115（E147 插链后继化；实际 ${all.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(all.length, 134, `链总段必须为 115（E147 插链后继化；实际 ${all.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   const nodeOnly = all.filter(s => !/python/.test(s));
-  assert.equal(nodeOnly.length, 132, `node-only 段必须为 114（E146 插链后继化；实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132
+  assert.equal(nodeOnly.length, 133, `node-only 段必须为 114（E146 插链后继化；实际 ${nodeOnly.length}）`);   // 🔴 后继化（E162 入编）：128→129   // 🔴 后继化（E162.5 入编）：node-only 128→129undefined   // 🔴 后继化（E163 入编）：node-only 129→130   // 🔴 后继化（E163.5 入编）：node-only 130→131   // 🔴 后继化（E164 入编）：node-only 131→132   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   assert.ok(/python/.test(all[all.length - 1]), 'python 段须恒为总链尾');
 });

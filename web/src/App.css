@@ -2912,3 +2912,65 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
 @media (max-width: 639.98px) {
   .ks-e1635-lock-tip { top: calc(100% + 10px); right: 0; width: min(280px, calc(100vw - 24px)); }
 }
+
+/* ═══ 🆕 E165（主公军令 2026-12-08）：全球仪式感引擎——仪式气泡 ✨ 重放 / 默契轻提示 / 太阳回归签卡入口 ═══
+   红线：零「回赠祝福/封存心愿」按钮胶囊；签卡入口为全引擎唯一按钮（仅生日当天）。 */
+.ks-chat-bubble.ks-e165-ritual { position: relative; }
+.ks-e165-replay {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(243, 229, 171, 0.85);
+  font-size: 13px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.34;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.ks-e165-replay:hover,
+.ks-e165-replay:focus-visible { opacity: 0.9; transform: scale(1.08); }
+.ks-e165-bond-toast {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  padding: 2px 10px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 999px;
+  background: rgba(10, 9, 15, 0.82);
+  color: #f3e5ab;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ksE165Toast 1.8s ease forwards;
+}
+@keyframes ksE165Toast {
+  0% { opacity: 0; transform: translateY(4px); }
+  18% { opacity: 1; transform: translateY(0); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+.ks-e165-solar-cta {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 7px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.62);
+  border-radius: 4px;
+  background: transparent;
+  color: #f3e5ab;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background 220ms ease, border-color 220ms ease;
+}
+.ks-e165-solar-cta:hover,
+.ks-e165-solar-cta:focus-visible { background: rgba(212, 175, 55, 0.12); border-color: rgba(243, 229, 171, 0.9); }

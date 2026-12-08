@@ -187,7 +187,7 @@ test('E113 S5 刀三接线：ChatSheet 实时落档＋chartSig 锚＋首语复�
   assert.ok(/if \(sess && sess\.messages\.length > 0/.test(sheet), '缺会话档复原分支');
   // 🆕 E144 后继化：复原数组提为 _e144Restored ref（跨日重逢微标挂历史末条
   //    顶部——数据仍走 sessionToChatMsgs 单源转换，零改写历史文本）。
-  assert.ok(/setMsgs\((?:sessionToChatMsgs\(sess\)|_e144Restored)\)/.test(sheet), '复原须走 sessionToChatMsgs 转换（E144 ref 形态亦可——赋值源恒为 sessionToChatMsgs(sess)）');
+  assert.ok(/setMsgs\((?:sessionToChatMsgs\(sess\)|_e144Restored|e165ReattachRitual\(_e144Restored, sig, today, store\))\)/.test(sheet), '复原须走 sessionToChatMsgs 转换（E144 ref 形态亦可——赋值源恒为 sessionToChatMsgs(sess)）');   // 🔴 后继化（E165 补刀）：允许外包 e165ReattachRitual 回挂仪式元数据（数据源不变）
   // ⑤ E112 六档随行上行不破（send body.recentReport 保留）
   assert.ok(/const recentReport = readRecentReport\(/.test(sheet), 'send 缺 recentReport 读取（E112 契约保留）');
 });
@@ -249,10 +249,10 @@ test('E113 S8 链位自保：e113 入编（e112 后、e40-compat 前；全链 87
   assert.ok(i112 < i113 && i113 < iCap, 'E113 须按序排在 e112 之后、收口位之前（E 版本序铁律）');
   assert.equal(iCap, segs.length - 2, `收口位漂移：e40-compat 应为 len-2（实为 ${iCap}/${segs.length}）`);
   assert.equal(iPy, segs.length - 1, 'python 峰值审计须恒为链尾');
-  assert.equal(segs.length, 133, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133
+  assert.equal(segs.length, 134, `军规链段数须为 92（E120 入编后 91→92；实为 ${segs.length}）`);   // 🔴 后继化（E161.5 入编）：127→128；E162 入编：128→129   // 🔴 后继化（E162.5 入编）：129→130   // 🔴 后继化（E163 入编）：130→131   // 🔴 后继化（E163.5 入编）：131→132   // 🔴 后继化（E164 入编）：132→133   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：全链 133→134（e165 居 audit-e164 后、audit-e40 前）
   // i18n familiar 段键数基准：57（E112）→ 59（helloDaily＋starTooltip）→ 58（E135 chatQ2 退役）→ 57（E145 chatStatus 退役）
   for (const l of LANGS) {
     const o = JSON.parse(read(`web/src/i18n/locales/${l}.json`));
-    assert.equal(Object.keys(o.familiar).length, 58, `${l} familiar 段须 58 键（E153 alignRhythm 入列）`);
+    assert.equal(Object.keys(o.familiar).length, 62, `${l} familiar 段须 62 键（E153 alignRhythm 入列）`);   // 🔴 后继化（E165 入编）：58→62（仪式引擎四键入 familiar 段）
   }
 });
