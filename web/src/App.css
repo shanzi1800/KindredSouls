@@ -2475,7 +2475,7 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 .ks-chat-pills {
   display: flex;
   flex-wrap: wrap; /* 🧩 E70：药丸必须完整可见，禁横向滚动裁切 */
-  justify-content: center;
+  justify-content: flex-start; /* 🩹 E165.1（主公军令 2026-12-09）：双核心胶囊左对齐——首胶囊左沿与下方输入框外框左沿逐像素对齐（Δ=0px；Sophia/Milo 双舱同源） */
   gap: 6px 7px;
   padding: 2px 0 8px;
   flex: 0 0 auto;

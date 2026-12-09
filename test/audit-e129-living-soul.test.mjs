@@ -199,7 +199,7 @@ test('E129-06 livingAgentClient 三函数＋罗盘静默入库＋ChatSheet 首�
   assert.ok(MOOD.includes('logMoodSilently(selected);'), '罗盘确认 ⇒ 静默入库（fire-and-forget 不 await）');
   // ChatSheet 首击接线
   assert.ok(SHEET.includes('const firstStrikeRef = useRef(true);'), 'firstStrikeRef 在位');
-  assert.ok(SHEET.includes('sessionOpen: (firstStrikeRef.current === true && !e165Probe) ? true : undefined'), '首击 body.sessionOpen 接线');   // 🔴 后继化（E165 入编）：仪式探针轮不消耗首击标志（用户首条真实消息仍为会话首击）
+  assert.ok(SHEET.includes('sessionOpen: firstStrikeRef.current === true ? true : undefined'), '首击 body.sessionOpen 接线');   // 🔴 后继化（E165.1 产线实弹急救）：仪式探针已独立为 e165ProbeRequest（不走 send）⇒ 恢复原字面，用户首条真实消息仍为会话首击
   assert.ok(SHEET.indexOf('firstStrikeRef.current = false;') > SHEET.indexOf("app.post") || SHEET.includes('firstStrikeRef.current = false;'), '首击消费即翻面');
   // ⭕ E130（主公军令 2026-11-09）：递卡/双弹层/付费拉取全数清退（神圣净土）
   assert.ok(!SHEET.includes('sacred-scroll-offer-card'), '递卡 testid 已清退');

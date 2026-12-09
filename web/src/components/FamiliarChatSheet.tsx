@@ -120,6 +120,8 @@ import type { WealthAdvisoryMeta } from './companion/WealthAdvisorySlot';
 import { e165RitualCue, E165_BOND_BONUS } from '../lib/e165RitualCalendar.mjs';
 // @ts-ignore —— e165RitualFx.mjs 纯 JS 粒子引擎（按需挂载、播完即毁）
 import { e165PlayRitualFx } from '../lib/e165RitualFx.mjs';
+// @ts-ignore —— e1651Hotfix.mjs 产线实弹急救纯核（E165.1 主公军令 2026-12-09）
+import { E1651_PROBE_TIMEOUT_MS } from '../lib/e1651Hotfix.mjs';
 import { exportSolarReturnCard, solarSignLabel, solarArchetype } from '../lib/solarReturnCard.mjs';
 import type { SolarCardLang } from '../lib/solarReturnCard.mjs';
 // ⚖️ E130-PURE-SANCTUARY-RESTORE（主公军令 2026-11-09）：对话舱＝神圣陪伴净土——
@@ -761,18 +763,115 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       try { (window as unknown as { __ksE165Solar?: unknown }).__ksE165Solar = { width: r.width, height: r.height, bytes: r.blob.size, url: r.url }; } catch { /* noop */ }
     } catch { setNotice(t('familiar.chatNetErr')); }
   }, [lang, t]);
-  const send = useCallback(async (raw: string, opt?: { ritualProbe?: boolean }) => {
+  /* 🩹 E165.1（主公军令 2026-12-09）：仪式探针彻底静默化——独立于 send 的轻量请求（零共享流式态）：
+   *   · 探测期间聊天区零占位：不挂 assistant 空壳（无 ••• 思考点）、不触发 E143 记忆徽标（不消耗「已关联本命星盘」一次性徽标）、
+   *     不置 streaming（输入框与发送键照常可用，绝不阻塞用户主动发消息）；
+   *   · 仪式祝福成功落地 ⇒ 原子接管首语位（id 沿用 hello ＋ ritual 元数据）＋自动绽放 1 次；无仪式 ⇒ 零变化；
+   *   · 超时（E1651_PROBE_TIMEOUT_MS＝15s）/ 断网 / 鉴权失败 ⇒ 静默放弃（不提示、不写留存档；服务端同律不写去重标记）。
+   *   · 首语位已被用户对话/切语言改写 ⇒ 不覆盖（祝福仅落在未被触碰的静态问候位）。 */
+  const e165ProbeRequest = useCallback(async (cue: string) => {
+    const cueText = String(cue || '').trim();
+    if (!cueText) return;
+    const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    const list = listRef.current;
+    const hello = list.find((m) => m.id === 'hello');
+    const helloBackup = hello && hello.role === 'assistant' && !hello.ritual ? String(hello.text || '') : '';
+    if (!helloBackup || list.some((m) => m.ritual)) return;
+    let token: string | null = null;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      token = session?.access_token || null;
+    } catch { /* 无痕/断网 ⇒ 走灵宠档匿名绿道 */ }
+    const famRec = readFamiliarRecord(ls, FAMILIAR_LS_KEY);
+    if (!famRec) return;
+    const relationMode = String(famRec.profile.relation_mode || 'girlfriend');
+    const bt = extractBirthTruth(window.location.search, ls);
+    let timezone: string | undefined;
+    try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) timezone = tz; } catch { /* Intl 缺席 ⇒ 不传 */ }
+    const body = {
+      lang,
+      locale: lang,
+      relationMode,
+      name: String(famRec.profile.name || ''),
+      ritualProbe: true,
+      tzOffsetMin: -new Date().getTimezoneOffset(),
+      timezone,
+      birth: bt ? { date: bt.birthDate, time: bt.birthTime || '', lat: bt.lat, lon: bt.lon, tz: bt.tz } : undefined,
+      messages: [...list, { id: 'e1651-probe', role: 'user', text: cueText }]
+        .filter((m) => m.role === 'user' || (m.role === 'assistant' && m.text))
+        .map((m) => ({ role: m.role, content: m.text }))
+        .slice(-50),
+      familiar: token ? undefined : {
+        relationMode: String(famRec.profile.relation_mode || ''),
+        chartSig: String(famRec.chartSig || ''),
+        adoptedAt: String(famRec.adoptedAt || ''),
+      },
+    };
+    let acc = '';
+    let meta: E165RitualMeta | null = null;
+    try {
+      const ac: AbortSignal | undefined = typeof AbortSignal !== 'undefined' && typeof (AbortSignal as unknown as { timeout?: unknown }).timeout === 'function'
+        ? AbortSignal.timeout(E1651_PROBE_TIMEOUT_MS) : undefined;
+      const res = await fetch('/api/familiar/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+        ...(ac ? { signal: ac } : {}),
+      });
+      if (!res.ok) return;
+      const reader = res.body?.getReader();
+      if (!reader) return;
+      const dec = new TextDecoder();
+      let buf = '';
+      let doneSeen = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const ln of lines) {
+          const raw = ln.trim();
+          if (!raw.startsWith('data:')) continue;
+          const payload = raw.slice(5).trim();
+          if (!payload) continue;
+          let j: { delta?: unknown; done?: boolean; reset?: boolean; ritual?: Record<string, unknown> } | null = null;
+          try { j = JSON.parse(payload); } catch { j = null; }
+          if (!j) continue;
+          if (typeof j.delta === 'string') acc += j.delta;
+          if (j.reset === true) acc = '';
+          const rt = j.done ? j.ritual : null;
+          if (rt && typeof rt === 'object' && typeof rt.key === 'string' && typeof rt.fx === 'string') {
+            meta = { key: rt.key, cycleKey: String(rt.cycleKey || ''), fx: rt.fx, name: String(rt.name || ''),
+              hemisphere: String(rt.hemisphere || ''), sunSign: String(rt.sunSign || ''), solarLine: String(rt.solarLine || ''), year: Number(rt.year) || undefined };
+          }
+          // 🩹 E165.1：done 帧已到即停止读取——祝福落地不等待响应收尾（响应收尾可晚于 done 帧 1–2s，
+          //    若等流结束再接管，收尾一旦超过前端 15s 探测超时，祝福会随超时被静默丢弃）
+          if (j.done === true) doneSeen = true;
+        }
+        if (doneSeen) break;
+      }
+      try { reader.cancel().catch(() => { /* noop */ }); } catch { /* noop */ }
+    } catch { return; /* 静默放弃：探针失败绝不打扰 */ }
+    const text = acc.trim();
+    if (!meta || !text) return;
+    setMsgs((prev) => {
+      const head = prev[0];
+      if (!head || head.id !== 'hello' || head.role !== 'assistant' || head.ritual) return prev;
+      if (String(head.text || '').trim() !== helloBackup.trim()) return prev;
+      return [{ ...head, text, ritual: meta as E165RitualMeta }, ...prev.slice(1)];
+    });
+    e165PlayFx((meta as E165RitualMeta).fx);
+  }, [lang]);
+
+  const send = useCallback(async (raw: string) => {
     const text = String(raw || '').trim();
     if (!text || streaming) return;
     setNotice(null);
     const uid = `u-${Date.now()}`;
     const aid = `a-${Date.now()}`;
-    // 🆕 E165：仪式探针轮——不显示用户气泡（起势句由服务端本地化替换），仅挂 assistant 空壳承接祝福
-    const e165Probe = !!opt?.ritualProbe;
-    const e165HelloBackup = e165Probe ? ((listRef.current.find((m) => m.id === 'hello') || {}).text || '') : '';
-    let e165Meta: E165RitualMeta | null = null;
     let e165EchoAward = false;
-    setMsgs((prev) => (e165Probe ? [...prev, { id: aid, role: 'assistant', text: '' }] : [...prev, { id: uid, role: 'user', text }, { id: aid, role: 'assistant', text: '' }]));
+    setMsgs((prev) => [...prev, { id: uid, role: 'user', text }, { id: aid, role: 'assistant', text: '' }]);
     e164RoutesRef.current = []; // 🆕 E164 刀一：新轮次先清候选/路书真源（done 帧回填）
     e164BooksRef.current = [];
     setRouteCtas(null);
@@ -915,9 +1014,8 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         name,
         // 🆕 E129-刀三：会话首击标志（服务端 sessionOpen===true 严格判定 ⇒ 主动
         //  节律检索：未决事件回溯＋月相微仪式；非首击不传 ⇒ 服务端零查询零破坏）
-        sessionOpen: (firstStrikeRef.current === true && !e165Probe) ? true : undefined,
-        // 🆕 E165：仪式探针标记＋终端时区偏移（服务端当地日期判定的兜底真源）
-        ritualProbe: e165Probe ? true : undefined,
+        sessionOpen: firstStrikeRef.current === true ? true : undefined,
+        // 🆕 E165：终端时区偏移随行（服务端当地日期判定的兜底真源）
         tzOffsetMin: -new Date().getTimezoneOffset(),
         // 🆕 E126-刀三：物理区域时区随行（服务端白名单 fail-closed）
         timezone,
@@ -1008,14 +1106,6 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
           try {
             const j = JSON.parse(payload);
             if (j.delta) bufRef.current += j.delta;
-            // 🆕 E165：探针轮首帧 ⇒ 祝福接管首语位（撤下静态问候；无仪式时收尾复原）
-            if (e165Probe && j.delta && e165HelloBackup) {
-              setMsgs((prev) => (prev.some((m) => m.id === 'hello') ? prev.filter((m) => m.id !== 'hello') : prev));
-            }
-            if (j.done && j.ritual && typeof j.ritual === 'object' && typeof j.ritual.key === 'string' && typeof j.ritual.fx === 'string') {
-              e165Meta = { key: j.ritual.key, cycleKey: String(j.ritual.cycleKey || ''), fx: j.ritual.fx, name: String(j.ritual.name || ''),
-                hemisphere: String(j.ritual.hemisphere || ''), sunSign: String(j.ritual.sunSign || ''), solarLine: String(j.ritual.solarLine || ''), year: Number(j.ritual.year) || undefined };
-            }
             // 🆕 E165：回礼祝福 ⇒ 默契 +15（服务端幂等：同周期仅首次 award=true）
             if (j.done && j.ritualEcho && typeof j.ritualEcho === 'object' && j.ritualEcho.award === true) e165EchoAward = true;
             // 🆕 E164 刀三/刀一/刀二（主公军令 2026-12-07）：意图首帧 ⇒ 心绪微标门控；
@@ -1128,20 +1218,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       stopThrottle();
       setStreaming(false);
       setMsgs((prev) => prev.filter((m) => m.text || m.role === 'user'));
-      /* 🆕 E165：探针收口——仪式祝福落地 ⇒ 接管首语位（id 沿用 hello，会话档/切语言链零改动）＋随档留存元数据＋自动绽放 1 次；
-       * 无仪式 ⇒ 静态问候原样复原。回礼轮 award ⇒ 二次香槟金星火＋默契轻提示。心愿轮静默（零弹窗）。 */
-      if (e165Probe) {
-        const _meta = e165Meta;
-        setMsgs((prev) => {
-          const shell = prev.find((m) => m.id === aid);
-          const rest = prev.filter((m) => m.id !== aid && m.id !== 'hello');
-          if (_meta && shell && shell.text) return [{ id: 'hello', role: 'assistant', text: shell.text, ritual: _meta }, ...rest];
-          return [{ id: 'hello', role: 'assistant', text: e165HelloBackup }, ...rest];
-        });
-        if (_meta) {
-          e165PlayFx(_meta.fx);
-        }
-      } else if (e165EchoAward) {
+      /* 🩹 E165.1：仪式探针已独立为 e165ProbeRequest（静默、零占位、不阻塞输入）——此处仅保留回礼默契轻提示收口。
+       * 回礼轮 award ⇒ 二次香槟金星火＋默契轻提示。心愿轮静默（零弹窗）。 */
+      if (e165EchoAward) {
         e165PlayFx('champagne_fireworks');
         setBondToast({ id: aid });
         setAvatarBreathe(true);
@@ -1249,7 +1328,8 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
 }, []);
   /* 🆕 E165（主公军令 2026-12-08）：开舱仪式探针——
    *  · 当日已绽放的仪式祝福 ⇒ 随 localStorage 档复原到首条 assistant 气泡（✨ 可重放，不自动重放）；
-   *  · 否则开舱 700ms 后发一次探针（服务端判定当日仪式＋周期去重；无仪式 ⇒ 零模型帧、静态问候原样保留）。 */
+   *  · 否则开舱 700ms 后发一次静默探针 e165ProbeRequest（🩹 E165.1：零占位、零加载态、不阻塞输入；
+   *    服务端判定当日仪式＋周期去重；无仪式 ⇒ 零模型帧、静态问候原样保留）。 */
   useEffect(() => {
     if (!open) return;
     const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
@@ -1271,10 +1351,10 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
     const tm = window.setTimeout(() => {
       if (e165ProbeRef.current !== 'armed') return;
       e165ProbeRef.current = 'done';
-      void send(e165RitualCue(lang), { ritualProbe: true });
+      void e165ProbeRequest(e165RitualCue(lang));
     }, 700);
     return () => { window.clearTimeout(tm); if (e165ProbeRef.current === 'armed') e165ProbeRef.current = 'idle'; };
-  }, [open, send, lang]);
+  }, [open, e165ProbeRequest, lang]);
   /* 🆕 E165：仪式祝福随档留存（流式落地后写；重开同日复原 ✨ 与签卡入口） */
   useEffect(() => {
     if (!open || streaming) return;

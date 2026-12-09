@@ -78,6 +78,13 @@ export function e165LocalDate(now, place) {
   return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate(), hh: dt.getUTCHours() };
 }
 
+/** 月相峰值是否落在「此刻的当地日」（两地同一时区下的日历日相等；E165.1） */
+export function e1651PeakIsToday(now, peak, place) {
+  const a = e165LocalDate(now, place);
+  const b = e165LocalDate(peak, place);
+  return !!a && !!b && a.y === b.y && a.m === b.m && a.d === b.d;
+}
+
 /** 时区偏移分钟（IANA 时区在某时刻的偏移；非法 ⇒ null） */
 export function e165TzOffsetMin(now, tz) {
   const p = e165LocalDate(now, { tz, tzOffsetMin: NaN });
@@ -261,7 +268,9 @@ export function e165ResolveRitual(o) {
     if (def.langs && !def.langs.includes(lang)) continue;
     if (def.countries && !def.countries.includes(country)) continue;
     if (def.key === 'moon') {
-      if (!near || Math.abs(now - near.peak) > E165_MOON_WINDOW_MS) continue;
+      // 🩹 E165.1（主公军令 2026-12-09）：月相仪式＝「峰值所在当地日」全天成立（旧 ±12h 滑窗会把 12-09 00:51Z
+      //    的新月提前到北京 12-08 20:51 触发并占用当日去重位 ⇒ 12-09 当天反而静默）。当地日按仪式归属地时区裁决。
+      if (!near || !e1651PeakIsToday(now, near.peak, place)) continue;
       const r = finish(def, d, lang, ctx, now);
       r.moon = near.kind;
       r.name = def.name[near.kind][lang];

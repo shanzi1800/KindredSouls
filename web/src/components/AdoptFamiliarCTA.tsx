@@ -26,6 +26,17 @@ import { buildFamiliarAdoptPayload, isCleanFamiliarAdoptPayload, dictTerm, FAMIL
 import { familiarChartSig, shouldKeepFamiliarRecord } from '../lib/familiarHome.mjs';
 
 const GOLD = '#D4AF37';
+/** 🩹 E165.1（主公军令 2026-12-09）：灵宠永久锁——本机锁标记键（匿名/仅本机留存档用；登录账号以服务端账号权益档为唯一真源） */
+export const COMPANION_LOCK_LS_KEY = 'ks_e1651_companion_lock';
+/** 🩹 E165.1：带路确认落锁请求头（服务端据此把锁三键写入账号权益档，零 DDL；字段真源见 e1651Hotfix.mjs） */
+export const COMPANION_LOCK_HEADER = 'X-KS-Companion-Lock';
+/** 🩹 E165.1：仅本机留存档 ⇒ 本地锁；登录账号 ⇒ 以服务端回读为准（/api/me companionLocked） */
+export function readLocalCompanionLock(store: Storage | null): { role: string } | null {
+  try {
+    const v = JSON.parse((store && store.getItem(COMPANION_LOCK_LS_KEY)) || 'null');
+    return v && typeof v.role === 'string' && v.role ? { role: v.role } : null;
+  } catch { return null; }
+}
 
 const SAFE_TEXT: React.CSSProperties = {
   overflowWrap: 'anywhere',
@@ -66,6 +77,9 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
   const [adopted, setAdopted] = useState<string | null>(null);
   const [adoptedMode, setAdoptedMode] = useState<string>('');
   const [persisted, setPersisted] = useState(false);
+  // 🩹 E165.1：灵宠永久锁态（服务端真源优先；本机锁兜底匿名/仅本机档）；locking＝带路落锁请求在途
+  const [locked, setLocked] = useState(false);
+  const [locking, setLocking] = useState(false);
 
   // 跨刷新留存（灵宠档案是 localStorage 持久化铁律的**唯一例外**，与 FamiliarPicker 同源键）
   // 🔒 E49（主公亲令 2026-10-14）: 星盘绑定校验 —— 签名与当前盘不一致（或旧档无签名）⇒ 即弃即清，
@@ -86,8 +100,31 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
         setAdopted(name);
         setAdoptedMode(String((rec.profile && rec.profile.relation_mode) || ''));
         setPersisted(!!rec.persisted);
+        // 🩹 E165.1：本机锁（仅本机留存档或离线时的即时锁态；登录态随后由 /api/me 服务端真源覆盖）
+        const _lk = readLocalCompanionLock(localStorage);
+        if (_lk && _lk.role === String((rec.profile && rec.profile.relation_mode) || '')) setLocked(true);
       }
     } catch (_) { /* 隐私模式忽略 */ }
+    // 🩹 E165.1：服务端锁态回读（刷新/换设备登录同一邮箱 ⇒ 锁态永久生效；未登录或接口失败 ⇒ 维持本机锁）
+    let alive = true;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token || !alive) return;
+        const r = await fetch('/api/me', { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (!r.ok || !alive) return;
+        const me = await r.json();
+        if (!alive || !me || typeof me !== 'object') return;
+        if (me.companionLocked === true && typeof me.lockedRole === 'string' && me.lockedRole) {
+          setLocked(true);
+          setAdopted((cur) => (typeof me.lockedCompanion === 'string' && me.lockedCompanion ? me.lockedCompanion : cur));
+          setAdoptedMode(me.lockedRole);
+        } else if (me.companionLocked === false && !readLocalCompanionLock(localStorage)) {
+          setLocked(false);
+        }
+      } catch { /* 回读失败 ⇒ 维持本机态 */ }
+    })();
+    return () => { alive = false; };
   }, [birthDate, birthTime, lat, lon, tz, familiarLine]);
 
   const term = (key: string) => {
@@ -135,6 +172,7 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
       setAdopted(profile.name);
       setAdoptedMode(mode);
       setPersisted(!!data.persisted);
+      if (data.companionLocked === true) setLocked(true); // 🩹 E165.1：服务端锁态回填
       setOpen(false);
       // 🔴 E88-④（主公军令 2026-10-26）：认领完成 ⇒ **停留本页**（严禁自动跳转）。
       //    旧病根：认领成功即 onAdopted/整页跳 '/' ⇒ 用户只短暂瞥见「已就位＋带路
@@ -150,6 +188,52 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
       setErr(true);
     } finally {
       setPending(null);
+    }
+  };
+
+  /**
+   * 🩹 E165.1（主公军令 2026-12-09）：带路确认落锁——登录账号 ⇒ 同档案重发认领请求并携带落锁请求头，服务端写入
+   * 账号权益档三键（E1651_LOCK_FIELDS，零 DDL；字段真源见 e1651Hotfix.mjs）；仅本机留存档（未登录）⇒ 写本机锁。
+   * 任一环节失败都不阻断带路导航（下次带路点击幂等重试）；沙盒「重置全部沙盒测试态」清服务端锁与本机锁。
+   */
+  const lockThenLead = async (): Promise<void> => {
+    if (locking) return;
+    setLocking(true);
+    try {
+      const payload = buildFamiliarAdoptPayload({ birthDate, birthTime, lat, lon, tz }, adoptedMode || 'girlfriend');
+      let authHeader: Record<string, string> = {};
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) authHeader.Authorization = `Bearer ${session.access_token}`;
+      } catch (_) { /* 未登录 ⇒ 仅本机锁 */ }
+      if (authHeader.Authorization && isCleanFamiliarAdoptPayload(payload)) {
+        try {
+          const ac: AbortSignal | undefined = typeof AbortSignal !== 'undefined' && typeof (AbortSignal as unknown as { timeout?: unknown }).timeout === 'function'
+            ? AbortSignal.timeout(8000) : undefined;
+          const res = await fetch(FAMILIAR_ADOPT_PATH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeader, [COMPANION_LOCK_HEADER]: '1' },
+            body: JSON.stringify(payload),
+            ...(ac ? { signal: ac } : {}),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data && data.companionLocked === true && data.profile) {
+            // 锁定成功 ⇒ 档案以服务端回执为准（同角色幂等；名称随盘校准）
+            try {
+              const prev = JSON.parse(localStorage.getItem(FAMILIAR_LS_KEY) || 'null');
+              localStorage.setItem(FAMILIAR_LS_KEY, JSON.stringify({
+                profile: data.profile as FamiliarProfile, triad: data.triad || (prev && prev.triad) || null,
+                persisted: true, adoptedAt: new Date().toISOString(),
+                chartSig: familiarChartSig({ birthDate, birthTime, lat, lon, tz }), line: familiarLine,
+              }));
+            } catch (_) { /* 隐私模式忽略 */ }
+          }
+        } catch (_) { /* 落锁网络失败 ⇒ 本机锁兜底，不阻断带路 */ }
+      }
+      try { localStorage.setItem(COMPANION_LOCK_LS_KEY, JSON.stringify({ role: adoptedMode || 'girlfriend', at: new Date().toISOString() })); } catch (_) { /* 隐私模式忽略 */ }
+      setLocked(true);
+    } finally {
+      setLocking(false);
     }
   };
 
@@ -180,6 +264,9 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
               自动跳走守卫的同族补丁：已认领态提供 ↺ 重选入口，重选即覆盖旧档（服务端
               familiar_adopt 原生支持换绑，localStorage 同键覆盖写）。内联六语（零 i18n
               基准扰动，与上方 local-only 同模式）。 */}
+          {/* 🩹 E165.1（主公军令 2026-12-09）：灵宠确认带路后永久锁死——已锁 ⇒ ↺ 重新选择入口整体不渲染（节点数 0），
+              与账号级永久锁语种同权重；仅 PAYMENT_MODE=sandbox 的「重置全部沙盒测试态」可清锁。 */}
+          {!locked && (
           <button
             type="button"
             data-testid="adopt-reselect"
@@ -194,14 +281,24 @@ const AdoptFamiliarCTA: React.FC<AdoptFamiliarCTAProps> = ({ birthDate, birthTim
           >
             ↺ {lang === 'zh' ? '重新选择' : lang === 'en' ? 'Switch companion' : lang === 'es' ? 'Cambiar' : lang === 'fr' ? 'Changer' : lang === 'th' ? 'เปลี่ยนใหม่' : 'Đổi lại'}
           </button>
+          )}
+          {locked && (
+            <span data-testid="adopt-locked" style={{ fontSize: '10.5px', fontWeight: 600, color: 'rgba(240,208,96,0.82)', whiteSpace: 'nowrap', ...SAFE_TEXT }}>
+              {lang === 'zh' ? '已永久认领' : lang === 'en' ? 'Companion locked' : lang === 'es' ? 'Compañero fijado' : lang === 'fr' ? 'Compagnon lié' : lang === 'th' ? 'ผูกพันถาวรแล้ว' : 'Đã gắn bó'}
+            </span>
+          )}
           {/* 🐾 E55-3: 2.0 定制殿堂入口已战略隐藏（原 E54-4 位置，待 2.0 激活） */}
           {/* 🐾 E52（主公亲令 2026-10-15）: 右侧高亮方框「带路」按钮 —— 点击**单页路由直跳首页**，
               严禁 history.back 多次返回；文案性别化（她/他 按 relation_mode 白名单二分） */}
           <button
             type="button"
             data-testid="adopt-lead-home"
-            onClick={() => {
-              // 🐾 E78（主公亲令 2026-10-20）: 中部「灵宠已就位」条退役后，本按钮＝报告页
+            data-locked={locked ? '1' : '0'}
+            disabled={locking}
+            onClick={async () => {
+              // 🩹 E165.1（主公军令 2026-12-09）：用户亲手点击「由TA带路开始互动吧」⇒ 永久锁死当前灵宠与陪伴角色
+              //   （服务端把锁三键写入账号权益档后才导航；已锁 ⇒ 幂等直跳）。
+              await lockThenLead();
               //   唯一带路口。E76 承诺「开始互动」——落一次性 sessionStorage 意图标记，
               //   首页 FamiliarHomeCard 挂载时消费即删并自动唤醒对话舱（E66 抽屉舱）；
               //   try/catch 兜底 iOS 无痕模式抛错（不阻断跳转）。

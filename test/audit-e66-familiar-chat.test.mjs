@@ -141,9 +141,10 @@ test('E66 C1 前端抽屉舱：CTA 衔接 + 90ms 节流 + 语音槽位 + 零路�
   assert.ok(css.includes('477px'), '桌面端悬浮舱宽度应为 477px（E135 扩容 +15mm≈57px）');
   assert.ok(css.includes('contain: content'), '缺渲染隔离（E68 军令①）');
   assert.ok(css.includes('backdrop-filter'), '缺毛玻璃');
-  // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：E164 三颗横滚形态撤回 ⇒ E70 双核心 wrap 形态恢复（居中）
+  // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：E164 三颗横滚形态撤回 ⇒ E70 双核心 wrap 形态恢复
+  // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：双核心胶囊由居中改左对齐（与下方输入框左沿逐像素对齐）
   assert.ok(!/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(css), 'E70 药丸行禁横向滚动裁切');
-  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(css) && /\.ks-chat-pills\s*\{[^}]*justify-content:\s*center/.test(css), 'E164.1 药丸行须 wrap 受控换行＋居中');
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(css) && /\.ks-chat-pills\s*\{[^}]*justify-content:\s*flex-start/.test(css), 'E165.1 药丸行须 wrap 受控换行＋左对齐（flex-start）');
   assert.ok(/\.ks-chat-pill\s*\{[^}]*max-width:\s*100%/.test(css), 'E70 单颗药丸须限宽 max-width: 100%');
   // E71：运势气泡避让中央标题（双距 44px）＋ 手绘漫画尖角（双 Tail 双层三角）
   assert.ok(/\.ks-fam-bubble\s*\{[^}]*margin-left:\s*44px/.test(css), 'E71 Milo 气泡须右移（margin-left 44px）');

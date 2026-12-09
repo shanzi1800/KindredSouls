@@ -10,6 +10,12 @@
  *   运行：KS_BASE=http://127.0.0.1:4181 node scripts/e165-verify.mjs（KS_E165_SEG=A,B,C；KS_E165_LANGS=zh,en,fr,es,th,vi）
  *   纪律：只动专用测试号 +free（本地；每语段首复位）；产线不跑（禁写生产库）；零表结构变更；判定矩阵（国别/半球/日期/月相）
  *       由 audit-e165 纯核闸门守备（服务端真值 Date.now() 不可注入，真页仅验往返契约）。
+ *   🩹 E165.1 产线实弹急救（主公军令 2026-12-09）增补四段（留存 dev-artifacts/e1651-hotfix/）：
+ *   D · 静默仪式探测：探测在途 4s 期间聊天区零占位（零 .ks-chat-typing、助手气泡数不变、发送键照常可用）⇒ 祝福原子落地；
+ *       模拟 12-09 新月（lunar_halo 月晕）自动绽放＋播完即毁＋✨ 重开保留；探针 500 ⇒ 静默放弃（零提示、零留存）。
+ *   E · 双胶囊左对齐：Sophia/Milo × 1440×900/390×844 × 六语，首胶囊左沿与输入框左沿偏差 ≤1px、computed justify-content=flex-start。
+ *   F · 灵宠永久锁全链：带路 ⇒ 落锁（↺ 节点 0、锁态标识）⇒ /api/me 回读 ⇒ /result 重进仍锁 ⇒ 换角色 adopt 409 ⇒ 沙盒重置清锁。
+ *   G · 气象实测：Open-Meteo Forecast 杭州/上海真实气温（静态城市表直连）＋ 真后端「出差杭州」后续问气温含城市与度数。
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -17,12 +23,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(REPO, 'dev-artifacts', 'e165-ritual-engine');
+const OUT = path.join(REPO, 'dev-artifacts', 'e1651-hotfix'); // 🩹 E165.1：本轮留存目录
 fs.mkdirSync(OUT, { recursive: true });
 const AB_BIN = process.env.KS_AB_BIN || '/Users/apple/.workbuddy/binaries/node/workspace/node_modules/.bin';
 const BASE = (process.env.KS_BASE || 'http://127.0.0.1:4181').replace(/\/$/, '');
 const IS_PROD = /kindredsouls\.online/.test(BASE);
-const SEG = (process.env.KS_E165_SEG || (IS_PROD ? '' : 'A,B,C')).split(',').map((s) => s.trim()).filter(Boolean);
+const SEG = (process.env.KS_E165_SEG || (IS_PROD ? '' : 'A,B,C,D,E,F,G')).split(',').map((s) => s.trim()).filter(Boolean);
 const LANGS = (process.env.KS_E165_LANGS || 'zh,en,fr,es,th,vi').split(',').map((s) => s.trim()).filter(Boolean);
 const R = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e165RitualCalendar.mjs')).href);
 const I18N = Object.fromEntries(['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => [l, JSON.parse(fs.readFileSync(path.join(REPO, 'web/src/i18n/locales', l + '.json'), 'utf8')).familiar]));
@@ -223,9 +229,16 @@ fs.writeFileSync(INIT_FILE, `(() => {
       const probe = body.ritualProbe === true;
       window.__e165Calls.push({ probe, tz: body.tzOffsetMin, txt, lang, n: msgs.length });
       if (probe) {
-        if (!CS) return sse([{ done: true, chars: 0, model: 'ritual-probe', ritual: null }]);
-        const text = CS.text || TEXT[lang] || TEXT.zh;
-        return sse([...deltas(text), { done: true, chars: text.length, model: 'mock', intent: 'esoteric_guidance', routes: [], roadbooks: [], city: null, ritual: CS.ritual }]);
+        const FAIL = localStorage.getItem('ks_e165_fail') === '1';
+        const SLOW = Number(localStorage.getItem('ks_e165_slow') || '0');
+        let resp;
+        if (FAIL) resp = Promise.resolve(new Response('{"error":"MOCK_FAIL"}', { status: 500 }));
+        else if (!CS) resp = sse([{ done: true, chars: 0, model: 'ritual-probe', ritual: null }]);
+        else {
+          const text = CS.text || TEXT[lang] || TEXT.zh;
+          resp = sse([...deltas(text), { done: true, chars: text.length, model: 'mock', intent: 'esoteric_guidance', routes: [], roadbooks: [], city: null, ritual: CS.ritual }]);
+        }
+        return SLOW ? new Promise((r) => setTimeout(() => { resp.then(r, r); }, SLOW)) : resp; // 🩹 E165.1：模拟慢探针（探测在途零占位验收用）
       }
       let out = REPLY[lang] || REPLY.zh; let tail = {};
       if (txt === BLESS[lang]) { const award = window.__e165EchoN === 0; window.__e165EchoN += 1; tail = { ritualEcho: { award, bonus: 15, key: 'mock' } }; }
@@ -302,6 +315,10 @@ const E165_PROBE = `(() => {
     replayIn: inSheet(rb ? rd(rb.getBoundingClientRect()) : null), ctaIn: inSheet(cta ? rd(cta.getBoundingClientRect()) : null),
     bubbleOvf: first ? first.scrollWidth - first.clientWidth : 0, e165ids: [...sh.querySelectorAll('[data-testid^="e165-"]')].map((e) => e.getAttribute('data-testid')),
     pills: [...sh.querySelectorAll('.ks-chat-pills .ks-chat-pill')].map((p) => (p.innerText || '').trim()),
+    pillRects: [...sh.querySelectorAll('.ks-chat-pills .ks-chat-pill')].map((p) => rd(p.getBoundingClientRect())),
+    pillsJustify: (() => { const e = sh.querySelector('.ks-chat-pills'); return e ? getComputedStyle(e).justifyContent : ''; })(),
+    inputRect: (() => { const e = sh.querySelector('.ks-chat-input'); return e ? rd(e.getBoundingClientRect()) : null; })(),
+    sendDisabled: !!((sh.querySelector('.ks-chat-send') || {}).disabled), typing: sh.querySelectorAll('.ks-chat-typing').length, emptyAsst: as.filter((a) => !(a.innerText || '').trim()).length,
     sheetText: (sh.innerText || ''), iw: innerWidth, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
 })()`;
 const sendTurn = (text) => {
@@ -444,18 +461,30 @@ async function segB() {
   check('B1 真后端探针往返：首请求 ritualProbe=true＋locale＋时区偏移随行，SSE 正常收口（含 done 帧）', !!rec && rec.probe === true && rec.locale === 'zh' && Number.isFinite(rec.tz) && !!done, rec ? `probe=${rec.probe} locale=${rec.locale} tz=${rec.tz} ms=${rec.ms} frames=${fr.length}` : 'NO-REC');
   if (hasRitual) {
     check('B1b 当日有仪式 ⇒ 祝福帧落地（delta>0）＋done.ritual 带 key/fx', deltas > 0 && typeof done.ritual.fx === 'string', `key=${done.ritual.key} fx=${done.ritual.fx} deltas=${deltas}`);
-    const second = await waitForFn(() => { const a = abEval(`(() => (window.__e165Real || []).map((r) => ({ probe: r.probe, frames: r.frames })))()`); return a && a[1] && a[1].frames ? a[1] : null; }, 30000, 600);
-    check('B1c 周期去重：同周期再次探针 ⇒ 零模型帧直回 ritual:null', !!(second && second.frames.length === 1 && second.frames[0].ritual === null && !second.frames.some((f) => f.delta)), second ? `frames=${second.frames.length}` : 'NO-SECOND-PROBE');
   } else {
-    check('B1b 当日无仪式 ⇒ 零模型帧直回：仅 1 帧、model=ritual-probe、ritual=null、零 delta', fr.length === 1 && done.model === 'ritual-probe' && done.ritual === null && deltas === 0, `frames=${fr.length} model=${done && done.model} deltas=${deltas}`);
+    check('B1b 当日无仪式 ⇒ 零模型帧直回：仅 1 帧、model=ritual-probe、ritual=null、零 delta', fr.length === 1 && !!done && done.model === 'ritual-probe' && done.ritual === null && deltas === 0, `frames=${fr.length} model=${done && done.model} deltas=${deltas}`);
     check('B1c 零模型帧直回（本机含感知网络段等待，<45s）', rec.ms < 45000, `${rec.ms}ms`);
   }
   const p = await waitForFn(() => { const x = abEval(E165_PROBE); return x && x.firstText ? x : null; }, 15000);
-  check('B2 无仪式 ⇒ 静态问候原样复原（零仪式气泡、零画布、零签卡入口）、双核心胶囊不变', !!p && !p.ritualCls && p.nMounts === 0 && p.ctaCount === 0 && p.pills.length === 2, p ? `text=${p.firstText.slice(0, 24)} mounts=${p.nMounts}` : 'NO-HELLO');
-  shot('e165-B2-probe-none.png');
+  const pFx = hasRitual ? (waitForFn(() => { const x = abEval(E165_PROBE); return x && x.nMounts >= 1 ? x : null; }, 4000, 150) || p) : p; // 画布于祝福落地后下一帧挂载 ⇒ 等其挂载再判读
+  if (hasRitual) check('B2 有仪式 ⇒ 祝福气泡落地且自动绽放恰 1 次（lunar/节日模板零签卡入口）、双核心胶囊不变', !!pFx && pFx.ritualCls && pFx.nMounts === 1 && pFx.ctaCount === 0 && pFx.pills.length === 2 && !!pFx.replay, p ? `text=${p.firstText.slice(0, 24)} mounts=${p.nMounts} hook=${JSON.stringify(p.hook)} canvas=${p.canvas} residual=${p.residual} reduced=${abEval("(() => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches))()")}` : 'NO-HELLO');
+  else check('B2 无仪式 ⇒ 静态问候原样复原（零仪式气泡、零画布、零签卡入口）、双核心胶囊不变', !!p && !p.ritualCls && p.nMounts === 0 && p.ctaCount === 0 && p.pills.length === 2, p ? `text=${p.firstText.slice(0, 24)} mounts=${p.nMounts}` : 'NO-HELLO');
+  shot(hasRitual ? 'e1651-B2-ritual-real.png' : 'e165-B2-probe-none.png');
+  // 🩹 E165.1：祝福随档留存 ⇒ 同日重开舱不再发探针（调用数 0）且 ✨ 与祝福复原；服务端周期去重由 audit-e165 E165-16/E165-19 守备
+    reopenSheet('zh');
+    await waitForFn(() => { const x = abEval(E165_PROBE); return x && x.firstText ? x : null; }, 15000);
+    sleep(4000);
+    const again = abEval(E165_PROBE) || {};
+    const realN = abEval("(() => (window.__e165Real || []).length)()") || 0;
+    check('B1c 同日重开：祝福与 ✨ 随档复原、零二次探针请求（已绽放不再打扰）', again.ritualCls && !!again.replay && realN === 0, 'ritual=' + again.ritualCls + ' realRequests=' + realN);
+    shot('e1651-B1c-new-moon-real-reopen.png');
   const helloBefore = p ? p.firstText : '';
-  reopenSheet('zh');
-  const p2 = await waitForFn(() => { const x = abEval(E165_PROBE); return x && x.firstText ? x : null; }, 15000);
+  if (!hasRitual) { // 无仪式 ⇒ 此处重开再探针验幂等；有仪式 ⇒ 上方 B1c 已重开（当前页即重开后的页面）
+    reopenSheet('zh');
+    await waitForFn(() => { const x = abEval(E165_PROBE); return x && x.firstText ? x : null; }, 15000);
+    sleep(3000);
+  }
+  const p2 = abEval(E165_PROBE) || {};
   check('B3 重开舱再探针：问候一致、仍零残留（探针幂等、不重复起势）', !!p2 && p2.firstText === helloBefore && p2.nMounts === 0 && p2.ctaCount === 0, p2 ? `same=${p2.firstText === helloBefore}` : 'NO-HELLO');
 }
 
@@ -492,6 +521,240 @@ async function segC() {
   }
 }
 
+
+/* ═══════════ 🩹 E165.1 产线实弹急救（主公军令 2026-12-09）：D 静默探测 · E 胶囊左对齐 · F 永久锁 · G 气象实测 ═══════════ */
+const HOT = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e1651Hotfix.mjs')).href);
+const WX = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e164WeatherSense.mjs')).href);
+const SBK = await import(pathToFileURL(path.join(REPO, 'web/src/lib/sandboxCheckout.mjs')).href).catch(() => null);
+/** 模拟 2026-12-09 新月（cycleKey＝纯核月相峰值 1796777460000；fx=lunar_halo 月晕） */
+const MOON_NEW = { key: 'moon', cycleKey: 'moon:new:1796777460000', fx: 'lunar_halo', name: '新月', hemisphere: 'N', sunSign: '', solarLine: '', year: 2026, moon: 'new' };
+const clearFlags = () => abEval("(() => { ['ks_e165_slow', 'ks_e165_fail'].forEach((k) => localStorage.removeItem(k)); return 'FLAGS'; })()");
+const helloKeyCount = () => abEval("(() => Object.keys(localStorage).filter((k) => k.indexOf('ks_e165_ritual:') === 0).length)()");
+const setInput = (txt) => abEval("(() => { const el = document.querySelector('.ks-chat-input'); if (!el) return 'NO-INPUT'; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, " + asciiJs(txt) + "); el.dispatchEvent(new Event('input', { bubbles: true })); return 'SET'; })()");
+
+async function segD() {
+  const lang = 'zh';
+  const sess = await paidAs(FREE_EMAIL, lang, '+free D');
+  if (!sess) { check('D0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  ab('set', 'viewport', '1440', '900');
+  openSheetAs(sess, lang, 'girlfriend', { cs: { ritual: { ...MOON_NEW, text: BLESS_TEXT[lang] } } });
+  // ① 探测在途 4s：聊天区零占位、输入不阻塞
+  abEval("(() => { localStorage.setItem('ks_e165_slow', '4000'); return 'SLOW'; })()");
+  reopenSheet(lang);
+  await waitForFn(() => (abEval("(() => (window.__e165Calls || []).length)()") || 0) > 0, 8000, 100);
+  setInput('在吗');
+  sleep(900);
+  const inflight = abEval(E165_PROBE) || {};
+  const callsN = abEval("(() => (window.__e165Calls || []).length)()") || 0;
+  check('D1 探测在途零幽灵气泡：无 .ks-chat-typing 思考点、助手气泡数恒 1（静态问候原样）、无空助手占位', inflight.typing === 0 && inflight.n === 1 && inflight.emptyAsst === 0 && !inflight.ritualCls && callsN >= 1, 'typing=' + inflight.typing + ' n=' + inflight.n + ' empty=' + inflight.emptyAsst + ' calls=' + callsN);
+  check('D1b 探测在途不阻塞输入：输入框可输入、发送键可用', inflight.sendDisabled === false, 'sendDisabled=' + inflight.sendDisabled);
+  setInput('');
+  const live = await waitForFn(() => { const p = abEval(E165_PROBE); return p && p.ritualCls ? p : null; }, 15000);
+  check('D1c 祝福原子落地：首语位整体接管（文本＋月晕元数据齐备才落、气泡数仍为 1、零用户气泡）', !!live && live.n === 1 && live.users === 0 && live.firstText.includes(BLESS_TEXT[lang].slice(0, 8)) && live.cvAttr !== undefined, live ? 'n=' + live.n + ' users=' + live.users : 'NO-RITUAL');
+  const fx = waitForFn(() => { const p = abEval(E165_PROBE); return p && p.canvas ? p : null; }, 4000, 80);
+  sleep(900);
+  shot('e1651-D2-new-moon-lunar-halo-1440x900.png');
+  check('D2 模拟 12-09 新月 ⇒ 月晕 lunar_halo 自动绽放（独立 fixed 画布、模板名逐字）', !!fx && fx.canvas && fx.cvAttr === 'lunar_halo' && fx.cvPos === 'fixed' && fx.cvPe === 'none', fx ? 'fx=' + fx.cvAttr + ' pos=' + fx.cvPos : 'NO-CANVAS');
+  const gone = waitFxGone();
+  check('D2b 月晕播完即毁（≤6s 卸载、零残留、帧循环停）', gone.ok && gone.ms < 6000, gone.ok ? gone.ms + 'ms' : 'STILL-RESIDENT');
+  check('D2c 新月祝福气泡带 ✨ 重放入口（aria 逐字）', !!live && !!live.replay && live.replayAria === I18N[lang].ritual_replay_aria, live && live.replay ? live.replayAria : 'NO-REPLAY');
+  // ② 重开保留 ✨
+  setCase(null, true);
+  reopenSheet(lang);
+  await waitForFn(() => { const p = abEval(E165_PROBE); return p && p.firstText ? p : null; }, 15000);
+  sleep(2500);
+  const rest = abEval(E165_PROBE) || {};
+  const restCalls = abEval("(() => (window.__e165Calls || []).map((c) => c.probe))()") || [];
+  check('D3 重开保留 ✨ 与新月祝福（随档复原、零探针、零自动重放）', rest.ritualCls && !!rest.replay && rest.nMounts === 0 && restCalls.length === 0, 'ritual=' + rest.ritualCls + ' probes=' + restCalls.length + ' mounts=' + rest.nMounts);
+  shot('e1651-D3-reopen-keep-sparkle.png');
+  // ③ 探针失败 ⇒ 静默放弃
+  abEval("(() => { Object.keys(localStorage).forEach((k) => { if (k.indexOf('ks_e165_ritual:') === 0) localStorage.removeItem(k); }); localStorage.setItem('ks_e165_fail', '1'); return 'FAIL-ARM'; })()");
+  setCase(null);
+  abEval("(() => { localStorage.setItem('ks_e165_fail', '1'); return 'FAIL-ARM'; })()");
+  reopenSheet(lang);
+  const failHello = await waitForFn(() => { const p = abEval(E165_PROBE); return p && p.firstText ? p : null; }, 15000);
+  await waitForFn(() => ((abEval("(() => (window.__e165Calls || []).length)()") || 0) > 0), 8000, 150);
+  sleep(3500);
+  const failed = abEval(E165_PROBE) || {};
+  const netErr = I18N[lang].chatNetErr || '';
+  check('D4 探针 500 ⇒ 静默放弃：静态问候逐字原样、零仪式气泡、零错误提示、零留存档、零画布', !!failHello && !!failed && !failed.ritualCls && failed.firstText === failHello.firstText && failed.firstText.length > 4 && failed.nMounts === 0 && (netErr ? !failed.sheetText.includes(netErr) : true) && helloKeyCount() === 0 && failed.typing === 0, failed ? 'same=' + (failed.firstText === (failHello || {}).firstText) + ' netErr=' + netErr + ' keys=' + helloKeyCount() : 'NO-HELLO');
+  clearFlags();
+}
+
+async function segE() {
+  for (const lang of LANGS) {
+    const sess = await paidAs(FREE_EMAIL, lang, '+free E-' + lang);
+    if (!sess) { check('E0 ' + lang + ' 沙盒付费会话', false, 'NO-SESSION'); continue; }
+    for (const mode of ['girlfriend', 'buddy']) {
+      if (mode === 'girlfriend') openSheetAs(sess, lang, mode, { cs: null });
+      else reopenSheet(lang, mode);
+      for (const [vw, vh, tag] of VIEWPORTS) {
+        ab('set', 'viewport', String(vw), String(vh));
+        sleep(600);
+        const p = abEval(E165_PROBE);
+        const d = p && p.pillRects && p.pillRects[0] && p.inputRect ? Math.abs(p.pillRects[0].l - p.inputRect.l) : NaN;
+        const ok = !!p && p.pills.length === 2 && d <= 1 && /^(flex-start|flow-start)$/.test(p.pillsJustify) && p.pillRects.every((r) => r.l >= p.inputRect.l - 1) && p.sw <= p.cw + 1;
+        check('E ' + lang + ' ' + (mode === 'buddy' ? 'Milo' : 'Sophia') + ' ' + vw + '×' + vh + ' 首胶囊左沿−输入框左沿=' + (Number.isFinite(d) ? d.toFixed(2) : 'NaN') + 'px（≤1）、computed justify-content=' + p.pillsJustify, ok, p ? 'pillL=' + (p.pillRects[0] || {}).l + ' inputL=' + (p.inputRect || {}).l + ' justify=' + p.pillsJustify : 'NO-PROBE');
+        if (tag === 'mobile' || (lang === 'zh' && vw === 1440)) shot('e1651-E-' + lang + '-' + mode + '-' + vw + 'x' + vh + '.png');
+      }
+    }
+    await resetAccount(sess, '+free E-' + lang + ' 收尾复位');
+  }
+}
+
+/** 报告页表单直达（沿 e163-verify：日期段序 zh＝YYYYMMDD；城市取下拉首项） */
+/** @returns {{ok:boolean, step:string}} */
+function toResultPage(lang, names, seq) {
+  const fail = (step) => ({ ok: false, step });
+  abEval("(() => { ['ks_result'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); }); return 'CLEAN'; })()");
+  ab('open', BASE + '/?lang=' + lang);
+  waitLanding();
+  if (!has('.landing-start-btn', 20000)) return fail('landing');
+  ab('click', '.landing-start-btn');
+  if (!has('.mode-option', 10000)) return fail('mode-option');
+  ab('click', '.mode-option');
+  if (!has('[data-testid="e156-cta"]', 15000)) return fail('input-page');
+  ab('fill', '[data-testid="e156-name-a"]', names[0]);
+  ab('fill', '[data-testid="e156-name-b"]', names[1]);
+  const tagDates = (idx, key) => abEval("(() => { const el = document.querySelectorAll('.date-manual')[" + idx + "]; if (!el) return 'MISSING'; el.querySelector('.date-part').setAttribute('data-e156', '" + key + "'); return 'OK'; })()");
+  tagDates(0, 'dateA'); ab('click', '[data-e156="dateA"]'); ab('keyboard', 'type', seq[0]);
+  waitForFn(() => tagDates(1, 'dateB') === 'OK', 8000);
+  ab('click', '[data-e156="dateB"]'); ab('keyboard', 'type', seq[1]);
+  sleep(400);
+  for (let idx = 0; idx < 2; idx += 1) {
+    const fold = "[...document.querySelectorAll('.ks-fold')][" + idx + "]";
+    abEval("(() => { const t = [...document.querySelectorAll('.ks-fold-trigger')][" + idx + "]; if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return 'OK'; })()");
+    waitForFn(() => abEval("(() => { const f = " + fold + "; return !!(f && f.dataset.settled === 'true' && f.dataset.open === 'true'); })()") === true ? true : null, 8000);
+    abEval("(() => { const i = " + fold + ".querySelector('.ks-fold-inner input'); if (!i) return 'NO-INPUT'; i.scrollIntoView({ block: 'center' }); i.focus(); return 'OK'; })()");
+    ab('keyboard', 'type', lang === 'zh' ? '深圳' : 'Shenzhen');
+    waitForFn(() => abEval("(() => { const o = " + fold + ".querySelector('.ks-fold-inner .celestial-scrollbar > div'); return o ? o.innerText : null; })()"), 10000, 300);
+    abEval("(() => { const o = " + fold + ".querySelector('.ks-fold-inner .celestial-scrollbar > div'); if (!o) return 'NO-OPT'; o.click(); return 'OK'; })()");
+    waitForFn(() => abEval("!" + fold + ".querySelector('.ks-fold-inner .celestial-scrollbar')") === true ? true : null, 5000, 200);
+    abEval("(() => { const t = [...document.querySelectorAll('.ks-fold-trigger')][" + idx + "]; if (t && t.getAttribute('aria-expanded') === 'true') t.click(); return 'OK'; })()");
+  }
+  const digits = abEval("(() => [0, 1].map((idx) => { const el = document.querySelectorAll('.date-manual')[idx]; return el ? [...el.querySelectorAll('input')].map((i) => i.value || '').join('').replace(/\\D/g, '').length : -1; }))()");
+  const cities = abEval("(() => [0, 1].map((idx) => { const f = document.querySelectorAll('.ks-fold')[idx]; return f ? ((f.querySelector('.ks-fold-inner input') || {}).value || '') : 'NO-FOLD'; }))()");
+  info('F0 表单态', 'digits=' + JSON.stringify(digits) + ' cities=' + JSON.stringify(cities));
+  clickJs('[data-testid="e156-cta"]');
+  if (!has('.result-page', 90000)) return fail('result digits=' + JSON.stringify(digits) + ' cities=' + JSON.stringify(cities));
+  return { ok: true, step: 'ok' };
+}
+const ADOPT_CARD = '[data-testid="adopt-familiar-cta"]';
+const ADOPT_PROBE = "(() => { const c = document.querySelector('" + ADOPT_CARD + "'); if (!c) return null; const lead = c.querySelector('[data-testid=\"adopt-lead-home\"]'); const rb = lead ? lead.getBoundingClientRect() : null; const lk = c.querySelector('[data-testid=\"adopt-locked\"]'); const lb = lk ? lk.getBoundingClientRect() : null; return { adopted: c.getAttribute('data-adopted'), reselect: c.querySelectorAll('[data-testid=\"adopt-reselect\"]').length, locked: c.querySelectorAll('[data-testid=\"adopt-locked\"]').length, lead: !!lead, leadLocked: lead ? lead.getAttribute('data-locked') : '', leadDisabled: lead ? !!lead.disabled : '', leadW: rb ? Math.round(rb.width * 100) / 100 : 0, leadH: rb ? Math.round(rb.height * 100) / 100 : 0, leadB: rb ? Math.round((innerHeight - rb.bottom) * 100) / 100 : null, lockedW: lb ? Math.round(lb.width * 100) / 100 : 0, text: (c.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 160) }; })()";
+
+async function segF() {
+  const lang = 'zh';
+  const sess = await paidAs(FREE_EMAIL, lang, '+free F');
+  if (!sess) { check('F0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  ab('set', 'viewport', '1440', '900');
+  abEval("(() => { ['ks_e1651_companion_lock', 'ks_familiar'].forEach((k) => localStorage.removeItem(k)); return 'CLEAN'; })()");
+  ab('open', BASE + '/?lang=' + lang); waitLanding(); injectSession(sess); // 🩹 新浏览器会话须先注入登录态（E163.7 支付前登录门）
+  const step = toResultPage(lang, ['阿山', '小北'], ['19900615', '19880823']);
+  if (!step.ok) { check('F0 报告页到达（表单直达）', false, 'STEP=' + step.step); return; }
+  // 已付费会员（single_report）≠ 合盘单次深报权益 ⇒ 认领卡在付费墙之后；沙盒补记 compatibility_once（只动 +free）后重进
+  // 付费墙为异步挂载 ⇒ 先等其现身（或认领卡先行就位）
+  const pw = await waitForFn(() => { const a = abEval("!!document.querySelector('[data-testid=\"e159-scene-switch-paywall\"]')"); const b = abEval("!!document.querySelector('" + ADOPT_CARD + "')"); return a === true || b === true ? (a ? 'paywall' : 'card') : null; }, 30000, 500);
+  info('F0 报告页首屏', 'state=' + pw);
+  if (pw === 'paywall') {
+    // 走页面收银台（付讫回场须落会话解锁标记；纯接口补记不触发页面态）——沿 e163-verify openCashier/payViaCashier
+    const unlocked = abEval("(() => { const b = [...document.querySelectorAll('button, [role=\"button\"]')].find((x) => /立即解锁/.test(x.innerText || '')); if (!b) return 'NO-BTN'; b.click(); return 'CLICKED'; })()");
+    const cashier = has('[data-testid="sandbox-cashier"] [data-testid="sandbox-pay-btn"]', 25000);
+    info('F0 收银台', 'unlock=' + unlocked + ' cashier=' + !!cashier);
+    if (cashier) clickJs('[data-testid="sandbox-pay-btn"]');
+    has('.result-page', 90000);
+    sleep(2500);
+  }
+  const card0 = has(ADOPT_CARD, 240000);
+  if (!card0) {
+    shot('e1651-F0-DIAG-no-card.png');
+    const dg = abEval("(() => JSON.stringify({ url: location.href, lang: document.documentElement.lang, tok: (sessionStorage.getItem('ks_access_token') || '').length, sb: Object.keys(localStorage).filter((k) => /sb-|ks_result|familiar/.test(k)), cashier: !!document.querySelector('[data-testid=\"sandbox-cashier\"]'), paywall: !!document.querySelector('[data-testid=\"e159-scene-switch-paywall\"]'), bars: ['once', 'monthly', 'yearly', 'tarot'].filter((k) => !!document.querySelector('[data-testid=\"e158-bar-' + k + '\"]')), frame: !!document.querySelector('[data-testid=\"compat-once-metal-frame\"]'), cursor: !!document.querySelector('.ks-report-cursor'), failed: !!document.querySelector('[data-testid=\"e161-autogen-failed\"]'), adopt: document.querySelectorAll('[data-testid=\"adopt-familiar-cta\"]').length, folds: document.querySelectorAll('.ks-fold-trigger').length, body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 500) }))()");
+    check('F0 报告页灵宠认领卡在场（已付费 ⇒ 洞察与出生城市就绪）', false, 'NO-CARD ' + String(dg).slice(0, 900)); return;
+  }
+  const snap = abEval("(() => JSON.stringify({ ls: localStorage.getItem('ks_result'), su: sessionStorage.getItem('ks_result'), un: sessionStorage.getItem('ks_compat_session_unlocked'), url: location.href }))()");
+  const reenter = () => {
+    ab('open', JSON.parse(snap).url);
+    waitLanding();
+    abEval("(() => { const s = " + asciiJs(JSON.parse(snap)) + "; if (s.ls) localStorage.setItem('ks_result', s.ls); if (s.su) sessionStorage.setItem('ks_result', s.su); if (s.un) sessionStorage.setItem('ks_compat_session_unlocked', s.un); return 'RESTORED'; })()");
+    ab('open', JSON.parse(snap).url); // 带路点击会清 ks_result ⇒ 裸开 /result 会被重定向回首页；先回填再重开
+    return !!has('.result-page', 60000);
+  };
+  const me0 = await me(sess);
+  abEval("(() => { localStorage.removeItem('ks_e1651_companion_lock'); return 'OK'; })()");
+  reenter();
+  if (!has(ADOPT_CARD, 60000)) { check('F1 重进报告页灵宠认领卡在场', false, 'NO-CARD'); return; }
+  // 真实认领流程（用户亲手点）：展开关系卡 → 选「女友」→ 服务端落档 ⇒ 已认领态（↺＋带路）
+  const openCards = abEval("(() => { const c = document.querySelector('" + ADOPT_CARD + "'); if (!c) return 'NO-CARD'; const b = c.querySelector('button'); if (!b) return 'NO-BTN'; b.click(); return 'OPENED'; })()");
+  if (openCards === 'OPENED') {
+    abEval("(() => { const c = document.querySelector('" + ADOPT_CARD + "'); const b = [...c.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === " + asciiJs(I18N.zh.girlfriend) + "); if (!b) return 'NO-CARD-BTN'; b.click(); return 'ADOPTING'; })()");
+    await waitForFn(() => abEval("(() => document.querySelector('" + ADOPT_CARD + "')?.getAttribute('data-adopted'))()") === '1' ? true : null, 90000, 500);
+  }
+  if (!has(ADOPT_CARD, 60000)) { check('F1 重进报告页灵宠认领卡在场', false, 'NO-CARD'); return; }
+const expandFold = () => { const r = abEval("(() => { const b = document.querySelector('[data-testid=\"e158-bar-once\"]'); if (!b) return 'NO-BAR'; b.click(); return 'EXPANDED'; })()"); if (r === 'EXPANDED') sleep(1200); }; // 🩹 E165.1：E158 已付费报告默认四区全折叠 ⇒ 认领卡随 AI 洞察区 display:none，先展开再判读
+const scrollCard = () => abEval("(() => { const c = document.querySelector('" + ADOPT_CARD + "'); if (!c) return 'NO-CARD'; const sc = []; if (document.scrollingElement && document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight + 4) sc.push(document.scrollingElement); let e = c.parentElement, hops = 0; while (e && hops < 40) { const cs = getComputedStyle(e); if (e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(cs.overflowY)) sc.push(e); e = e.parentElement; hops += 1; } let moved = 0; for (let k = 0; k < 8; k += 1) { const r = c.getBoundingClientRect(); const d = r.top - innerHeight / 2 + r.height / 2; if (Math.abs(d) < 2) break; let any = false; for (const x of sc) { const b = x.scrollTop; x.scrollTop = b + d; const m = x.scrollTop - b; if (m) { moved += 1; any = true; break; } } if (!any) break; } return 'SCROLLED:' + moved + '/' + sc.length; })()");
+  expandFold(); scrollCard();
+  const pre = abEval(ADOPT_PROBE) || {};
+  check('F1 锁前：↺「重新选择」在场（节点数 1）、带路按钮未锁、/api/me companionLocked=false', pre.adopted === '1' && pre.reselect === 1 && pre.locked === 0 && pre.lead && pre.leadLocked === '0' && pre.leadW > 0 && pre.leadH > 0 && me0.companionLocked === false, 'open=' + openCards + ' lead=' + pre.leadW + '×' + pre.leadH + ' reselect=' + pre.reselect + ' me=' + me0.companionLocked);
+  sleep(600);
+  shot('e1651-F1-before-lock.png');
+  abEval("(() => { const b = document.querySelector('" + ADOPT_CARD + " [data-testid=\"adopt-lead-home\"]'); if (!b) return 'NO-LEAD'; b.click(); return 'LEAD'; })()");
+  let lockedMe = null; { const t0 = Date.now(); while (Date.now() - t0 < 30000 && !lockedMe) { const m = await me(sess); if (m.companionLocked === true) lockedMe = m; else sleep(800); } }
+  check('F2 点「由她带路开始互动吧」⇒ 服务端落锁（/api/me companionLocked=true、lockedRole=girlfriend、lockedCompanion 非空）', !!lockedMe && lockedMe.lockedRole === 'girlfriend' && typeof lockedMe.lockedCompanion === 'string' && lockedMe.lockedCompanion.length > 0, lockedMe ? 'role=' + lockedMe.lockedRole + ' name=' + lockedMe.lockedCompanion : 'NOT-LOCKED');
+  reenter();
+  if (!has(ADOPT_CARD, 300000)) { // 重进后洞察重生成（流式）⇒ 认领卡随后挂载
+    shot('e1651-F3-DIAG-no-card.png');
+    const dg3 = abEval("(() => JSON.stringify({ url: location.href, tok: (sessionStorage.getItem('ks_access_token') || '').length, keys: Object.keys(localStorage).filter((k) => /ks_|sb-/.test(k)), paywall: !!document.querySelector('[data-testid=\"e159-scene-switch-paywall\"]'), cursor: !!document.querySelector('.ks-report-cursor'), body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 300) }))()");
+    check('F3 重进 /result', false, 'NO-CARD ' + String(dg3).slice(0, 700)); return;
+  }
+  expandFold(); scrollCard();
+  const post = abEval(ADOPT_PROBE) || {};
+  check('F3 锁后重进 /result：↺ 节点数 0、「已永久认领」锁态标识在场、带路按钮 data-locked=1 可点', post.reselect === 0 && post.locked === 1 && post.lead && post.leadLocked === '1' && post.leadDisabled === false && post.leadW > 0 && post.lockedW > 0 && Math.abs(post.leadB) < 900 && /已永久认领/.test(post.text), 'reselect=' + post.reselect + ' locked=' + post.locked + ' leadLocked=' + post.leadLocked + ' lead=' + post.leadW + '×' + post.leadH + ' lockedW=' + post.lockedW + ' leadB=' + post.leadB);
+  sleep(600);
+  shot('e1651-F3-locked-result.png');
+  // 换角色 ⇒ 409；同角色幂等放行
+  if (SBK) {
+    const base = { birthDate: '1990-06-15', birthTime: '12:00', lat: 30.57, lon: 104.06, tz: 'Asia/Shanghai' };
+    const other = await apiPost('/api/familiar/adopt', sess, SBK.buildFamiliarAdoptPayload(base, 'buddy'), 30000);
+    const same = await apiPost('/api/familiar/adopt', sess, SBK.buildFamiliarAdoptPayload(base, 'girlfriend'), 30000);
+    check('F4 写接口：已锁账号换角色认领 ⇒ 409 COMPANION_LOCKED（回传 lockedRole）', other.status === 409 && other.body.code === 'COMPANION_LOCKED' && other.body.lockedRole === 'girlfriend', 'status=' + other.status + ' code=' + other.body.code);
+    check('F4b 同角色重复认领幂等放行（200，companionLocked=true）', same.status === 200 && same.body.companionLocked === true, 'status=' + same.status + ' locked=' + same.body.companionLocked);
+  } else check('F4 写接口 409（payload 构造核缺席）', false, 'NO-SBK');
+  const still = await me(sess);
+  check('F4c 409 后锁态不变（仍 girlfriend）', still.companionLocked === true && still.lockedRole === 'girlfriend', 'role=' + still.lockedRole);
+  const resetOk = await resetAccount(sess, '+free F 沙盒重置');
+  await new Promise((r) => setTimeout(r, 2500));
+  const after = await me(sess);
+  check('F5 沙盒「重置全部沙盒测试态」⇒ 清锁（/api/me companionLocked=false）', resetOk && after.companionLocked === false, 'reset=' + resetOk + ' locked=' + after.companionLocked);
+}
+
+async function segG() {
+  const sess = await paidAs(FREE_EMAIL, 'zh', '+free G');
+  if (!sess) { check('G0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  for (const name of ['杭州', '上海']) {
+    const c = HOT.e1651LookupCity(name);
+    let w = null; let err = '';
+    try { w = await WX.e164FetchWeather(c.lat, c.lon, { timeoutMs: 8000 }); } catch (e) { err = String(e && e.message); }
+    check('G1 Open-Meteo Forecast 实测·' + name + '（静态城市表坐标直连，真实气温）', !!w && Number.isFinite(w.temp) && w.temp > -40 && w.temp < 50, w ? 'temp=' + w.temp + '℃ feels=' + w.feels + ' tmax=' + w.tmax + '/' + w.tmin + ' kind=' + w.kind : 'NULL ' + err);
+  }
+  const hasTemp = (t) => /\d+(\.\d+)?\s*(℃|°C|度|°)/i.test(t || '');
+  const sseChat = async (messages) => {
+    const r = await fetch(BASE + '/api/familiar/chat', { method: 'POST', headers: authed(sess), body: JSON.stringify({ locale: 'zh', messages, relationMode: 'girlfriend', name: '阿胖' }), signal: AbortSignal.timeout(120000) }).catch(() => null);
+    if (!r || !r.ok) return { status: r ? r.status : 0, text: '', done: {} };
+    const raw = await r.text().catch(() => '');
+    let text = ''; const done = {};
+    for (const line of raw.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      try { const j = JSON.parse(line.slice(6)); if (j.reset) text = ''; if (j.delta) text += j.delta; if (j.done) Object.assign(done, j); } catch (_) { /* noop */ }
+    }
+    return { status: r.status, text, done };
+  };
+  const ask = '今天下午出差刚到杭州';
+  const r1 = await sseChat([{ role: 'user', content: ask }]);
+  const r2 = await sseChat([{ role: 'user', content: ask }, { role: 'assistant', content: r1.text }, { role: 'user', content: '今天多少度啊？' }]);
+  info('G2 真后端回复', (r2.text || '').replace(/\s+/g, ' ').slice(0, 160));
+  check('G2 真后端「出差杭州」后续问气温 ⇒ 回复含杭州与实时气温（度数），零「连不上」类说辞、协议零外泄', /杭州/.test(r2.text) && hasTemp(r2.text) && !/连不上|实时气象|weather app|⟪KS164/.test(r2.text), 'city=' + /杭州/.test(r2.text) + ' temp=' + hasTemp(r2.text) + ' status=' + r2.status);
+  await resetAccount(sess, '+free G 收尾复位');
+}
+
 /* ── 主流程 ── */
 if (IS_PROD) console.log('⛔ 产线不跑 E165 真页验收（会话/付费/对话均属写操作；产线只做 /api/health 双证）');
 else {
@@ -503,6 +766,10 @@ else {
     if (SEG.includes('A')) { console.log('\n━━━ A · 本地真页 Mock（仪式绽放／粒子／重放／回礼幂等／心愿静默／去按钮／签卡） ━━━'); await segA(); }
     if (SEG.includes('B')) { console.log('\n━━━ B · 本地真后端 · 真探针往返（被动旁听） ━━━'); await segB(); }
     if (SEG.includes('C')) { console.log('\n━━━ C · 六语 × 双视口 × 两大场景布局 ━━━'); await segC(); }
+    if (SEG.includes('D')) { console.log('\n━━━ 🩹 D · E165.1 静默仪式探测（零幽灵气泡／新月月晕／失败静默） ━━━'); await segD(); clearFlags(); }
+    if (SEG.includes('E')) { console.log('\n━━━ 🩹 E · E165.1 双胶囊左对齐矩阵 ━━━'); await segE(); }
+    if (SEG.includes('F')) { console.log('\n━━━ 🩹 F · E165.1 灵宠永久锁全链 ━━━'); await segF(); }
+    if (SEG.includes('G')) { console.log('\n━━━ 🩹 G · E165.1 气象实测 ━━━'); await segG(); }
   } catch (e) {
     check('验收脚本异常中止', false, String((e && (e.stderr || e.stdout)) || (e && e.message) || e).replace(/\s+/g, ' ').slice(0, 700));
   } finally {
@@ -512,5 +779,5 @@ else {
 }
 const failed = results.filter((r) => !r.ok);
 fs.writeFileSync(path.join(OUT, 'verify-report.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), pass: results.length - failed.length, fail: failed.length, results }, null, 2));
-console.log(`\n🏁 E165 真页验收：${results.length - failed.length}/${results.length} 通过${failed.length ? `；红项 ${failed.length}` : ''}`);
+console.log(`\n🏁 E165 真页验收（含 E165.1 增补）：${results.length - failed.length}/${results.length} 通过${failed.length ? `；红项 ${failed.length}` : ''}`);
 process.exit(failed.length ? 1 : 0);

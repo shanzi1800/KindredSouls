@@ -281,7 +281,7 @@ test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算�
   assert.ok(SERVER.includes("await import('./web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('./web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
-  assert.ok(ep.includes('Promise.race([_e164SenseP') && ep.includes('r(null), E164_SENSE_BUDGET_MS))'), '感知解析网络段总预算 E164_SENSE_BUDGET_MS（缺省 5000ms；绝不阻塞）');
+  assert.ok(ep.includes('Promise.race([_e164SenseP') && (ep.includes('r(null), E164_SENSE_BUDGET_MS))') || ep.includes('body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS')), '感知解析网络段总预算 E164_SENSE_BUDGET_MS（缺省 5000ms；绝不阻塞）；🔴 后继化（E165.1 产线实弹急救）：仪式探测轮放宽至 E1651_SENSE_BUDGET_MS=15000');
   assert.ok(SERVER.includes('E164_SENSE_BUDGET_MS) || 5000') && SERVER.includes('E164_NET_TIMEOUT_MS) || 2500'), '网络段预算常量（缺省 2500/5000ms，可经环境变量放宽供本地慢网验真）');
   assert.ok(ep.indexOf('_e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History)') < ep.indexOf('const _e164SenseP =') && ep.includes("_e1641GeoSync.eff.branch === 'A'") && ep.includes('timedOut: true'), 'E164.1：地理态同步段先行落档；网络段超时以同步段兜底（分支 A 城市绝不因超时丢失，分支 B 超时退回轻问）');
   assert.equal(ep.includes('timeoutMs: 2800'), false, '网络段单请求硬超时统一走 E164_NET_TIMEOUT_MS');
@@ -291,7 +291,7 @@ test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算�
   assert.equal(count(ep, 'onDelta: emitDelta'), 0, 'emitDelta 不再被流调用直接消费（协议零外泄）');
   assert.ok(ep.includes('const delta = (t) => onDelta(t);'), '续写路径同走过滤器');
   assert.ok(ep.includes('if (_e164Filter) _e164Filter.reset();'), '弃流重试同步清空过滤器');
-  assert.ok(ep.includes('_e164Settle();') && count(ep, '_e164Settle();') === 2, '终文本协议收口（流结束＋done 前二次）');
+  assert.ok(ep.includes('_e164Settle();') && count(ep, '_e164Settle();') === 3, '终文本协议收口（流结束＋done 前二次；E165.1 祝福兜底落地后第三次收口）');   // 🔴 后继化（E165.1 产线实弹急救）：2→3（兜底祝福 emitDelta 后补一次收口）
   assert.ok(ep.includes('...( _e164IntentPre ? { intent: _e164IntentPre } : {})'), '首帧 meta.intent');
   assert.ok(ep.includes('..._e164Done,'), 'done 帧随行 routes/roadbooks/city/intent');
   assert.ok(ep.includes('intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut'), 'done 帧契约字段');
@@ -299,7 +299,7 @@ test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算�
   assert.ok(ep.includes('_e163Rt.hour >= 23 || _e163Rt.hour < 6'), '深夜 23:00–05:59 低噪模式按用户当地时间');
   assert.ok(SERVER.includes('const payload = { companion_geo: g1.e1641GeoPayload(geo) };') && SERVER.includes('if (geo.home_city) payload.companion_city = geo.home_city;'), '🔴 后继化（E164.1）：双层地理态持久化走既有 paid_plans 字段（零表结构变更）');
   assert.equal(/CREATE TABLE|ALTER TABLE/.test(ep), false, '零 DDL');
-  assert.ok(SERVER.includes('ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });'), 'IP 取 x-forwarded-for 首跳（代理链安全提取；E164.1 仅分支 B 才查询）');
+  assert.ok(SERVER.includes('const _e1651IpP = Promise.resolve().then(() => core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS }));'), 'IP 取 x-forwarded-for 首跳（代理链安全提取）；🔴 后继化（E165.1 产线实弹急救）：IP 解析并行预发起，分支 B 等待裁决城市；分支 A 仅取作「IP 回常驻城自动解绑／跨天差旅核对」，绝不参与城市裁决');
 });
 
 test('E164-13 前端接线：纯双核心胶囊（E164.1 撤回分时段生活胶囊）／心绪徽章意图门控／候选路线确认胶囊／动态路书卡／常驻地写入', () => {
@@ -307,7 +307,7 @@ test('E164-13 前端接线：纯双核心胶囊（E164.1 撤回分时段生活�
   assert.ok(/const pills = \[t\('familiar\.chatQ1'\), t\('familiar\.chatQ3'\)\];/.test(SHEET), '胶囊栏恰两颗 [chatQ1, chatQ3]（纯双核心专业入口）');
   assert.equal(SHEET.includes('e164DynamicPills'), false, '前端零引用分时段动态胶囊');
   assert.equal(/chatQ[4-9]|morning_weather_outfit|night_clear_mind/.test(SHEET), false, '界面零生活胶囊文案');
-  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(CSS) && /\.ks-chat-pills\s*\{[^}]*justify-content:\s*center/.test(CSS), '胶囊栏受控换行＋居中');
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*flex-wrap:\s*wrap/.test(CSS) && /\.ks-chat-pills\s*\{[^}]*justify-content:\s*flex-start/.test(CSS), '胶囊栏受控换行＋左对齐（E165.1 产线实弹急救：flex-start）');   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：居中 ⇒ 左对齐
   assert.equal(/\.ks-chat-pills\s*\{[^}]*overflow-x:\s*auto/.test(CSS), false, '零横向滚动');
   assert.ok(SHEET.includes(".slice(-50),"), '随行最近 50 条供记忆静默回扫（模型仍只吃末 8 条）');
   assert.ok(SHEET.includes('e164MoodPendingRef.current = aid;'), 'mood_first 不再发送即挂（待意图判定）');
@@ -352,7 +352,7 @@ test('E164.1-15 双层差旅记忆：常驻城不被出差覆盖、active_stay �
   const r = G1.e1641ApplyStatement(geo, st, 1000);
   assert.equal(r.geo.home_city, '上海', 'home_city 保持上海未被覆盖');
   assert.equal(r.geo.stay.city, '杭州', 'active_stay 写入杭州');
-  assert.equal(r.geo.stay.expires_at - r.geo.stay.updated_at, 5 * DAY, '默认 5 天软时效');
+  assert.equal(r.geo.stay.expires_at - r.geo.stay.updated_at, 2 * DAY, '默认 48 小时软时效');   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：5 天 ⇒ 48 小时
   geo = r.geo;
   const eff = G1.e1641EffectiveCity(geo, 2000, '台中市');
   assert.deepEqual({ city: eff.city, tier: eff.tier, branch: eff.branch }, { city: '杭州', tier: 'stay', branch: 'A' }, '有效期内 100% 锁定 active_stay，彻底屏蔽代理 IP');
@@ -475,7 +475,9 @@ test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源�
   assert.equal(count(ep2, 'systemText: _e165System,'), 5, 'Gemini 主链/续写/兜底/重试五处共用置顶文本（双通道一致）');
   assert.equal(count(ep2, 'systemText: systemTextOut,'), 0, 'E165：流调用统一经 _e165System（零旁路）');
   assert.equal(count(ep2, 'systemText,'), 0, '零旁路（12-07 真页血训：简写属性改名曾致系统提示词传空 ⇒ 必须显式 systemText: systemTextOut）');
-  assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });"), '仅分支 B 才解析 IP（分支 A 彻底屏蔽代理）');
+  // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：分支 A 的 stay 态并行解析 IP 仅用于「IP 回常驻城自动解绑」与「跨天差旅核对」——
+  //    IP 仍不参与分支 A 的城市裁决（ipGeo 仅分支 B 赋值），代理 IP 压制不破。
+  assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await _e1651IpP;") && SERVER.includes("const _e1651IpP = Promise.resolve().then(() => core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS }));"), '仅分支 B 才以 IP 裁决城市（分支 A 的 stay 态仅并行取 IP 作回城/跨天核对，代理压制不破）');
   assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试');
   assert.ok(SERVER.includes('_e164.wp.e1641StripBanned(_e163Healed.text, lang, '), '终帧客服腔整句剔除');
   assert.ok(ep2.includes('_lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now())') && ep2.includes('patchWealthPlans(_uid, { companion_profile: _pay })'), '画像蒸馏（含历史回扫）变化才落盘');

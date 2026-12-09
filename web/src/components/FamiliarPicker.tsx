@@ -106,6 +106,12 @@ const FamiliarPicker: React.FC<FamiliarPickerProps> = ({ birthDate, birthTime, l
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data && data.code === 'COMPANION_LOCKED') {
+        // 🩹 E165.1（主公军令 2026-12-09）：灵宠已永久锁死 ⇒ 服务端 409 硬防御；前端体面告知（内联六语，零 i18n 基准扰动）
+        const _e1651L = String((typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en').slice(0, 2);
+        setErr(_e1651L === 'zh' ? '你的灵宠已永久认领，无法更换' : _e1651L === 'en' ? 'Your companion is permanently locked and cannot be changed' : _e1651L === 'es' ? 'Tu compañero quedó fijado para siempre y no se puede cambiar' : _e1651L === 'fr' ? 'Ton compagnon est lié pour toujours et ne peut pas être changé' : _e1651L === 'th' ? 'คู่หูของเธอผูกพันถาวรแล้ว เปลี่ยนไม่ได้' : 'Bạn đồng hành đã được gắn bó vĩnh viễn, không thể thay đổi');
+        return;
+      }
       if (!res.ok || !data || !data.success || !data.profile) {
         throw new Error((data && data.code) || `HTTP ${res.status}`);
       }

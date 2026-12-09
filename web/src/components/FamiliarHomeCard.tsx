@@ -192,6 +192,7 @@ const FamiliarHomeCard: React.FC = () => {
   }, []);
   const purgeTestFamiliar = async () => {
     clearFamiliarRecord(window.localStorage, FAMILIAR_LS_KEY);
+    try { localStorage.removeItem('ks_e1651_companion_lock'); } catch (_) { /* 隐私模式忽略 */ } // 🩹 E165.1：沙盒重置连本机灵宠锁一并清
     setRec(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();

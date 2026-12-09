@@ -99,7 +99,7 @@ test('E130-04 E129 内功 100% 留存：loops/mood-log 三端点＋prompt 双块
   assert.ok(server.includes('async function _e129LivingContext'), '检索函数');
   assert.ok(MOOD.includes('logMoodSilently(selected);'), '罗盘情绪静默入库');
   assert.ok(CLIENT.includes('logMoodSilently') && CLIENT.includes('postUnresolvedLoop'), 'livingAgentClient 三函数');
-  assert.ok(SHEET.includes('sessionOpen: (firstStrikeRef.current === true && !e165Probe) ? true : undefined'), '会话首击接线');   // 🔴 后继化（E165 入编）：仪式探针轮不消耗首击标志
+  assert.ok(SHEET.includes('sessionOpen: firstStrikeRef.current === true ? true : undefined'), '会话首击接线');   // 🔴 后继化（E165.1 产线实弹急救）：仪式探针已独立为 e165ProbeRequest（不走 send）⇒ 恢复原字面
 });
 
 /* ═══════════ E130-05 Subtle Whisper 含蓄引导红线 ═══════════ */

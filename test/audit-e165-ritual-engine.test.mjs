@@ -379,7 +379,7 @@ test('E165-14 去按钮纯净度：零「回赠祝福/封存心愿」按钮胶�
   assert.ok(SHEET.includes('data-testid="e165-replay"') && SHEET.includes("aria-label={t('familiar.ritual_replay_aria')}"), '✨ 重放图标（六语 aria-label）');
   assert.equal(count(SHEET, 'data-testid="e165-solar-cta"'), 1, '全引擎唯一按钮入口');
   assert.equal(count(SHEET, 'data-testid="e165-replay"'), 1);
-  assert.ok(SHEET.includes('ritualProbe: e165Probe ? true : undefined'), '开舱探针标记随行');
+  assert.ok(SHEET.includes('ritualProbe: true,'), '开舱探针标记随行（E165.1：静默探针 e165ProbeRequest 独立请求体）');
   assert.ok(SHELL_OK(SHEET));
   // 🔴 补刀守卫（真页血训 12-08）：会话档只存文本 ⇒ 开舱水合须回挂当日仪式元数据，否则同日重开后祝福在而 ✨/签卡入口丢
   assert.ok(SHEET.includes('setMsgs(e165ReattachRitual(_e144Restored, sig, today, store))'), '会话档水合后回挂仪式元数据');
@@ -390,8 +390,17 @@ test('E165-14 去按钮纯净度：零「回赠祝福/封存心愿」按钮胶�
   assert.equal(Object.keys(LOCALES.zh.familiar).length, 62, 'familiar 段 62 键（E165 四键入列）');   // 🔴 后继化：同上
 });
 function SHELL_OK(s) {
-  // 探针轮不显示用户气泡；祝福接管首语位；无仪式复原静态问候
-  return s.includes('e165Probe ? [...prev, { id: aid, role: \'assistant\', text: \'\' }]') && s.includes("text: e165HelloBackup }") && s.includes("if (prev[0].ritual) return prev;");
+  // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：仪式探针独立为 e165ProbeRequest（静默）——
+  //   ① 不挂 assistant 空壳（无 •••）、不触发 E143 徽标、不置 streaming（不阻塞输入）；
+  //   ② 仪式祝福落地 ⇒ 原子接管未被触碰的 hello 首语位（meta＋文本齐备才落地）；无仪式/超时 ⇒ 零变化零提示。
+  return s.includes('ritualProbe: true,')
+    && s.includes('if (!helloBackup || list.some((m) => m.ritual)) return;')
+    && s.includes('if (!meta || !text) return;')
+    && s.includes('let doneSeen = false;') && s.includes('if (doneSeen) break;') && s.includes('if (j.done === true) doneSeen = true;')
+    && s.includes("if (!head || head.id !== 'hello' || head.role !== 'assistant' || head.ritual) return prev;")
+    && s.includes('void e165ProbeRequest(e165RitualCue(lang));')
+    && !s.includes('ritualProbe: e165Probe')
+    && !s.includes('e165Probe ? [...prev, { id: aid, role: \'assistant\', text: \'\' }]');
 }
 
 test('E165-15 六语字典逐字（军令钦定三键）：六语 locales familiar 域齐备且单语纯净', () => {
@@ -451,6 +460,107 @@ test('E165-17 双层地理记忆携带归属元数据（零 DDL）：读档/应�
   assert.equal(g3.geo.stay, null);
   assert.equal(g3.geo.home_meta.country, 'CN');
   assert.equal(GEO.e1641ReadGeo({ companion_city: '成都' }).home_meta, null, '旧档无 meta ⇒ null');
+});
+
+test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s 探测预算／声纹兜底祝福／失败不写 seen／城市静态表／stay 48h／胶囊左对齐／灵宠永久锁', async () => {
+  const HOT = await import('../web/src/lib/e1651Hotfix.mjs');
+  const ADOPT = read('web/src/components/AdoptFamiliarCTA.tsx');
+  const PICKER = read('web/src/components/FamiliarPicker.tsx');
+  const HOME = read('web/src/components/FamiliarHomeCard.tsx');
+  const i = SERVER.indexOf("app.post('/api/familiar/chat'");
+  const ep = SERVER.slice(i, i + 62000);
+
+  /* ① 新月：12-09 新月峰值 00:51Z（北京 08:51）⇒ 北京 12-09 全天成立；12-08 晚不提前触发、12-10 不拖延 */
+  assert.equal(resolve('2026-12-08T13:00:00Z', 'zh', SH), null, '北京 12-08 21:00 不提前触发');
+  for (const hh of ['00:10', '12:00', '23:30']) {
+    const r = resolve(`2026-12-09T${hh}:00+08:00`, 'zh', SH);
+    assert.equal(r && r.key, 'moon', `北京 12-09 ${hh} 命中`);
+    assert.equal(r.moon, 'new');
+    assert.equal(r.fx, 'lunar_halo');
+    assert.equal(r.name, '新月');
+  }
+  assert.equal(resolve('2026-12-09T16:30:00Z', 'zh', SH), null, '北京 12-10 00:30 不拖延');
+
+  /* ② 探测预算 5s ⇒ 15s（仅探针轮）＋祝福 deadline */
+  assert.equal(HOT.E1651_PROBE_TIMEOUT_MS, 15000);
+  assert.equal(HOT.E1651_BLESS_DEADLINE_MS, 12500);
+  assert.ok(HOT.E1651_PROBE_TIMEOUT_MS - HOT.E1651_BLESS_DEADLINE_MS >= HOT.E1651_DEADLINE_SLACK_MS, '服务端绝对 deadline 必早于前端探测超时 ≥2s（兜底祝福必能送达）');
+  assert.ok(SERVER.includes("const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 15000;"), '服务端探针轮预算 15000ms');
+  assert.ok(SERVER.includes('body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS'), '仅探针轮放宽');
+  assert.ok(ep.includes('_e1651Tm = setTimeout(() => {') && ep.includes('_e1651Left') && ep.includes("text = ''; // 🩹 E165.1：deadline 中止"), '祝福 deadline 中止上游并丢弃半截输出');
+  assert.ok(ep.includes('const _e1651T0 = Date.now();') && ep.includes('_e1651T0 + _e165.hot.E1651_BLESS_DEADLINE_MS - Date.now()'), 'deadline 自请求到达起算（绝对总时限，覆盖感知段＋生成段）');
+  assert.ok(ep.includes('try { _e1651Ctl.ctrl.abort(); } catch') && ep.includes('ctrl = new AbortController();\n        _e1651Ctl.ctrl = ctrl;'), '计时器经持有者中止当前控制器（违规重试换控制器后仍生效）');
+  assert.ok(ep.includes("} else if (ctrl.signal.aborted) throw e1;\n      else if (text) { // 🩹 E165.1：并入同一 else-if 链"), 'deadline 到点后直落兜底祝福（不再走非流式/DeepSeek 重试 ⇒ 必早于前端超时送达）');
+  assert.ok(ep.indexOf('if (_e165 && _e165Bless && text && text.trim()) {') < ep.indexOf('_st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now())'), 'seen 仅在祝福文本落地后写入');
+  assert.equal(ep.includes('const _st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now());\n    auth.plans = { ...(auth.plans || {}), companion_ritual: _st };\n    auth.plans ='), false, 'seen 写入点唯一');
+  assert.equal(count(ep, 'e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now())'), 1, '去重标记写入点恰一处（落地后）');
+
+  /* ③ 预制声纹兜底祝福：5 角色 × 6 语 × 节日家族非空、单语纯净、零营销腔 */
+  const BAN = /折|优惠|折扣|升级|订阅|会员|VIP|限时|立即|点击|购买|checkout|discount|promo|subscribe|buy now|acheter|abonnement|descuento|suscripción|ส่วนลด|สมัคร|khuyến mãi/i;
+  for (const role of HOT.E1651_ROLES) {
+    for (const l of LANGS) {
+      const s = HOT.e1651FallbackBlessing(l, { key: 'moon', moon: 'new' }, { mode: role });
+      assert.ok(s.length >= 30, `${role}.${l} 非空`);
+      assert.equal(BAN.test(s), false, `${role}.${l} 零营销`);
+      if (l !== 'zh') assert.equal(HAN.test(s), false, `${role}.${l} 零汉字`);
+      if (l !== 'th') assert.equal(THAI.test(s), false, `${role}.${l} 零泰文`);
+      const solar = HOT.e1651FallbackBlessing(l, { key: 'solar_return' }, { mode: role });
+      assert.notEqual(solar, s, `${role}.${l} 节日家族句有别`);
+      assert.ok(HOT.e1651FallbackSolarLine(l).length > 10, `${l} 兜底定调语`);
+    }
+  }
+  assert.ok(ep.includes("text = _e165.hot.e1651FallbackBlessing(lang, _e165Ritual, { mode });") && ep.includes("model = 'ritual-fallback';"), '兜底祝福接线');
+  assert.ok(ep.indexOf('e1651FallbackBlessing(lang, _e165Ritual, { mode })') < ep.indexOf("throw new Error('EMPTY_COMPLETION')"), '兜底先于空回抛错（绝不吞仪式）');
+
+  /* ④ 月晕可见度：银金亮环贴图就位 */
+  assert.ok(FX_SRC.includes('haloSprite') && FX_SRC.includes('S.halo'), 'lunar_halo 银金亮环贴图');
+  const haloBlk = FX_SRC.slice(FX_SRC.indexOf("lunar_halo"));
+  assert.ok(haloBlk.length > 0, 'lunar_halo 模板在位');
+
+  /* ⑤ 城市静态表＋差旅核对＋IP 回城解绑＋stay 48h */
+  const hz = HOT.e1651LookupCity('杭州');
+  const sh = HOT.e1651LookupCity('Shanghai');
+  assert.ok(hz && Math.abs(hz.lat - 30.27) < 0.01 && Math.abs(hz.lon - 120.16) < 0.01, '杭州静态坐标');
+  assert.ok(sh && sh.name === 'Shanghai' && sh.countryCode === 'CN', '上海静态坐标');
+  assert.ok(HOT.e1651LookupCity('出差杭州') && HOT.e1651LookupCity('北京市'), '行迹前缀/市尾缀可查');
+  assert.equal(HOT.e1651LookupCity('不存在的城市xyz'), null, '未命中 ⇒ null 回落 Geocoding');
+  assert.equal(HOT.e1651SameCity('Shanghai', '上海'), true);
+  assert.equal(HOT.e1651SameCity('Hangzhou', '上海'), false);
+  assert.equal(HOT.E1651_STAY_TTL_MS, 48 * 3600 * 1000);
+  assert.equal(GEO.E1641_STAY_TTL_MS, 48 * 3600 * 1000, 'active_stay 软时效 48h');
+  assert.equal(GEO.e1641SanitizeCity('出差杭州'), '杭州');
+  assert.ok(SERVER.includes('core.hot.e1651LookupCity(eff.city)') && SERVER.includes('if (!ipGeo && !_e1651Static) {'), '静态表命中跳过 Geocoding 直连 Forecast');
+  assert.ok(SERVER.includes('geo = g1.e1641ClearStay(geo).geo; geoChanged = true;') && SERVER.includes('core.hot.e1651SameCity(ipForStay.city, geo.home_city)'), 'IP 回常驻城自动解绑 active_stay');
+  assert.ok(SERVER.includes('stayCheck: _e1651StayCheck') && ep.includes('_e165.hot.e1651StayCheckLine(lang, _e164Sense.city)'), '跨天差旅核对行');
+  assert.ok(HOT.e1651CrossedDay(HOT.e1651LocalDay(T('2026-12-08T15:30:00Z'), 'Asia/Shanghai'), HOT.e1651LocalDay(T('2026-12-08T16:30:00Z'), 'Asia/Shanghai')), '上海跨自然日');
+  assert.equal(HOT.e1651CrossedDay(HOT.e1651LocalDay(T('2026-12-08T15:30:00Z'), 'Asia/Shanghai'), HOT.e1651LocalDay(T('2026-12-08T15:59:00Z'), 'Asia/Shanghai')), false);
+
+  /* ⑥ 双胶囊左对齐 */
+  assert.ok(/\.ks-chat-pills\s*\{[^}]*justify-content:\s*flex-start/.test(CSS), '胶囊栏 flex-start');
+
+  /* ⑦ 灵宠永久锁：纯核＋服务端 409/回读/沙盒清锁＋前端 ↺ 节点 0 */
+  assert.deepEqual(HOT.e1651ReadLock({ companion_locked: true, locked_companion: 'Luna', locked_role: 'bestie' }), { locked: true, companion: 'Luna', role: 'bestie' });
+  assert.equal(HOT.e1651ReadLock({ companion_locked: true, locked_role: ' hacker ' }).locked, false, '非法角色 ⇒ 未锁');
+  assert.equal(HOT.e1651ReadLock(null).locked, false);
+  assert.equal(HOT.e1651LockRejects({ companion_locked: true, locked_role: 'bestie' }, 'bestie'), false, '同角色幂等放行');
+  assert.equal(HOT.e1651LockRejects({ companion_locked: true, locked_role: 'bestie' }, 'buddy'), true, '换角色 ⇒ 拒绝');
+  assert.deepEqual(HOT.e1651LockPatch('Luna', 'bestie'), { companion_locked: true, locked_companion: 'Luna', locked_role: 'bestie' });
+  const adoptI = SERVER.indexOf("app.post('/api/familiar/adopt'");
+  const adoptEp = SERVER.slice(adoptI, adoptI + 24000);
+  assert.ok(adoptEp.includes("return res.status(409).json({ success: false, code: 'COMPANION_LOCKED'"), 'adopt 换角色 409');
+  assert.ok(adoptEp.includes("const _e1651WantLock = String(req.headers['x-ks-companion-lock'] || '') === '1';") && adoptEp.includes('patchWealthPlans(userId, _e1651H.e1651LockPatch(profile.name, relationMode))'), '带路请求头落锁');
+  assert.ok(SERVER.includes('companionLocked: !!(_e1651MeLk && _e1651MeLk.locked)') && SERVER.includes('lockedRole: (_e1651MeLk && _e1651MeLk.role) || null'), '/api/me 回读锁态');
+  assert.ok(SERVER.includes('Object.assign(delta, { companion_locked: false, locked_companion: null, locked_role: null, companion_ritual: null });'), '沙盒 reset 清锁＋清当日仪式去重标记（可复测）');
+  assert.ok(ep.indexOf('const auth = await resolveFamiliarChatAuth(req, body);') < ep.indexOf("mode = _e1651Lk.role;"), 'chat 角色强制回锁内角色（鉴权之后）');
+  assert.ok(ADOPT.includes('{!locked && (') && ADOPT.includes('data-testid="adopt-locked"') && ADOPT.includes('await lockThenLead();'), '已锁 ⇒ ↺ 节点 0＋锁态标识＋带路落锁');
+  assert.ok(PICKER.includes("'COMPANION_LOCKED'"), 'Picker 409 提示');
+  assert.ok(HOME.includes("'ks_e1651_companion_lock'"), '沙盒重置清本机锁');
+
+  /* ⑧ 红线不破 */
+  assert.equal(/alter\s+table|create\s+table/i.test(SERVER.slice(SERVER.indexOf('E165.1（主公军令 2026-12-09）'))), false, '零 DDL');
+  assert.equal(SERVER.includes('PAYMENT_MODE=live'), false, 'PAYMENT_MODE 不碰');
+  assert.equal(count(SERVER, "app.post('/api/familiar/"), 4, '零新增 familiar POST 端点');
+  for (const l of LANGS) assert.equal(Object.keys(LOCALES[l].familiar).length, 62, `${l}.familiar 62 键（零 i18n 基准扰动）`);
 });
 
 test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；全链 134 段＋node-only 133＋python 恒总链尾；封存守卫顺延 e166', () => {

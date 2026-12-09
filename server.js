@@ -16294,6 +16294,9 @@ app.post('/api/sandbox/reset-purchase', async (req, res) => {
     delta.kindred_pass_monthly_expires_at = null;
     delta.kindred_vip_annual = false;
     delta.kindred_vip_annual_expires_at = null;
+    // 🩹 E165.1：沙盒复位一并清灵宠永久锁（仅 PAYMENT_MODE=sandbox 本端点可用；live 态本端点 404 ⇒ 锁不可逆）
+    //    仪式去重标记（companion_ritual）一并清空 ⇒ 当日仪式可复测（否则当日已绽放的仪式在沙盒复位后仍被静默）
+    Object.assign(delta, { companion_locked: false, locked_companion: null, locked_role: null, companion_ritual: null });
     await e162Rpc('e162_ledger_reset', { p_user_id: who.userId });
     // 🔒 E163.5 刀二（主公军令 2026-12-05）：沙盒复位同步清账号语种永久锁（回干净未付费态以便测 6 语种；live 态本端点 404）
     const _e1635Cleared = await _e1635ClearLock(who.userId);
@@ -17141,12 +17144,18 @@ app.get('/api/me', async (req, res) => {
     const plans = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
     const core = await _e1635Core();
     const lock = await _e1635ReadLock(who.userId);
+    const _e1651MeH = await _e1651Hot();
+    const _e1651MeLk = _e1651MeH ? _e1651MeH.e1651ReadLock(plans) : null;
     return res.json({
       userId: who.userId,
       hasPaidEntitlement: core ? core.e1635HasPaidEntitlement(plans, new Date()) : false,
       lockedLocale: (lock && lock.lockedLocale) || null,
       lockedAt: (lock && lock.lockedAt) || null,
       firstOrderSku: (lock && lock.firstOrderSku) || null,
+      // 🩹 E165.1：灵宠永久锁服务端真源（换设备/刷新回读；未锁 ⇒ locked=false）
+      companionLocked: !!(_e1651MeLk && _e1651MeLk.locked),
+      lockedCompanion: (_e1651MeLk && _e1651MeLk.companion) || null,
+      lockedRole: (_e1651MeLk && _e1651MeLk.role) || null,
       sandbox: isSandboxPaymentMode(process.env),
     });
   } catch (e) {
@@ -17171,6 +17180,12 @@ app.post('/api/familiar/adopt', async (req, res) => {
     // 🔒 E163.5 刀一：付费硬门禁（匿名/未付费 ⇒ 403；live 态无凭据仍 fail-closed）
     if (!(await _e1635FamiliarGate(req, res))) return;
     const body = req.body || {};
+    // 🩹 E165.1（主公军令 2026-12-09）：灵宠永久锁——已锁账号换角色 ⇒ 409 COMPANION_LOCKED；带路请求头 x-ks-companion-lock:1 ⇒ 落锁
+    //    （锁三键 companion_locked / locked_companion / locked_role 写入账号权益档既有 JSON，零 DDL）
+    const _e1651A = await resolveFamiliarChatAuth(req, {});
+    const _e1651H = await _e1651Hot();
+    const _e1651Lk = (_e1651A.ok && _e1651H && _e1651A.plans) ? _e1651H.e1651ReadLock(_e1651A.plans) : null;
+    const _e1651WantLock = String(req.headers['x-ks-companion-lock'] || '') === '1';
 
     // ── ① 入参校验（通用字段名，业务线无关）──
     const birthDate = String(body.birthDate || '').trim();
@@ -17179,6 +17194,10 @@ app.post('/api/familiar/adopt', async (req, res) => {
     }
     const rawBirthTime = body.birthTime == null ? '' : String(body.birthTime).trim();
     const relationMode = String(body.relationMode || '').trim() || 'girlfriend';
+    if (_e1651Lk && _e1651Lk.locked && _e1651Lk.role !== relationMode) {
+      console.log(`[E165.1] adopt rejected: companion locked role=${_e1651Lk.role} want=${relationMode}`);
+      return res.status(409).json({ success: false, code: 'COMPANION_LOCKED', error: 'Companion is permanently locked', lockedRole: _e1651Lk.role, lockedCompanion: _e1651Lk.companion });
+    }
     if (!FAMILIAR_RELATION_MODES.has(relationMode)) {
       return res.status(400).json({
         success: false,
@@ -17320,8 +17339,15 @@ app.post('/api/familiar/adopt', async (req, res) => {
       // 落库失败 ≠ 生成失败：档案照常可用（前端本地带路），但**如实**告知未持久化
       return res.json({ success: true, persisted: false, reason: `upsert_${w.status}`, profile, triad: _triadEcho });
     }
+    // 🩹 E165.1：带路确认 ⇒ 落灵宠永久锁（账号权益档既有 JSON 三键 companion_locked / locked_companion / locked_role，零 DDL；live 态不可逆，沙盒 reset 清锁）
+    let _e1651Locked = !!(_e1651Lk && _e1651Lk.locked);
+    if (_e1651WantLock && _e1651H) {
+      const _lw = await patchWealthPlans(userId, _e1651H.e1651LockPatch(profile.name, relationMode));
+      _e1651Locked = _lw.ok !== false;
+      console.log(`[E165.1] companion lock mode=${relationMode} name=${profile.name} user=${String(userId).slice(0, 8)} ok=${_e1651Locked}`);
+    }
     console.log(`[E34-B4] adopted mode=${relationMode} user=${String(userId).slice(0, 8)} persisted=true`);
-    return res.json({ success: true, persisted: true, profile, triad: _triadEcho });
+    return res.json({ success: true, persisted: true, profile, triad: _triadEcho, companionLocked: _e1651Locked, lockedRole: _e1651Locked ? relationMode : null });
   } catch (e) {
     console.error('[E34-B4] adopt error:', e && e.message);
     return res.status(500).json({ success: false, code: 'FAMILIAR_ADOPT_ERROR', error: e && e.message });
@@ -23481,10 +23507,23 @@ let _e1641LpMod = null;
 let _e1641WpMod = null;
 // 🆕 E165（主公军令 2026-12-08）：全球六语节日与太阳回归仪式引擎纯核（核缺席 ⇒ 零破坏）
 let _e165Mod = null;
+// 🩹 E165.1（主公军令 2026-12-09）：产线实弹急救纯核（探测超时窗口 / 预制声纹兜底祝福 / 静态城市表 / 差旅核对行 / 灵宠永久锁）
+let _e1651HotMod = null;
+async function _e1651Hot() {
+  try {
+    if (!_e1651HotMod) _e1651HotMod = await import('./web/src/lib/e1651Hotfix.mjs');
+    return _e1651HotMod;
+  } catch {
+    return null;
+  }
+}
 async function _e165Core() {
   try {
-    if (!_e165Mod) _e165Mod = await import('./web/src/lib/e165RitualCalendar.mjs');
-    return _e165Mod;
+    if (!_e165Mod) {
+      _e165Mod = await import('./web/src/lib/e165RitualCalendar.mjs');
+      try { _e1651HotMod = await import('./web/src/lib/e1651Hotfix.mjs'); } catch { _e1651HotMod = null; }
+    }
+    return _e1651HotMod ? { ..._e165Mod, hot: _e1651HotMod } : _e165Mod;
   } catch {
     return null;
   }
@@ -23579,6 +23618,8 @@ const E164_IP_CONFIRMED = new Set();
 // 🆕 E164.1：网络段单请求硬超时与总预算（生产缺省 2500ms / 5000ms；本地慢网验真可经环境变量放宽）
 const E164_NET_TIMEOUT_MS = Number(process.env.E164_NET_TIMEOUT_MS) || 2500;
 const E164_SENSE_BUDGET_MS = Number(process.env.E164_SENSE_BUDGET_MS) || 5000;
+// 🩹 E165.1（主公军令 2026-12-09）：仪式探测轮专用感知预算（5s ⇒ 15s；探测全程静默，放宽不打扰）
+const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 15000;
 function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
   const g1 = core.g1;
   const now = Date.now();
@@ -23628,10 +23669,24 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     const stated = pre.stated;
     // 分支判定先行：A（stay/home 命中）⇒ 绝不查询 IP；仅 B 才解析 IP
     let ipGeo = null;
+    let ipForStay = null;
+    // 🩹 E165.1：IP 解析与网络段并行发起（命中前两层时 IP 不参与城市裁决，仅用于「IP 回常驻城自动解绑」与「跨天差旅核对」）
+    const _e1651IpP = Promise.resolve().then(() => core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS }));
     if (pre.eff.branch !== 'A') {
-      ipGeo = await core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS });
+      ipGeo = await _e1651IpP;
+    } else if (pre.eff.tier === 'stay' && geo.stay) {
+      ipForStay = await _e1651IpP;
+      // 🩹 E165.1：无代理回城自动解绑——IP 所属城市已明确等于 home_city ⇒ 清空 active_stay、无缝切回常驻城
+      if (ipForStay && ipForStay.city && geo.home_city && core.hot && core.hot.e1651SameCity(ipForStay.city, geo.home_city)) {
+        geo = g1.e1641ClearStay(geo).geo; geoChanged = true;
+        if (auth && auth.userId) {
+          const _uid = auth.userId; const _pg = geo;
+          console.log('[E165.1] IP back home ⇒ active_stay cleared');
+          setImmediate(() => { patchWealthPlans(_uid, { companion_geo: g1.e1641GeoPayload(_pg) }).catch(() => { /* fail-soft */ }); });
+        }
+      }
     }
-    const eff = g1.e1641EffectiveCity(geo, now, ipGeo ? ipGeo.city : '');
+    let eff = g1.e1641EffectiveCity(geo, now, ipGeo ? ipGeo.city : '');
     if (!eff.city) return { city: '', source: null, tier: 'none', branch: 'C', weather: null, stated, firstIpAnswer: false, geo, eff, ipRaw: '' };
     // 坐标：IP 自带；stay/home ⇒ 地理编码（当前语种地名）
     let lat = ipGeo ? ipGeo.lat : NaN;
@@ -23639,8 +23694,11 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     let cityLabel = eff.city;
     const ipRaw = ipGeo ? ipGeo.city : '';
     const latinOnly = (x) => /^[\x00-\x7F]+$/.test(String(x || ''));
+    // 🩹 E165.1：重点城市静态经纬度速查表——命中即直连 Open-Meteo Forecast（零 Geocoding 往返 ⇒ 气象成功率 99%+）
+    const _e1651Static = (!ipGeo && eff.city && core.hot) ? core.hot.e1651LookupCity(eff.city) : null;
+    if (_e1651Static) { lat = _e1651Static.lat; lon = _e1651Static.lon; }
     let labelP = Promise.resolve(null);
-    if (!ipGeo) {
+    if (!ipGeo && !_e1651Static) {
       labelP = core.weather.e164GeocodeCity(eff.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
     } else if (lang !== 'en' && lang !== 'zh' && latinOnly(ipGeo.city)) {
       // 🆕 E164.1：英文 IP 城市名 ⇒ 当前语种转译（Open-Meteo 地名库 language=lang；未果 ⇒ 提示词转译规则兜底）
@@ -23648,7 +23706,9 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     }
     const weatherP = (Number.isFinite(lat) && Number.isFinite(lon))
       ? core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : Promise.resolve(null);
-    const [gc, weather] = await Promise.all([labelP, weatherP]);
+    const [_gc0, weather] = await Promise.all([labelP, weatherP]);
+    const gc = _gc0 || _e1651Static || null;
+    if (gc && gc.zh && lang === 'zh') cityLabel = gc.zh; // 🩹 E165.1：静态表城市中文名直出
     if (gc) {
       if (!ipGeo) { lat = gc.lat; lon = gc.lon; cityLabel = gc.name || cityLabel; }
       else if (gc.name && !latinOnly(gc.name)) cityLabel = gc.name;
@@ -23668,7 +23728,15 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
         }
       }
     } catch { /* fail-soft */ }
-    console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? gc.name : '-'} wx=${!!wFinal} label=${cityLabel}`);
+    // 🩹 E165.1：跨天差旅自然核对——active_stay 已跨自然日且本次 IP 与 stay 城不一致（挂代理/已换城）⇒ 本轮提示词追加极轻巧核对行
+    let _e1651StayCheck = false;
+    try {
+      if (eff.tier === 'stay' && geo.stay && core.hot && ipForStay && ipForStay.city && !core.hot.e1651SameCity(ipForStay.city, geo.stay.city)) {
+        const _e1651Tz = String((geo.stay.meta && geo.stay.meta.tz) || '');
+        _e1651StayCheck = core.hot.e1651CrossedDay(core.hot.e1651LocalDay(geo.stay.updated_at, _e1651Tz), core.hot.e1651LocalDay(now, _e1651Tz));
+      }
+    } catch { /* fail-soft */ }
+    console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? (gc.zh || gc.name) : '-'} wx=${!!wFinal} label=${cityLabel}${_e1651StayCheck ? ' stay-check=1' : ''}`);
     const uid = auth && auth.userId ? String(auth.userId) : '';
     let firstIpAnswer = false;
     if (eff.tier === 'ip') {
@@ -23678,7 +23746,7 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
         E164_IP_CONFIRMED.add(uid);
       }
     }
-    return { city: cityLabel, source: eff.tier, tier: eff.tier, branch: eff.branch, weather: wFinal, stated, firstIpAnswer, geo, eff, ipRaw, ipGeo };
+    return { city: cityLabel, source: eff.tier, tier: eff.tier, branch: eff.branch, weather: wFinal, stated, firstIpAnswer, geo, eff, ipRaw, ipGeo, stayCheck: _e1651StayCheck };
   } catch {
     return null;
   }
@@ -23897,11 +23965,12 @@ app.post('/api/familiar/chat', async (req, res) => {
   //    严禁默认回退（mode 缺失/非法 ⇒ 400 拒发；前端取自已认领档案 fail-closed 传入）
   //    🆕 E149-刀一：白名单换 E149_CHAT_RELATION_MODES（四象＋第五形态主标识
   //    self——军令「me 独立路由命中，绝不静默降级」；adopt 通路四象锁零破坏）。
-  const mode = String(body.relationMode || body.mode || '').trim();
+  let mode = String(body.relationMode || body.mode || '').trim();
+  const _e1651T0 = Date.now(); // 🩹 E165.1：仪式祝福轮绝对 deadline 基准（自请求到达起算，覆盖感知段＋生成段，必早于前端 15s 探测超时）
   if (!E149_CHAT_RELATION_MODES.has(mode)) {
     return res.status(400).json({ error: `relationMode required (one of ${[...E149_CHAT_RELATION_MODES].join(', ')})`, code: 'BAD_RELATION_MODE' });
   }
-  const ip = (mode === 'buddy' || mode === 'boyfriend') ? 'Milo' : 'Sophia';
+  let ip = (mode === 'buddy' || mode === 'boyfriend') ? 'Milo' : 'Sophia';
   const name = String(body.name || '').slice(0, 20) || (mode === 'self' ? 'Me' : ip);
 
   // 🆕 E143-刀二（军令 2026-11-17）：星历限流器——外网单 IP 每分钟聊天 ≤15
@@ -23940,6 +24009,16 @@ app.post('/api/familiar/chat', async (req, res) => {
   //    匿名/未付费一律 403 E1635_PAID_REQUIRED（与认领/loops/mood-log 同码同义）。
   const auth = await resolveFamiliarChatAuth(req, body);
   // 无任何旁路：联调一律走测试账号 + 真实权益（军令「算力防盗刷」）
+  // 🩹 E165.1（主公军令 2026-12-09）：灵宠永久锁硬防御——已锁账号的对话角色强制回锁内角色（旧档/绕过前端换角色一律无效，零静默降级）
+  try {
+    const _e1651Hc = await _e1651Hot();
+    const _e1651Lk = (_e1651Hc && auth && auth.ok && auth.plans) ? _e1651Hc.e1651ReadLock(auth.plans) : null;
+    if (_e1651Lk && _e1651Lk.locked && _e1651Lk.role !== mode) {
+      console.log(`[E165.1] chat role forced to locked role: ${_e1651Lk.role}`);
+      mode = _e1651Lk.role;
+      ip = (mode === 'buddy' || mode === 'boyfriend') ? 'Milo' : 'Sophia';
+    }
+  } catch { /* fail-open：锁核缺席零破坏 */ }
   if (!auth.ok) {
     console.log(`[E66] familiar/chat DENIED reason=${auth.reason} ip=${ip}`);
     const _e1635Unpaid = auth.reason === 'NO_TOKEN' || auth.reason === 'NO_ENTITLEMENT';
@@ -24044,7 +24123,7 @@ app.post('/api/familiar/chat', async (req, res) => {
   const _e164SenseP = _e164 ? _e164ResolveSense(_e164, req, auth, _e164LastUserText, lang,
     _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang), _e1641History, _e1641GeoSync) : Promise.resolve(null);
   const truth = await resolveFamiliarChatTruth(body, auth, lang);
-  let _e164Sense = await Promise.race([_e164SenseP, new Promise((r) => setTimeout(() => r(null), E164_SENSE_BUDGET_MS))]);
+  let _e164Sense = await Promise.race([_e164SenseP, new Promise((r) => setTimeout(() => r(null), body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS))]);
   // 🆕 E164.1：网络段（IP/地名转译/气象）超时 ⇒ 以同步段地理态兜底——分支 A 的 stay/home 城市绝不因超时丢失（仅缺实时气象）；
   //    仅 IP 可用的分支 B 超时 ⇒ 退回分支 C 轻问（绝不瞎猜城市）
   if (!_e164Sense && _e1641GeoSync && _e1641GeoSync.eff.branch === 'A') {
@@ -24080,9 +24159,7 @@ app.post('/api/familiar/chat', async (req, res) => {
     _e165Bless = true;
     // 末条用户消息替换为服务端本地化起势句（不信任客户端文本）
     messages = [...messages.slice(0, -1), { role: 'user', content: _e165.e165RitualCue(lang) }];
-    const _st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now());
-    auth.plans = { ...(auth.plans || {}), companion_ritual: _st };
-    if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_ritual: _st }).catch(() => { /* fail-soft */ }); }); }
+    // 🩹 E165.1：去重标记延后到祝福文本真正落地后才写入（模型超时/失败/空回 ⇒ 绝不写入「已触发」，下次开舱可重试）
     console.log(`[E165] ritual bless key=${_e165Ritual.key} cycle=${_e165Ritual.cycleKey} fx=${_e165Ritual.fx} hemi=${_e165Ritual.hemisphere}`);
   }
   // 语义感应（仅当日有仪式且非探针轮）：① 回赠祝福 ⇒ 默契 +15（user_id＋event_key＋year 幂等锁）② 心愿 ⇒ 静默封存进灵宠长期记忆
@@ -24516,6 +24593,13 @@ app.post('/api/familiar/chat', async (req, res) => {
       if (_e165Sfx) _e165System = `${systemTextOut}\n\n${_e165Sfx}`;
     }
   } catch (e165s) { _e165System = systemTextOut; }
+  // 🩹 E165.1：跨天差旅自然核对行（active_stay 跨自然日且 IP 与 stay 城不一致 ⇒ 角色口吻极轻巧带一句核对；先报 stay 城实时气温）
+  try {
+    if (_e165 && _e165.hot && _e164Sense && _e164Sense.stayCheck && _e164Sense.city) {
+      const _e1651Line = _e165.hot.e1651StayCheckLine(lang, _e164Sense.city);
+      if (_e1651Line) _e165System = `${_e165System}\n\n${_e1651Line}`;
+    }
+  } catch { /* fail-soft */ }
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；
   //    user_profiles.display_name 列就绪即插即生效，列缺失/网络失败 ⇒ 静默跳过）
   if (_e118Name && auth.userId) {
@@ -24623,6 +24707,22 @@ app.post('/api/familiar/chat', async (req, res) => {
     clearInterval(hb);
     if (!finished) { try { ctrl.abort(); console.warn('[E66] 客户端断连，已 abort 上游对话请求'); } catch { /* noop */ } }
   });
+  // 🩹 E165.1（主公军令 2026-12-09）：仪式祝福生成 deadline——自请求到达起算的**绝对**总时限（缺省 12.5s，覆盖感知段＋模型生成段）；
+  //    到点 ⇒ 中止上游模型，改由预制角色声纹兜底祝福平滑落地。必须早于前端探测超时（15s）至少 2s ⇒ 兜底祝福必能在前端放弃前送达。
+  let _e1651TimedOut = false;
+  let _e1651Tm = null;
+  const _e1651Ctl = { ctrl }; // 违规重试会换新 AbortController ⇒ 计时器须经持有者中止当前控制器
+  if (_e165 && _e165Bless && _e165.hot) {
+    try {
+      const _e1651Left = Math.max(1000, _e1651T0 + _e165.hot.E1651_BLESS_DEADLINE_MS - Date.now());
+      _e1651Tm = setTimeout(() => {
+        _e1651TimedOut = true;
+        try { _e1651Ctl.ctrl.abort(); } catch { /* noop */ }
+        console.warn(`[E165.1] bless deadline ${_e165.hot.E1651_BLESS_DEADLINE_MS}ms（自请求到达起算）⇒ 预制声纹兜底祝福 t+${Date.now() - _e1651T0}ms`);
+      }, _e1651Left);
+      if (_e1651Tm.unref) _e1651Tm.unref();
+    } catch { /* fail-soft */ }
+  }
 
   let text = '';
   let model = _e162Mdl; // 🛍️ E162-刀四：旗舰/轻量双层模型（meta 帧真值）
@@ -24710,6 +24810,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         if (_e164Filter) _e164Filter.reset(); // 🆕 E164：弃流重试 ⇒ 协议过滤器持有缓冲同步清空
         try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
         ctrl = new AbortController();
+        _e1651Ctl.ctrl = ctrl; // 🩹 E165.1
         text = '';
         try {
           text = await streamFamiliarChatGemini({
@@ -24723,8 +24824,10 @@ app.post('/api/familiar/chat', async (req, res) => {
           // 重试失败：不掩盖主链路（text 为空 ⇒ 走既有 EMPTY_COMPLETION 收口）
           if (!ctrl.signal.aborted) console.warn('[E115/E142.1] 违规重试失败:', e2 && e2.message);
         }
+      } else if (_e1651TimedOut) {
+        text = ''; // 🩹 E165.1：deadline 中止 ⇒ 丢弃半截输出，交由预制声纹兜底祝福整体落地（reset 帧清屏后下发）
       } else if (ctrl.signal.aborted) throw e1;
-      if (text) {
+      else if (text) { // 🩹 E165.1：并入同一 else-if 链——deadline 到点后绝不再走非流式/DeepSeek 重试（必在前端 15s 放弃前落地兜底祝福）
         // E69：流中断于半句（此前会直接 done ⇒ 用户看到句中截断）。续写一次补全。
         console.warn(`[E69] gemini 流中断于半句 len=${text.length}: ${e1 && e1.message}`);
         try {
@@ -24753,6 +24856,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         }
       }
     }
+    if (_e1651Tm) { clearTimeout(_e1651Tm); _e1651Tm = null; } // 🩹 E165.1
     // 🆕 E164：流结束 ⇒ 终文本协议收口（先于续写/终帧自愈——协议段严禁进入任何出流路径）
     _e164Settle();
     // E69 句子完整性守卫：正文非空但不以终止符收尾（SAFETY/RECITATION/半句 STOP）⇒ 续写一次
@@ -24815,6 +24919,23 @@ app.post('/api/familiar/chat', async (req, res) => {
     // 🆕 E164：续写/自愈后二次收口 ＋ 过滤器残尾 flush（幂等）
     _e164Settle();
     if (_e164Filter) _e164Filter.flush();
+    // 🩹 E165.1（主公军令 2026-12-09）：祝福轮兜底——模型超时/空回/异常 ⇒ 预制角色声纹祝福平滑落地（绝不吞仪式、零提示零报错）
+    let _e1651Fallback = false;
+    if (_e165 && _e165Bless && _e165.hot && (!text || !text.trim())) {
+      text = _e165.hot.e1651FallbackBlessing(lang, _e165Ritual, { mode });
+      model = 'ritual-fallback';
+      _e1651Fallback = true;
+      try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
+      emitDelta(text);
+      _e164Settle();
+      console.log('[E165.1] fallback blessing emitted t+' + (Date.now() - _e1651T0) + 'ms'); // 🩹 E165.1：送达时延观测（须稳定早于前端 15s）
+    }
+    // 🩹 E165.1：去重标记仅在祝福文本真正落地（非空）后写入——失败/超时请求绝不锁死当日仪式
+    if (_e165 && _e165Bless && text && text.trim()) {
+      const _st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now());
+      auth.plans = { ...(auth.plans || {}), companion_ritual: _st };
+      if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_ritual: _st }).catch(() => { /* fail-soft */ }); }); }
+    }
     if (!text || !text.trim()) throw new Error('EMPTY_COMPLETION');
     // 🆕 E164 刀一/刀三（主公军令 2026-12-07）：两段式路书状态机裁决 ＋ 意图终值 ＋ 城市记忆随行
     //    （done 帧 routes/roadbooks 为前端唯一真源：propose ⇒ 路书强制置空只出确认胶囊；
@@ -24835,7 +24956,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         // 🆕 E165：仪式帧（祝福轮：ritual 元数据＋太阳回归签卡素材；回礼轮：ritualEcho；心愿轮：ritualWish）
         if (_e165 && _e165Ritual && _e165Bless) {
           _e165Done.ritual = { key: _e165Ritual.key, cycleKey: _e165Ritual.cycleKey, fx: _e165Ritual.fx, name: _e165Ritual.name, hemisphere: _e165Ritual.hemisphere,
-            sunSign: (truth && truth.natal && truth.natal.sun && truth.natal.sun.sign) || '', solarLine: String((_e164Proto && _e164Proto.solar_line) || '').slice(0, 120), year: new Date().getFullYear() };
+            sunSign: (truth && truth.natal && truth.natal.sun && truth.natal.sun.sign) || '', solarLine: String((_e164Proto && _e164Proto.solar_line) || (_e1651Fallback && _e165.hot ? _e165.hot.e1651FallbackSolarLine(lang) : '')).slice(0, 120), year: new Date().getFullYear() };
         }
         if (_e165Echo) _e165Done.ritualEcho = { award: _e165Echo.award, bonus: _e165Echo.bonus, key: _e165Echo.key };
         if (_e165Wish) _e165Done.ritualWish = { stored: true, key: _e165Wish.key };
@@ -24844,7 +24965,7 @@ app.post('/api/familiar/chat', async (req, res) => {
         // 🆕 E164.1：模型回传城市（协议 city）且本轮无亲口表述 ⇒ 仅作临时停留落档（绝不写常驻城）
         if (_e164Proto && _e164Proto.city && !(_e164Sense && _e164Sense.stated) && _e1641GeoNow && auth.userId) {
           try {
-            const _pc = String(_e164Proto.city).trim().slice(0, 40);
+            const _pc = _e164.g1.e1641SanitizeCity(_e164Proto.city); // 🩹 E1651：协议回传城市落档前清洗（「出差杭州」⇒「杭州」）
             if (_pc && _pc !== _e1641GeoNow.home_city && !(_e1641GeoNow.stay && _e1641GeoNow.stay.city === _pc)) {
               const _pg = _e164.g1.e1641ApplyStatement(_e1641GeoNow, { stay: _pc }, Date.now());
               setImmediate(() => { patchWealthPlans(auth.userId, { companion_geo: _e164.g1.e1641GeoPayload(_pg.geo) }).catch(() => { /* fail-soft */ }); });

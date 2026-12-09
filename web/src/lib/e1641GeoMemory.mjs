@@ -2,7 +2,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * 🧭 E164.1 GEO MEMORY（主公军令 2026-12-07 定稿）：双层空间记忆 × 代理 IP 压制（纯核·六语·零城市特例）
  *   home_city   —— 仅用户明确表述常住/居住地时写入；
- *   active_stay —— 出差/旅行的临时停留地（city / updated_at / expires_at 默认 5 天软时效）；
+ *   active_stay —— 出差/旅行的临时停留地（city / updated_at / expires_at 默认 48 小时软时效，E165.1）；
  *   优先级：有效期内 active_stay ＞ home_city ＞ IP 推断；命中前两层时彻底屏蔽 IP（分支 A）。
  *   存储：既有 paid_plans.companion_geo（JSON，零表结构变更）。
  * 🔴 纪律：所有规则按句式形态通用化，严禁写死任何城市；坏形状 ⇒ null / 原样透传。
@@ -11,7 +11,7 @@
 import { e164Locale } from './e164CompanionIntellect.mjs';
 import { e164ExtractCity } from './e164CityMemory.mjs';
 
-export const E1641_STAY_TTL_MS = 5 * 24 * 60 * 60 * 1000;
+export const E1641_STAY_TTL_MS = 48 * 60 * 60 * 1000; // 🩹 E165.1（主公军令 2026-12-09）：5 天 ⇒ 48 小时软时效
 /** 软时效临近窗：到期前 24h 内允许在合适语境轻问一句 */
 export const E1641_STAY_NEAR_MS = 24 * 60 * 60 * 1000;
 export const E1641_BACKFILL_MAX = 50;
@@ -69,6 +69,8 @@ function cleanCity(x) {
   s = s.replace(/\s+(?:pour|for|on|during)\s+.*$/i, '').replace(/\s+(?:công tác|du lịch|đi chơi)$/i, '');
   for (let i = 0; i < 3; i += 1) s = s.replace(/\s+(?:on|in|at|to|for|of|and|with|the|a|an|de|en|à|a|pour|por|para|con|y|et|du|des|del|da|do|của|ở|tại)$/i, '');
   s = s.replace(/[，。！？、,.!?;；:：]+$/, '').replace(/^(?:the|la|el|city of)\s+/i, '').replace(/^(?:เมือง|จังหวัด|อำเภอ|ตำบล)/, '');
+  // 🩹 E165.1：剥模型协议回传的行迹前缀（产线实锤 stay.city＝「出差杭州」⇒ Geocoding 必败 ⇒ 气象断连）
+  s = s.replace(/^(?:我|目前|现在|人在|出差|旅行|旅游|度假|开会|培训|暂住|常住|住在|来到|去了|到了|去|到|在)+/u, '');
   s = s.replace(/^(?:en|à|a|de|in|at)\s+/i, '');
   if (/[\u3400-\u9fff]/.test(s)) s = s.replace(/(?:了|啦|呢|啊|哦|吧|哈)$/, '');
   if (/[\u3400-\u9fff]/.test(s)) {
@@ -90,6 +92,9 @@ function validCity(x) {
 }
 
 const anyHit = (text, res) => res.some((re) => re.test(text));
+
+/** 🩹 E165.1：外部城市名清洗（模型协议回传 city 落档前必过；非法 ⇒ ''） */
+export function e1641SanitizeCity(x) { return validCity(x); }
 
 /**
  * 单句/单轮文本的地理表述分类。

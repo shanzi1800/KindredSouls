@@ -55,6 +55,24 @@ function petalSprite(rgb, size) {
   return c;
 }
 
+/** 🩹 E165.1：月晕专用 Sprite——银金亮环（外缘香槟金描边＋内圈银光），深空背景上肉眼清晰、仍保持克制 */
+function haloSprite(size) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const g = c.getContext('2d');
+  const r = size / 2;
+  const grad = g.createRadialGradient(r, r, 0, r, r, r);
+  grad.addColorStop(0, 'rgba(230,233,242,0.26)');
+  grad.addColorStop(0.5, 'rgba(230,233,242,0.10)');
+  grad.addColorStop(0.72, 'rgba(243,229,171,0.40)');
+  grad.addColorStop(0.86, 'rgba(243,229,171,0.96)');
+  grad.addColorStop(0.93, 'rgba(232,176,75,0.60)');
+  grad.addColorStop(1, 'rgba(232,176,75,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
 function reducedMotion() {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
 }
@@ -91,7 +109,7 @@ export function e165PlayRitualFx(fx) {
 
   const S = {
     gold: sprite(GOLD, 48, 0.18), amber: sprite(AMBER, 48, 0.16), silver: sprite(SILVER, 40, 0.2),
-    ember: sprite(AMBER, 20, 0.3), petal: petalSprite(GOLD, 44),
+    ember: sprite(AMBER, 20, 0.3), petal: petalSprite(GOLD, 44), halo: haloSprite(160),
   };
   const parts = [];
   let raf = 0;
@@ -133,7 +151,7 @@ export function e165PlayRitualFx(fx) {
     }
   } else {
     // lunar_halo：极简银金边缘月晕（单一光晕淡入淡出）＋ 少量银金微尘
-    parts.push({ x: W * 0.5, y: H * 0.3, vx: 0, vy: 0, life: 0, ttl: E165_FX_DURATION_MS, r: Math.min(W, H) * 0.22, spr: S.silver, kind: 'halo' });
+    parts.push({ x: W * 0.5, y: H * 0.3, vx: 0, vy: 0, life: 0, ttl: E165_FX_DURATION_MS, r: Math.min(W, H) * 0.26, spr: S.halo, kind: 'halo' });
     const n = count(0.25);
     for (let i = 0; i < n; i += 1) {
       parts.push({ x: rnd(0, W), y: rnd(0, H * 0.7), vx: rnd(-6, 6), vy: rnd(-10, -3), life: 0, ttl: rnd(2600, 4200), r: rnd(1.4, 3),
@@ -187,10 +205,11 @@ export function e165PlayRitualFx(fx) {
       } else {
         // halo：呼吸式放大，银金边缘
         const grow = 0.6 + 0.5 * Math.sin(Math.min(1, k) * Math.PI * 0.5);
-        ctx.globalAlpha = Math.min(1, k * 3) * (1 - k) * fade * 0.55;
+        // 🩹 E165.1：亮环 Sprite＋峰值 0.92 透明度（旧弥散软光 0.55 在深空背景上几乎不可见）
+        ctx.globalAlpha = Math.min(1, k * 3) * (1 - k) * fade * 0.92;
         ctx.drawImage(p.spr, p.x - p.r * grow, p.y - p.r * grow, p.r * 2 * grow, p.r * 2 * grow);
-        ctx.globalAlpha *= 0.5;
-        ctx.drawImage(S.gold, p.x - p.r * 0.5 * grow, p.y - p.r * 0.5 * grow, p.r * grow, p.r * grow);
+        ctx.globalAlpha *= 0.35;
+        ctx.drawImage(S.silver, p.x - p.r * 0.6 * grow, p.y - p.r * 0.6 * grow, p.r * 1.2 * grow, p.r * 1.2 * grow);
       }
     }
     ctx.globalAlpha = 1;
