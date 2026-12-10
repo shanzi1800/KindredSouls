@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
@@ -64,7 +65,7 @@ test('E132-02 模块对调：<FamiliarPicker 必须先于 <WealthPaywall 出现�
 
 /* ═══════════ E132-03 后端能力留存（去重仅及前端入口） ═══════════ */
 test('E132-03 全通月订后端全量留存：SKU/结算/有效期/重置四闸面不动', () => {
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   assert.ok(server.includes("all_pass_monthly:      'price_E129AllPassMonthlyPENDING'"), 'STRIPE_PRICE_MAP SKU 留存');
   assert.ok(server.includes('all_pass_monthly_expires_at: computeOneMonthLaterUTC()'), '自然月+1 结算留存');
   assert.ok(PAYWALL.includes("'wealth_once' | 'star_monthly_vip' | 'all_pass_monthly' | 'all_pass_yearly'"), 'WealthPlan 类型四档留存（在期权益判定不破）');

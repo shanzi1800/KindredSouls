@@ -10,11 +10,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(resolve(REPO, p), 'utf8');
 const mod = (p) => import(pathToFileURL(resolve(REPO, p)).href);
 
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const APP_CSS = read('web/src/App.css');
 const WEALTH = read('web/src/pages/WealthReportPage.tsx');

@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spliceBilling } from './billing_src.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEF_FILES = ['chatContext.mjs', 'personaVoice.mjs', 'llmStream.mjs', 'senseMemory.mjs'];
@@ -65,5 +66,6 @@ export function readServerWithCompanion() {
     if (m) out.push(line, ...handlers.get(m[1])); else out.push(line);
   }
   if (handlers.size === 0 || used.size !== handlers.size) throw new Error('companion 路由挂载行与处理器不匹配');
-  return out.join('\n');
+  // 💳 E166.3：收款/权益代码随后亦纯搬家至 billing/，此处一并按原位回填 ⇒ 本视图＝「搬家前的完整 server.js」
+  return spliceBilling(out).join('\n');
 }

@@ -30,10 +30,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-const SERVER_SRC = read('server.js');
+const SERVER_SRC = readServerWithCompanion();
 const PAGE_SRC = read('web/src/pages/WealthReportPage.tsx');
 const UPGRADE_SRC = read('web/src/components/WealthUpgradePaywall.tsx');
 const CASHIER_SRC = read('web/src/components/SandboxCashier.tsx');

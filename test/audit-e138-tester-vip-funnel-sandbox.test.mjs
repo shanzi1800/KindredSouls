@@ -17,6 +17,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
@@ -34,7 +35,7 @@ function _extractFn(src, name) {
   assert.ok(end > i, `${name} 函数体抽取须完整`);
   return src.slice(i, end + 1);
 }
-const _srvSrc = read('server.js');
+const _srvSrc = readServerWithCompanion();
 const _constLine = /const DEFAULT_SANDBOX_TESTER_EMAILS = '[^']*';/.exec(_srvSrc);
 assert.ok(_constLine, 'DEFAULT_SANDBOX_TESTER_EMAILS 常量须在');
 const _vmFns = new Function(
@@ -46,7 +47,7 @@ const _vmFns = new Function(
 
 /* ═══ E138-01 白名单解析（后端源码形态＋VM 行为双证）═══ */
 test('E138-01 双测试总监白名单：默认双人名单＋大小写不敏感＋环境变量覆写＋畸形输入 fail-closed', () => {
-  const srv = read('server.js');
+  const srv = readServerWithCompanion();
   assert.ok(srv.includes("DEFAULT_SANDBOX_TESTER_EMAILS = 'shanzi1800@gmail.com,northgu916@gmail.com'"),
     '默认白名单须恰为双总监邮箱（军令钦定）');
   assert.ok(!srv.includes('SANDBOX_TESTER_EMAILS_MIN'), '禁造未军令的配置面');
@@ -67,7 +68,7 @@ test('E138-01 双测试总监白名单：默认双人名单＋大小写不敏感
 
 /* ═══ E138-02 create-checkout tester 旁路（付费墙保留·收银台必现）═══ */
 test('E138-02 create-checkout 沙盒白名单旁路：tester 不短路 already_paid；普通 VIP 免单直通语义保持', () => {
-  const srv = read('server.js');
+  const srv = readServerWithCompanion();
   assert.ok(srv.includes('function isSandboxTesterCheckoutBypass'),
     '组合闸助手须定义（沙盒态＋白名单双条件单源）');
   assert.ok(srv.includes('const _e138TesterGate = isSandboxTesterCheckoutBypass(email)'),
@@ -89,7 +90,7 @@ test('E138-02 create-checkout 沙盒白名单旁路：tester 不短路 already_p
 
 /* ═══ E138-03 tester-status 端点（fail-closed＋零名单下发）═══ */
 test('E138-03 /api/sandbox/tester-status：沙盒态专属 fail-closed；回执仅布尔零泄漏', () => {
-  const srv = read('server.js');
+  const srv = readServerWithCompanion();
   const i = srv.indexOf("app.post('/api/sandbox/tester-status'");
   assert.ok(i > 0, '端点须存在');
   const seg = srv.slice(i, i + 700);

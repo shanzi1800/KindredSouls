@@ -29,11 +29,12 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const ASSET = fs.readFileSync(path.join(ROOT, 'api', 'ai-advisor.js'), 'utf-8');
 const ASSET_MIRROR = fs.readFileSync(path.join(ROOT, 'web', 'api', 'ai-advisor.js'), 'utf-8');
-const SERVER = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf-8');
+const SERVER = readServerWithCompanion();
 const APP_TSX = fs.readFileSync(path.join(ROOT, 'web', 'src', 'App.tsx'), 'utf-8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
 

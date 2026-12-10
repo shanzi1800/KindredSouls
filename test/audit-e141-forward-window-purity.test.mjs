@@ -18,9 +18,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SERVER = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+const SERVER = readServerWithCompanion();
 const ADV = fs.readFileSync(path.join(ROOT, 'api/ai-advisor.js'), 'utf8');
 const ADV_MIRROR = fs.readFileSync(path.join(ROOT, 'web/api/ai-advisor.js'), 'utf8');
 const APP = fs.readFileSync(path.join(ROOT, 'web/src/App.tsx'), 'utf8');

@@ -17,10 +17,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHmac } from 'node:crypto';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
-const SERVER = readFileSync(join(ROOT, 'server.js'), 'utf8');
+const SERVER = readServerWithCompanion();
 const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const MODULE_PATH = join(ROOT, 'lib', 'sandboxPayment.mjs');
 const MODULE_SRC = readFileSync(MODULE_PATH, 'utf8');

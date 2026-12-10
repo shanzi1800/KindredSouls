@@ -19,6 +19,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(resolve(REPO, p), 'utf8');
 const mod = (p) => import(pathToFileURL(resolve(REPO, p)).href);
@@ -26,7 +27,7 @@ const count = (s, a) => s.split(a).length - 1;
 /** 剥注释后的真值块（项目铁律：判据按真值块计数，避免注释里的字面量造成假阳） */
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const WEALTH_PAGE = read('web/src/pages/WealthReportPage.tsx');
 const PROMPT = read('lib/resonance/resonancePrompt.mjs');

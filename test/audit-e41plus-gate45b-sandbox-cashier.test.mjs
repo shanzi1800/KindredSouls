@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
@@ -36,7 +37,7 @@ const APP_SRC = readSrc('web/src/App.tsx');
 const WEALTH_SRC = readSrc('web/src/pages/WealthReportPage.tsx');
 const CASHIER_SRC = readSrc('web/src/components/SandboxCashier.tsx');
 const ADOPT_SRC = readSrc('web/src/components/AdoptFamiliarCTA.tsx');
-const SERVER_SRC = readSrc('server.js');
+const SERVER_SRC = readServerWithCompanion();
 
 /* ── 段位 ── */
 const segs = String(PKG.scripts['test:astro']).split('&&').map((x) => x.trim()).filter(Boolean);

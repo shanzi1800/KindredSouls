@@ -22,10 +22,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const PKG = JSON.parse(read('package.json'), 'utf8');
 const count = (s, needle) => s.split(needle).length - 1;

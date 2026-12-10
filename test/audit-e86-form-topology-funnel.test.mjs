@@ -16,6 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 /* ─── ① 表单拓扑对调（城市在上、时间在下） ─── */
@@ -120,7 +121,7 @@ test('E86-③-4 付费墙档位对齐 E162 军令（四档 SKU：$4.99 单场景
 });
 
 test('E86-③-5 付费墙三档链完整性（后端档位映射已备，零后端改动）', () => {
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   const map = server.slice(server.indexOf('const STRIPE_PRICE_MAP = {'), server.indexOf('const STRIPE_PRICE_MAP = {') + 700);
   assert.ok(map.includes("compatibility_once:"), '后端缺 $4.99 档');
   assert.ok(map.includes('compatibility_monthly_report:'), '后端缺 $2.99 档');

@@ -27,9 +27,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
-const SERVER = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+const SERVER = readServerWithCompanion();
 
 const G1 = '// ═══ E30-AUTH-GUARD-1 ═══';
 const GEND = '// ═══ E30-AUTH-GUARD-END ═══';

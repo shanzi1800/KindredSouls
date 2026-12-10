@@ -25,8 +25,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 💳 E166.3 后继化：收款/权益段已纯搬家至 billing/（源码文本断言改读拼合视图，断言未动）
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SERVER_SRC = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+const SERVER_SRC = readServerWithCompanion();
 const PAGE_SRC = fs.readFileSync(path.join(ROOT, 'web/src/pages/WealthReportPage.tsx'), 'utf8');
 const SWEEP_TOOL_SRC = fs.readFileSync(path.join(ROOT, 'test/tools/sweep-online.mjs'), 'utf8');
 
