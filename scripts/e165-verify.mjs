@@ -63,7 +63,7 @@ function ritualFor(lang, key, birth) {
 const FEST = Object.fromEntries(LANGS.map((l) => [l, ritualFor(l, FEST_KEY[l], null)]));
 const SOLAR = Object.fromEntries(LANGS.map((l) => [l, ritualFor(l, 'solar_return', '1990-12-08')]));
 
-let AB_SESSION = `kse165-${process.pid}-${Date.now().toString(36)}`;
+let AB_SESSION = process.env.KS_AB_SESSION || `kse165-${process.pid}-${Date.now().toString(36)}`;
 const sleep = (ms) => { try { execFileSync('sleep', [String(ms / 1000)]); } catch (_) { /* noop */ } };
 function ab(...args) {
   let lastErr;
@@ -174,6 +174,10 @@ async function paidAs(email, lang, label) {
 
 /* ── 页内 init script：粒子画布挂载观察 / 签卡 fillText 旁听 / 真后端探针旁听 / fetch 拦截 Mock（ks_e165_mock=1） ── */
 fs.writeFileSync(INIT_FILE, `(() => {
+  try { // 🩹 E165.3：认领接口旁听（只读记录请求/响应，供 F 段失败诊断）
+    const rfAdopt = window.fetch.bind(window); window.__ksAdopt = [];
+    window.fetch = (input, init) => { const u = typeof input === 'string' ? input : (input && input.url) || ''; const r = rfAdopt(input, init); if (String(u).indexOf('/api/familiar/adopt') >= 0) { r.then((x) => { x.clone().text().then((t) => { window.__ksAdopt.push({ status: x.status, body: String(t).slice(0, 260), req: String((init && init.body) || '').slice(0, 260) }); }).catch(() => {}); }).catch((e) => { window.__ksAdopt.push({ err: String(e && e.message || e) }); }); } return r; };
+  } catch (e) {}
   try {
     window.__e165Mounts = [];
     const mo = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) { if (n && n.nodeType === 1 && n.id === 'ks-e165-fx-canvas') window.__e165Mounts.push({ fx: n.getAttribute('data-ks-e165-fx'), t: Date.now() }); } });
@@ -712,7 +716,7 @@ const expandFold = () => { const r = abEval("(() => { const b = document.querySe
 const scrollCard = () => abEval("(() => { const c = document.querySelector('" + ADOPT_CARD + "'); if (!c) return 'NO-CARD'; const sc = []; if (document.scrollingElement && document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight + 4) sc.push(document.scrollingElement); let e = c.parentElement, hops = 0; while (e && hops < 40) { const cs = getComputedStyle(e); if (e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(cs.overflowY)) sc.push(e); e = e.parentElement; hops += 1; } let moved = 0; for (let k = 0; k < 8; k += 1) { const r = c.getBoundingClientRect(); const d = r.top - innerHeight / 2 + r.height / 2; if (Math.abs(d) < 2) break; let any = false; for (const x of sc) { const b = x.scrollTop; x.scrollTop = b + d; const m = x.scrollTop - b; if (m) { moved += 1; any = true; break; } } if (!any) break; } return 'SCROLLED:' + moved + '/' + sc.length; })()");
   expandFold(); scrollCard();
   const pre = abEval(ADOPT_PROBE) || {};
-  check('F1 锁前：↺「重新选择」在场（节点数 1）、带路按钮未锁、/api/me companionLocked=false', pre.adopted === '1' && pre.reselect === 1 && pre.locked === 0 && pre.lead && pre.leadLocked === '0' && pre.leadW > 0 && pre.leadH > 0 && me0.companionLocked === false, 'open=' + openCards + ' lead=' + pre.leadW + '×' + pre.leadH + ' reselect=' + pre.reselect + ' me=' + me0.companionLocked);
+  check('F1 锁前：↺「重新选择」在场（节点数 1）、带路按钮未锁、/api/me companionLocked=false', pre.adopted === '1' && pre.reselect === 1 && pre.locked === 0 && pre.lead && pre.leadLocked === '0' && pre.leadW > 0 && pre.leadH > 0 && me0.companionLocked === false, 'open=' + openCards + ' lead=' + pre.leadW + '×' + pre.leadH + ' reselect=' + pre.reselect + ' me=' + me0.companionLocked + ' adopt=' + String(abEval('JSON.stringify((window.__ksAdopt || []).slice(-2))')).slice(0, 700));
   sleep(600);
   shot('e1651-F1-before-lock.png');
   abEval("(() => { const b = document.querySelector('" + ADOPT_CARD + " [data-testid=\"adopt-lead-home\"]'); if (!b) return 'NO-LEAD'; b.click(); return 'LEAD'; })()");
@@ -845,6 +849,7 @@ async function segH() {
   abEval("(() => { localStorage.setItem('ks_e165_mock', '1'); localStorage.setItem('ks_e165_case', " + asciiJs(JSON.stringify({ ritual: { ...MOON_NEW, text: BLESS_TEXT[lang] } })) + "); return 'ARM'; })()");
   reopenSheet(lang);
   const base = abEval(H_PROBE) || {};
+  if (process.env.KS_E165_DEBUG) { const dbg1 = abEval(`(() => JSON.stringify({ calls: (window.__e165Calls || []).slice(-4), ks: Object.keys(localStorage).filter((k) => k.indexOf('ks_e165') === 0).map((k) => k + '=' + String(localStorage.getItem(k)).slice(0, 60)), fam: String(localStorage.getItem('ks_familiar')).slice(0, 260), birthKeys: Object.keys(localStorage).filter((k) => /birth|ks_result|chart|ks_compat/.test(k)), fetchSrc: String(window.fetch).slice(0, 80), url: location.href, card: !!document.querySelector('[data-testid="familiar-home-card"]'), tCalls: typeof window.__e165Calls, tMounts: typeof window.__e165Mounts, tAdopt: typeof window.__ksAdopt, ss: Object.keys(sessionStorage) }))()`); info('H1 DEBUG', String(dbg1).slice(0, 1500)); }
   info('H1 开舱后舱内', 'n=' + base.n + ' users=' + base.users + ' first=' + String(base.firstText).slice(0, 40) + ' | last=' + String(base.lastText).slice(0, 40));
   check('H1a 前置：当日会话档已有 4 条历史消息（2 用户＋2 灵宠）', base.n === 2 && base.users === 2, 'n=' + base.n + ' users=' + base.users);
   const live = await waitForFn(() => { const p = abEval(H_PROBE); return p && p.n >= 3 && p.lastRitual ? p : null; }, 20000, 200);
@@ -918,6 +923,236 @@ async function segH2() {
   await resetAccount(sess, '+free H2 收尾复位');
 }
 
+/* ═══════════ 🩹 E165.3（主公军令 2026-12-10）：I 显式城市锁死 × 返程落档 × 出行仅凭 IP 透明提示 × 非峰值日零月相 × 密函卡片 ═══════════ */
+const G3 = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e1653GeoFix.mjs')).href);
+const OUT_I = path.join(REPO, 'dev-artifacts', 'e1653-precision-fix'); // 🩹 E165.3：本轮留存目录（不入库）
+fs.mkdirSync(OUT_I, { recursive: true });
+const ALT_EMAIL = process.env.KS_ALT_EMAIL || 'shanzi1800+en@gmail.com'; // 测试矩阵备用号（常驻账号零触碰）
+const TW_IP = '211.72.35.9'; // 台湾代理出口 ⇒ IP 归属地员林/彰化
+const TW_CITY_RE = /员林|彰化|台湾|台北|台中|南投|日月潭|溪头|清境/;
+const shotI = (name) => {
+  try { ab('screenshot', path.join(OUT_I, name)); console.log(`📸 ${name}`); } catch (e) { console.log(`📸 ${name} 失败: ${e.message}`); }
+};
+/** 只读回读测试号 paid_plans.companion_geo（REST GET；零写入） */
+async function readGeoOf(sess) {
+  try {
+    const v = JSON.parse(fs.readFileSync(RWY_VARS, 'utf8'));
+    const uid = sess && sess.user && sess.user.id;
+    if (!uid || !v.SUPABASE_URL) return null;
+    const url = `${v.SUPABASE_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(uid)}&select=paid_plans`;
+    const H = { apikey: v.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${v.SUPABASE_SERVICE_KEY}` };
+    let rows = null;
+    const r = await fetch(url, { headers: H, signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (r && r.ok) rows = await r.json().catch(() => null);
+    if (!Array.isArray(rows)) {
+      const args = ['-sS', '-m', '30', '-x', (process.env.KS_PROXY || 'http://127.0.0.1:4780'), '-H', `apikey: ${H.apikey}`, '-H', `Authorization: ${H.Authorization}`, url];
+      rows = JSON.parse(execFileSync('curl', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) || '[]');
+    }
+    const p = (Array.isArray(rows) && rows[0] && rows[0].paid_plans) || {};
+    return { geo: p.companion_geo && typeof p.companion_geo === 'object' ? p.companion_geo : null, legacy: typeof p.companion_city === 'string' ? p.companion_city : '' };
+  } catch (_) { return null; }
+}
+const geoLive = (g, now = Date.now()) => !!g && (!!((g.geo && g.geo.home_city)) || !!g.legacy || !!(g.geo && g.geo.stay && g.geo.stay.city && Number(g.geo.stay.expires_at) > now));
+/** Open-Meteo 上海今日区间（只读；取不到 ⇒ 跳过气温吻合判定） */
+async function shanghaiToday() {
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=31.2304&longitude=121.4737&daily=temperature_2m_min,temperature_2m_max&current=temperature_2m&timezone=Asia/Shanghai&forecast_days=1';
+  try {
+    let j = null;
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (r && r.ok) j = await r.json().catch(() => null);
+    if (!j || !j.daily) j = JSON.parse(execFileSync('curl', ['-sS', '-m', '25', '-x', (process.env.KS_PROXY || 'http://127.0.0.1:4780'), url], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) || 'null');
+    const d = j && j.daily;
+    const min = d && Array.isArray(d.temperature_2m_min) ? d.temperature_2m_min[0] : null;
+    const max = d && Array.isArray(d.temperature_2m_max) ? d.temperature_2m_max[0] : null;
+    return Number.isFinite(min) && Number.isFinite(max) ? { min, max, cur: j.current && j.current.temperature } : null;
+  } catch (_) { return null; }
+}
+/** 真页等末条助手气泡稳定（n ≥ baseN+1 且文本连续三次一致） */
+async function waitTurnI(baseN, ms = 90000) {
+  const t0 = Date.now(); let last = ''; let stable = 0;
+  while (Date.now() - t0 < ms) {
+    let p = null;
+    try { p = abEval(H_PROBE); } catch (_) { /* noop */ }
+    if (p && p.n >= baseN + 1 && p.lastText && p.lastText === last) { stable += 1; if (stable >= 3) return p; } else stable = 0;
+    last = p ? p.lastText : '';
+    sleep(500);
+  }
+  return null;
+}
+const lastBadge = () => abEval(`(() => { const as = [...document.querySelectorAll('.ks-chat-sheet .ks-chat-flow .ks-chat-assistant')]; const l = as[as.length - 1]; return l ? !!l.querySelector('[data-testid="astral-memory-badge"]') : null; })()`);
+/** 密函卡片几何探针（矩形/溢出/重叠/省略号/弹性收缩） */
+const I_PROBE = `(() => {
+  const rd = __RD__;
+  const sh = document.querySelector('.ks-chat-sheet'); if (!sh) return { sheet: false };
+  const slot = sh.querySelector('[data-testid="amulet-scribe-slot"]'); if (!slot) return { sheet: true, has: false };
+  const g = (t) => slot.querySelector('[data-testid="' + t + '"]');
+  const el = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return Object.assign(rd(b), { sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, text: (e.innerText || '').trim(), tt: cs.textOverflow, fs: cs.fontSize, ws: cs.whiteSpace }); };
+  const title = el(g('amulet-slot-title')), sub = el(g('amulet-slot-subtitle')), btn = el(g('amulet-slot-open')), tim = el(g('amulet-slot-timing')), tar = el(g('amulet-slot-tarot'));
+  const ov = (a, b) => !!(a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5);
+  const hOvf = (e) => !!e && e.sw > e.cw + 1; // 横向截断
+  const vClamp = (e) => !!e && e.sh > e.ch + 1; // 纵向裁切（省略号/行夹）
+  const sheet = rd(sh.getBoundingClientRect());
+  const card = rd(slot.getBoundingClientRect());
+  const flow = sh.querySelector('.ks-chat-flow');
+  return { sheet: true, has: true, sheetRect: sheet, card,
+    inSheet: card.l >= sheet.l - 0.5 && card.r <= sheet.r + 0.5, inVp: card.l >= -0.5 && card.r <= innerWidth + 0.5,
+    title, sub, btn, tim, tar,
+    ovTitleBtn: ov(title, btn), ovTitleSub: ov(title, sub), ovTitleTim: ov(title, tim), ovSubBtn: ov(sub, btn), ovTimBtn: ov(tim, btn), ovTarotText: ov(tar, title) || ov(tar, sub) || ov(tar, btn),
+    hOvf: hOvf(title) || hOvf(sub) || hOvf(btn) || hOvf(tim), vClamp: vClamp(title) || vClamp(sub) || vClamp(btn),
+    ellipsis: [title, sub, btn, tim].some((e) => e && e.tt === 'ellipsis'),
+    tarotW: tar ? tar.w : 0, tarotShrink: g('amulet-slot-tarot') ? getComputedStyle(g('amulet-slot-tarot')).flexShrink : '',
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+    flowSw: flow ? flow.scrollWidth : 0, flowCw: flow ? flow.clientWidth : 0 };
+})()`.replace('__RD__', rd);
+/** 真值表密函四键（六语；自 metaphysicsTruthTable.ts 文本解析——与页面同源） */
+function moonDict(key) {
+  const src = fs.readFileSync(path.join(REPO, 'web/src/i18n/metaphysicsTruthTable.ts'), 'utf8');
+  const m = new RegExp(key + ':\\s*\\{([^}]*)\\}').exec(src);
+  const out = {};
+  if (m) { const re = /\b(zh|en|fr|es|th|vi):\s*'((?:[^'\\]|\\.)*)'/g; let x; while ((x = re.exec(m[1]))) out[x[1]] = x[2].replace(/\\'/g, "'"); }
+  return out;
+}
+const MOON_DICT = { title: moonDict('moon_letter_title'), cta: moonDict('moon_letter_cta'), timing: moonDict('moon_letter_timing_label'), subtitle: moonDict('moon_letter_subtitle') };
+
+async function segI() {
+  const logPath = process.env.KS_SERVER_LOG || '/tmp/e1652-server.log';
+  const logSize = () => { try { return fs.statSync(logPath).size; } catch (_) { return 0; } };
+  const logSince = (off) => { try { return fs.readFileSync(logPath).subarray(off).toString('utf8'); } catch (_) { return ''; } }; // 按字节偏移切（服务端日志含多字节中文）
+  const flat = (s) => String(s || '').replace(/\s+/g, ' ');
+  if (process.env.KS_I5_ONLY) { await segI5(); return; } // 调试捷径：仅跑密函卡片矩阵
+  let off = logSize();
+  // ── I3 出行推荐仅凭 IP（home 与 stay 双空）⇒ 必带网络定位透明提示 ──
+  // 顺序纪律：本段须先于任何写 home/stay 的轮次；+free 若已有常驻城 ⇒ 改用测试矩阵备用号（常驻账号零触碰）
+  let acct = FREE_EMAIL;
+  let sess = await paidAs(acct, 'zh', '+free I');
+  let g0 = sess ? await readGeoOf(sess) : null;
+  let empty0 = !geoLive(g0);
+  if (sess && !empty0) { // +free 已有常驻城/在途城 ⇒ 改看测试矩阵备用号（常驻账号零触碰）
+    const alt = await paidAs(ALT_EMAIL, 'zh', '+en I');
+    const ga = alt ? await readGeoOf(alt) : null;
+    if (!geoLive(ga)) { acct = ALT_EMAIL; sess = alt; g0 = ga; empty0 = true; }
+    else await resetAccount(alt, '+en I 复位');
+  }
+  if (!sess) { check('I0 沙盒付费会话', false, 'NO-SESSION'); return; }
+  const geoDesc = (g) => 'home=' + (g && g.geo && g.geo.home_city || '-') + ' stay=' + (g && g.geo && g.geo.stay && g.geo.stay.city || '-') + ' legacy=' + (g ? g.legacy || '-' : '?');
+  info('I3 起始地理档（' + acct + '）', geoDesc(g0));
+  if (empty0) {
+    const t1 = await sseChatAs(sess, [{ role: 'user', content: '周末想去周边自驾游，有什么线路推荐' }], TW_IP);
+    info('I3 双空＋台湾 IP 自驾', flat(t1.text).slice(0, 170));
+    check('I3 前置：home 与 stay 双空', true, geoDesc(g0));
+    check('I3 双空＋台湾代理 IP 问自驾 ⇒ 以角色口吻点出网络定位并给换城入口（e1653HasProxyHint）', t1.status === 200 && t1.text.length > 10 && G3.e1653HasProxyHint(t1.text, 'zh'), 'status=' + t1.status + ' hint=' + G3.e1653HasProxyHint(t1.text, 'zh') + ' retry=' + /travel-ip/.test(logSince(off)));
+    check('I3 仅凭 IP 作答不落档（仍双空）', !geoLive(await readGeoOf(sess)), geoDesc(await readGeoOf(sess)));
+  } else {
+    // ⏭️ 两个测试号均已有常驻城/在途城（在途城 48h 软时效内）⇒ 本轮无从构造双空态；不伪造红绿，明示跳过
+    info('I3', '⏭️ 跳过：+free 与备用测试号均非双空（' + geoDesc(g0) + '；返程落档会持久写入常驻城，在途城 48h 后方恢复双空）。首轮流水见 dev-artifacts/e1653-precision-fix/ 首轮报告。');
+    console.log('⏭️ I3 双空＋台湾 IP 自驾透明提示 —— 本轮跳过（无可用双空测试号）');
+  }
+  const gAfterI3 = await readGeoOf(sess);
+  // ── I1 显式城市：问句点名上海 ⇒ 直接查上海，绝不拿 IP 气温张冠李戴，零代理反问 ──
+  const gBeforeWx = await readGeoOf(sess);
+  off = logSize();
+  const w1 = await sseChatAs(sess, [{ role: 'user', content: '今天上海多少度啊' }], TW_IP);
+  const nums = [...w1.text.matchAll(/(-?\d+(?:\.\d+)?)\s*(?:℃|°C|度|°)/g)].map((m) => Number(m[1]));
+  // 中文数字气温（「四度到八度」）折算后同样纳入吻合判定
+  const zhNum = (u) => { let t = u.replace(/零/g, ''); if (/^[一二三四五六七八九]?十[一二三四五六七八九]?$/.test(t)) { const m = /^([一二三四五六七八九])?十([一二三四五六七八九])?$/.exec(t); return (m[1] ? '一二三四五六七八九'.indexOf(m[1]) + 1 : 1) * 10 + (m[2] ? '一二三四五六七八九'.indexOf(m[2]) + 1 : 0); } if (t === '两') return 2; const i = '一二三四五六七八九'.indexOf(t); return i >= 0 ? i + 1 : NaN; };
+  for (const m of w1.text.matchAll(/(负)?([零一二三四五六七八九十两]+)\s*度/g)) { const n = zhNum(m[2]); if (Number.isFinite(n)) nums.push(m[1] ? -n : n); }
+  info('I1 显式城市（台湾 IP）', flat(w1.text).slice(0, 170));
+  check('I1a 台湾代理 IP 下问「今天上海多少度啊」⇒ 回复含上海与气温、零员林/彰化/台湾', w1.status === 200 && /上海/.test(w1.text) && TEMP_RE.test(w1.text) && !TW_CITY_RE.test(w1.text), 'status=' + w1.status + ' city=' + /上海/.test(w1.text) + ' temp=' + TEMP_RE.test(w1.text) + ' tw=' + (w1.text.match(TW_CITY_RE) || [''])[0]);
+  check('I1b 显式城市时零「挂了代理/实际不在」反问、零气象台术语', !G3.e1653HasProxyHint(w1.text, 'zh') && !BANNED_WX.test(w1.text), 'hint=' + G3.e1653HasProxyHint(w1.text, 'zh') + ' banned=' + (w1.text.match(BANNED_WX) || [''])[0]);
+  const log1 = logSince(off);
+  check('I1c 服务端走显式城市通道（日志 [E165.3] explicit city=上海）', /\[E165\.3\] explicit city=上海/.test(log1), (log1.match(/\[E165\.3\][^\n]*/) || ['NO-LOG'])[0].slice(0, 90));
+  const om = await shanghaiToday();
+  if (om && nums.length) check(`I1d 气温与 Open-Meteo 上海今日区间吻合（${om.min}~${om.max}℃；回复 ${nums.join('/')}）`, nums.every((n) => n >= om.min - 3.5 && n <= om.max + 3.5), 'open-meteo=' + om.min + '~' + om.max);
+  else info('I1d 气温吻合判定', '跳过（Open-Meteo 不可达或回复无阿拉伯数字气温）');
+  const g1b = await readGeoOf(sess);
+  check('I1e 显式城市仅本轮有效（home/stay 持久档逐字不变）', !!(g1b && gBeforeWx) && JSON.stringify(g1b.geo) === JSON.stringify(gBeforeWx.geo), 'before=' + JSON.stringify(gBeforeWx && gBeforeWx.geo) + ' after=' + JSON.stringify(g1b && g1b.geo));
+  // ── I1f/g 真页：纯天气轮不渲染「✨ 已关联本命星盘」徽章，且不消耗（后续非天气轮照常出现） ──
+  openSheetAs(sess, 'zh', 'girlfriend', { mock: false });
+  abEval(`(() => { localStorage.setItem('soul_recent_unlocked_report', JSON.stringify({ category: 'love', tier: 'core', title: '缘分详盘', keyAspects: { aspect: '沟通' }, unlockedAt: Date.now() - 26 * 3600000 })); return 'SEEDED'; })()`);
+  reopenSheet('zh');
+  await new Promise((r) => setTimeout(r, 2500));
+  let base = abEval(H_PROBE) || {};
+  const st1 = sendTurn('今天上海多少度啊');
+  let p1 = await waitTurnI(base.n || 0);
+  let badge1 = lastBadge();
+  info('I1f 真页纯天气轮', st1 + ' n=' + (p1 ? p1.n : '?') + ' badge=' + badge1 + ' | ' + (p1 ? p1.lastText.slice(0, 90) : 'TIMEOUT'));
+  if (!p1 && st1 === 'SENT') { badge1 = lastBadge(); }
+  abEval("(() => { const f = document.querySelector('.ks-chat-flow'); if (f) f.scrollTop = f.scrollHeight; return 'S'; })()");
+  shotI('e1653-I1-weather-no-badge-1440x900.png');
+  check('I1f 真页纯天气轮（已解锁报告在场）⇒ 本轮气泡零「已关联本命星盘」徽章', st1 === 'SENT' && badge1 === false, 'badge=' + badge1);
+  base = abEval(H_PROBE) || {};
+  const st2 = sendTurn('我今天有点累，想跟你说说话');
+  const p2 = await waitTurnI(base.n || 0);
+  const badge2 = lastBadge();
+  info('I1g 真页非天气轮', st2 + ' n=' + (p2 ? p2.n : '?') + ' badge=' + badge2);
+  abEval("(() => { const f = document.querySelector('.ks-chat-flow'); if (f) f.scrollTop = f.scrollHeight; return 'S'; })()");
+  shotI('e1653-I1-nonweather-badge-1440x900.png');
+  check('I1g 紧接着的非天气轮 ⇒ 徽章照常出现（天气轮未消耗）', st2 === 'SENT' && badge2 === true, 'badge=' + badge2);
+  // ── I4 非峰值日问「今天是什么日子」⇒ 零月相节点 ──
+  const rit = R.e165ResolveRitual({ now: Date.now(), lang: 'zh', place: PLACE.zh, birth: null });
+  const d1 = await sseChatAs(sess, [{ role: 'user', content: '今天是什么日子' }]);
+  info('I4 问今天的日子', flat(d1.text).slice(0, 170));
+  if (rit && rit.moon) check('I4 峰值日 ⇒ 答出当日月相仪式「' + rit.name + '」', d1.text.includes(rit.name), 'expect=' + rit.name);
+  else check('I4 非峰值日问「今天是什么日子」⇒ 零「新月/满月」（月相仅随仪式峰值当地日注入）', d1.status === 200 && d1.text.length > 4 && !/新月|满月|上弦|下弦|月相/.test(d1.text), 'hit=' + (d1.text.match(/新月|满月|上弦|下弦|月相/) || [''])[0]);
+  // ── I2 返程落档：出差 → 回上海 ⇒ home_city=上海 且 stay 清空 ⇒ 台湾 IP 问自驾仍围绕上海 ──
+  off = logSize();
+  const s1 = await sseChatAs(sess, [{ role: 'user', content: '我今天到杭州出差' }]);
+  const s2 = await sseChatAs(sess, [{ role: 'user', content: s1.text }, { role: 'user', content: '我已经回到上海了' }]);
+  const g2 = await readGeoOf(sess);
+  info('I2 返程落档', 'home=' + (g2 && g2.geo && g2.geo.home_city || '-') + ' stay=' + (g2 && g2.geo && g2.geo.stay && g2.geo.stay.city || '-'));
+  check('I2a 「我已经回到上海了」⇒ 清空 active_stay 并把上海持久化写入 home_city', s1.status === 200 && s2.status === 200 && !!g2 && g2.geo && g2.geo.home_city === '上海' && !g2.geo.stay, 'home=' + (g2 && g2.geo && g2.geo.home_city || '-') + ' stay=' + (g2 && g2.geo && g2.geo.stay && g2.geo.stay.city || '-') + ' log=' + /\[E164\.1\] geo save home=上海/.test(logSince(off)));
+  const t2 = await sseChatAs(sess, [{ role: 'user', content: '周末想去周边自驾游，有什么线路推荐' }], TW_IP);
+  info('I2b 返程后台湾 IP 问自驾', flat(t2.text).slice(0, 170));
+  check('I2b 返程后台湾代理 IP 问自驾 ⇒ 围绕常驻城上海作答、零员林/日月潭', t2.status === 200 && /上海/.test(t2.text) && !TW_CITY_RE.test(t2.text), 'status=' + t2.status + ' city=' + /上海/.test(t2.text) + ' tw=' + (t2.text.match(TW_CITY_RE) || [''])[0]);
+  await resetAccount(sess, acct + ' I 收尾复位');
+  await segI5();
+}
+
+async function segI5() {
+  // ── I5 密函卡片：六语 × 双视口 × Sophia（girlfriend）/Milo（boyfriend） ──
+  for (const lang of LANGS) {
+    const D = MOON_DICT;
+    if (!D.title[lang]) { check(`I5 ${lang} 真值表密函四键`, false, 'DICT-MISSING'); continue; }
+    const s5 = await paidAs(FREE_EMAIL, lang, `+free I5-${lang}`);
+    if (!s5) { check(`I5.0 ${lang} 沙盒付费会话`, false, 'NO-SESSION'); continue; }
+    for (const mode of ['girlfriend', 'boyfriend']) {
+      const who = mode === 'girlfriend' ? 'Sophia' : 'Milo';
+      ab('open', `${BASE}/?lang=${lang}`); waitLanding();
+      abEval("(() => { ['soul_recent_unlocked_report', 'ks_active_mood'].forEach((k) => localStorage.removeItem(k)); Object.keys(localStorage).forEach((k) => { if (k.indexOf('ks_chat_session_') === 0) localStorage.removeItem(k); }); return 'CLEAN'; })()"); // 连同当日会话档一并清（逐角色实拍干净） // 清上一段残留（报告首击气泡会使密函绑定的气泡不再是末条）
+      openSheetAs(s5, lang, mode, { cs: null });
+      ab('set', 'viewport', '1440', '900');
+      const nb = (abEval(H_PROBE) || {}).n || 0;
+      const st = sendTurn('最近和女朋友吵架了'); // 触发器为 zh 关键词正则（六语页面同一触发器）
+      const got = await waitForFn(() => { const x = abEval(I_PROBE); return x && x.has ? x : null; }, 20000, 400);
+      if (!got) {
+        let dbg = '';
+        if (process.env.KS_E165_DEBUG) { try { dbg += ' PROBE=' + String(abEval(I_PROBE)).slice(0, 200); } catch (eDBG) { dbg += ' PROBE_ERR=' + String((eDBG && (eDBG.stdout || eDBG.message)) || eDBG).slice(0, 300); } }
+        if (process.env.KS_E165_DEBUG) dbg += ' FLOW=' + String(abEval(`(() => { const out = []; for (const e of document.querySelectorAll('.ks-chat-sheet .ks-chat-flow > *')) { out.push(String(e.className || e.tagName) + '#' + String(e.getAttribute('data-testid') || '') + ':' + String(e.innerText || '').replace(/\\s+/g, ' ').slice(0, 24)); } return out.join(' || '); })()`)).slice(0, 700);
+        check(`I5 ${lang} ${who} 密函插槽渲染`, false, st + ' n=' + nb + (dbg ? ' flow=' + dbg : ''));
+        continue;
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      for (const [vw, vh, tag] of VIEWPORTS) {
+        ab('set', 'viewport', String(vw), String(vh));
+        await new Promise((r) => setTimeout(r, 500));
+        abEval("(() => { const e = document.querySelector('[data-testid=\"amulet-scribe-slot\"]'); if (e) e.scrollIntoView({ block: 'center', inline: 'nearest' }); return 'S'; })()");
+        const p = abEval(I_PROBE) || {};
+        const titleOk = p.title && p.title.text.includes(D.title[lang]);
+        const subOk = p.sub && p.sub.text === D.subtitle[lang];
+        const ctaOk = p.btn && p.btn.text === D.cta[lang];
+        const timOk = p.tim && p.tim.text.includes(D.timing[lang]);
+        const noEll = p.ellipsis === false && p.hOvf === false && p.vClamp === false;
+        const noOv = !p.ovTitleBtn && !p.ovTitleSub && !p.ovTitleTim && !p.ovSubBtn && !p.ovTimBtn && !p.ovTarotText;
+        const zhPure = lang !== 'zh' || ![p.title, p.sub, p.btn, p.tim].some((e) => e && /[A-Za-z]/.test(e.text));
+        const ok = !!p.has && titleOk && subOk && ctaOk && timOk && noEll && noOv && p.inSheet && p.inVp && p.sw <= p.cw + 1 && p.flowSw <= p.flowCw + 1 && p.tarotW >= 48 && p.tarotW <= 52 && p.tarotShrink === '0' && zhPure;
+        check(`I5 ${lang} ${who} ${vw}×${vh} 密函卡片：标题/副标题/按钮/吉时逐字·零省略号·零截断·零重叠·零横向溢出·塔罗锁 50px`, ok, `title=${titleOk} sub=${subOk} cta=${ctaOk} tim=${timOk} noEll=${noEll} noOv=${noOv} in=${p.inSheet}/${p.inVp} sw=${p.sw}/${p.cw} flow=${p.flowSw}/${p.flowCw} tarot=${p.tarotW}/${p.tarotShrink} card=${p.card ? Math.round(p.card.w) : '?'}x${p.card ? Math.round(p.card.h) : '?'} btnW=${p.btn ? Math.round(p.btn.w) : '?'} subH=${p.sub ? Math.round(p.sub.h) : '?'}`);
+        shotI(`e1653-I5-${lang}-${mode}-${vw}x${vh}.png`);
+      }
+    }
+    await resetAccount(s5, `+free I5-${lang} 收尾复位`);
+  }
+}
+
 /* ── 主流程 ── */
 if (IS_PROD) console.log('⛔ 产线不跑 E165 真页验收（会话/付费/对话均属写操作；产线只做 /api/health 双证）');
 else {
@@ -936,6 +1171,7 @@ else {
     if (SEG.includes('H')) { console.log('\n━━━ 🩹 H · E165.2 仪式独立气泡 × 气象防复读 × 今日节日问答 ━━━'); await segH(); }
     if (SEG.includes('HS')) { console.log('\n━━━ 🩹 HS · E165.2 差旅核对第①阶段（须跑在时钟回拨 18h 的本地进程上） ━━━'); await segHS(); }
     if (SEG.includes('H2')) { console.log('\n━━━ 🩹 H2 · E165.2 差旅自然日核对（时钟回拨本地进程写入出差地） ━━━'); await segH2(); }
+    if (SEG.includes('I')) { console.log('\n━━━ 🩹 I · E165.3 显式城市锁死 × 返程落档 × 出行仅凭 IP 透明提示 × 非峰值日零月相 × 密函卡片 ━━━'); await segI(); }
   } catch (e) {
     check('验收脚本异常中止', false, String((e && (e.stderr || e.stdout)) || (e && e.message) || e).replace(/\s+/g, ' ').slice(0, 700));
   } finally {

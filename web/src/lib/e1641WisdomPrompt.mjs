@@ -32,6 +32,7 @@ const ZH = {
     stay: (c, left) => `- 此刻临时停留：${c}（出差/旅行；约 ${left} 天后到期）。天气、气温、周边去处与生活建议一律以此城为准，完全忽略任何 IP 定位。`,
     stayNear: '- 停留地软时效临近：语境合适时，用角色口吻轻轻问一句是否已返程；确认返程后回到常驻城市。',
     stayExpired: '- 上次停留地已超过软时效：本轮用角色口吻自然轻问一句是否已返程；未确认前不要假设人还在原地，也不要凭 IP 推断位置。',
+    explicit: (c) => `- 本轮主人点名问的是【${c}】：这一轮只谈 ${c}（天气或路线按 ${c} 来），不改变上面的常驻/停留记录，也不要提定位或代理。`,
     a: (c) => `- 分支 A：已知城市，直接按 ${c} 作答；严禁反问「从哪出发/在哪座城」，严禁提及定位或代理；回复里自然点出一次「${c}」这座城的名字（不生硬、不反复念叨）。`,
     b: (c, raw) => `- 分支 B：仅凭信号推断，城市=${c}（原始名：${raw}）。须用角色口吻自然说出这个当前语种的标准地名（禁止「你目前的定位区域」之类黑盒表述，禁止夹杂外文地名），并轻描淡写带一句代理飘移兜底（例：要是挂了代理、城市不对，告诉我你在哪座城，我按你身边重新安排）。严禁一边反问出发地一边硬推路线。`,
     c: '- 分支 C：人在哪座城未知：只用角色口吻轻问一句，严禁猜测城市或先推路线。',
@@ -66,6 +67,7 @@ const EN = {
     stay: (c, left) => `- Temporary stay right now: ${c} (business / travel; about ${left} days left). Weather, temperature, nearby places and daily advice must all use this city; ignore any IP location entirely.`,
     stayNear: '- The stay is nearing its soft expiry: when the moment fits, ask gently in character whether they are heading home; once confirmed, return to the home city.',
     stayExpired: '- The previous stay has passed its soft expiry: this turn, ask naturally in character whether they are back home; until confirmed, do not assume they are still there and do not infer position from IP.',
+    explicit: (c) => `- This turn the user explicitly named ${c}: answer about ${c} for this turn only (weather or routes); do not change the home / stay records above and never mention location or proxies.`,
     a: (c) => `- Branch A: the city is known, answer directly for ${c}; never ask "where are you starting from / which city", never mention location or proxies; name the city ${c} once, naturally (never stiff, never repeated).`,
     b: (c, raw) => `- Branch B: inferred from signal only, city=${c} (raw name: ${raw}). Say the standard place name in the current language, naturally and in character (never "your current location area", never a foreign-language place name), and add one light line covering proxy drift (e.g. if a proxy has shifted the city, just tell me where you are and I will re-plan around you). Never ask for the departure city while pushing routes at the same time.`,
     c: '- Branch C: the city is unknown: ask once, lightly, in character; never guess a city or push routes first.',
@@ -130,13 +132,14 @@ export function buildMemoryBlock(lang, o) {
   const geo = x.geo || {};
   const lines = [m.title];
   if (geo.home_city) lines.push(m.home(geo.home_city));
-  if (eff.tier === 'stay' && geo.stay) {
+  if (x.explicit && m.explicit) lines.push(m.explicit(eff.city || '')); // 🩹 E165.3：本轮点名城市优先，停留/分支行不注入（避免「以此城为准」自相矛盾）
+  else if (eff.tier === 'stay' && geo.stay) {
     lines.push(m.stay(geo.stay.city, daysLeft(geo.stay, now)));
     if (eff.stayNear) lines.push(m.stayNear);
   } else if (eff.stayExpired) {
     lines.push(m.stayExpired);
   }
-  if (eff.branch === 'A') lines.push(m.a(eff.city));
+  if (x.explicit && m.explicit) { /* 🩹 E165.3：显式城市行已给，分支行不重复 */ } else if (eff.branch === 'A') lines.push(m.a(eff.city));
   else if (eff.branch === 'B') lines.push(m.b(eff.city || x.ipRaw || '', x.ipRaw || eff.city || ''));
   else lines.push(m.c);
   lines.push(p.cityRule);

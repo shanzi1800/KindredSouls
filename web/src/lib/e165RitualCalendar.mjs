@@ -453,17 +453,30 @@ export function e165MoonPhaseName(now, lang) {
 
 /**
  * 🩹 E165.2：常规对话（非探针轮）系统上下文附加的 1 行今日时间锚点——用户主动问「今天是什么节日 / 今晚月相」时对答如流。
+ * 🩹 E165.3（主公军令 2026-12-10 · 产线实拍：12-10 仍答「新月期」）：
+ *   ① 月相与仪式引擎绝对对齐——仅当用户当地自然日严格等于新月/满月峰值日（ritual 非空）才注入「新月 / 满月」；
+ *      非峰值日零月相字样（旧「月龄 8 相」宽判会把峰值次日记作新月），只给当地日期、星期与节日有无；
+ *   ② 当地日按仪式归属地时区裁决（旧实现取服务器时区 ⇒ UTC 跨日偏移：北京 07:00 仍写成前一日）。
  * 仪式日（zh）：【今日时间锚点】今天是 2026-12-09，新月（新月：留白、播种、开始之前。）。…
- * 普通日（zh）：【今日时间锚点】今天是 2026-12-10，无专属节日；当前月相：娥眉月。…
+ * 普通日（zh）：【今日时间锚点】今天是 2026-12-10，星期四；无专属节日。（今日无月相节点：不要主动提起任何月相。）…
  * 六语各自标点（零中文标点外泄）；仪式主题仅有 zh/en，其余语种只给节日名。
  */
-export function e165TodayAnchor(lang, ritual, now) {
+const E165_WEEKDAY = Object.freeze({
+  zh: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  fr: ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
+  es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+  th: ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'],
+  vi: ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
+});
+export function e165TodayAnchor(lang, ritual, now, place) {
   const l = E165_LANGS.includes(lang) ? lang : 'en';
-  const d = e165LocalDate(now, {});
+  const d = e165LocalDate(now, place || {});
   const date = `${d.y}-${pad(d.m)}-${pad(d.d)}`;
+  const wd = (E165_WEEKDAY[l] || E165_WEEKDAY.en)[new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay()];
   const name = ritual ? String(ritual.name || '') : '';
   const theme = ritual && ritual.theme ? String(l === 'zh' || l === 'en' ? ritual.theme : '').replace(/[.。]+$/, '') : '';
-  const ph = e165MoonPhaseName(now, l) || '-';
+  const isMoon = !!(ritual && ritual.moon && (ritual.name || ''));
   const tail = {
     zh: '若对方问起今天的日期、节日或月相，直接据此作答，不要说不知道。',
     en: 'If asked about today\'s date, festival or moon phase, answer from this line directly.',
@@ -472,13 +485,24 @@ export function e165TodayAnchor(lang, ritual, now) {
     th: 'หากถูกถามถึงวันที่ เทศกาล หรือข้างขึ้นข้างแรมของวันนี้ ให้ตอบตามบรรทัดนี้',
     vi: 'Nếu được hỏi về ngày, lễ hội hay mặt trăng hôm nay, hãy trả lời theo dòng này.',
   }[l];
+  // 非月相日：明确禁止把别的日子说成新月/满月（模型自有天文知识不得覆盖本行真值）
+  // 非月相日：只说明「今日无月相节点」——上下文零「新月 / 满月」字面（军令：非峰值日严禁注入）
+  // 🩹 E165.3 真页实测：陈述句会被模型照抄进回复（「也没什么月相节点」）⇒ 改为对模型的禁言指令（括注），回复只给日期/星期/节日有无
+  const noMoon = {
+    zh: '（今日无月相节点：不要主动提起任何月相。）',
+    en: '(No moon-phase milestone today: do not bring up the moon phase.)',
+    fr: '(Aucune étape lunaire aujourd’hui : ne parle pas de la phase de lune.)',
+    es: '(Hoy no hay ningún hito lunar: no menciones la fase lunar.)',
+    th: '(วันนี้ไม่มีจุดเปลี่ยนข้างขึ้นข้างแรม อย่าพูดถึงข้างขึ้นข้างแรม)',
+    vi: '(Hôm nay không có mốc mặt trăng: đừng nhắc đến các cung trăng.)',
+  }[l];
   const P = {
-    zh: ['今日时间锚点', ritual ? `今天是 ${date}，${name}${theme ? `（${theme}）` : ''}。` : `今天是 ${date}，无专属节日；当前月相：${ph}。`, tail],
-    en: ['Today', ritual ? `Today is ${date}: ${name}${theme ? ` — ${theme}` : ''}.` : `Today is ${date}; no marked festival. Current moon phase: ${ph}.`, tail],
-    fr: ['Repère du jour', ritual ? `Nous sommes le ${date} : ${name}.` : `Nous sommes le ${date} ; aucune fête marquée. Phase lunaire actuelle : ${ph}.`, tail],
-    es: ['Referencia del día', ritual ? `Hoy es ${date}: ${name}.` : `Hoy es ${date}; sin fiesta señalada. Fase lunar actual: ${ph}.`, tail],
-    th: ['หมุดหมายของวันนี้', ritual ? `วันนี้คือ ${date} เทศกาล ${name}` : `วันนี้คือ ${date} ไม่มีเทศกาลเฉพาะ ข้างขึ้นข้างแรม: ${ph}`, tail],
-    vi: ['Mốc thời gian hôm nay', ritual ? `Hôm nay là ${date}: ${name}.` : `Hôm nay là ${date}; không có lễ hội riêng. Trăng hôm nay: ${ph}.`, tail],
+    zh: ['今日时间锚点', ritual ? `今天是 ${date}，${name}${theme ? `（${theme}）` : ''}。${isMoon ? '' : noMoon}` : `今天是 ${date}，${wd}；无专属节日。${noMoon}`, tail],
+    en: ['Today', ritual ? `Today is ${date}, ${wd}: ${name}${theme ? ` — ${theme}` : ''}. ${isMoon ? '' : noMoon}` : `Today is ${date}, ${wd}; no marked festival. ${noMoon}`, tail],
+    fr: ['Repère du jour', ritual ? `Nous sommes le ${date} (${wd}) : ${name} ${isMoon ? '' : noMoon}` : `Nous sommes le ${date}, ${wd} ; aucune fête marquée. ${noMoon}`, tail],
+    es: ['Referencia del día', ritual ? `Hoy es ${date}, ${wd}: ${name} ${isMoon ? '' : noMoon}` : `Hoy es ${date}, ${wd}; sin fiesta señalada. ${noMoon}`, tail],
+    th: ['หมุดหมายของวันนี้', ritual ? `วันนี้คือ ${date} ${wd} เทศกาล ${name} ${isMoon ? '' : noMoon}` : `วันนี้คือ ${date} ${wd} ไม่มีเทศกาลเฉพาะ ${noMoon}`, tail],
+    vi: ['Mốc thời gian hôm nay', ritual ? `Hôm nay là ${date}, ${wd}: ${name} ${isMoon ? '' : noMoon}` : `Hôm nay là ${date}, ${wd}; không có lễ hội riêng. ${noMoon}`, tail],
   }[l];
   return `[${P[0]}] ${P[1]} ${P[2]}`;
 }

@@ -33,6 +33,8 @@ const E164_ENV_T = {
     head: '【E164 REALTIME ENVIRONMENT（实时环境感知·真值，可直接引用）】',
     cityUser: (x) => `- 用户当前所在城市：${x}（用户亲口确认/已记忆的常驻地，可直接使用）。`,
     cityIp: (x) => `- 用户当前所在城市：${x}（依据 IP 自动推断，可能受 VPN 影响而飘移）。`,
+    cityExplicit: (x) => `- 本轮用户点名询问的是【${x}】的天气：下方实时天气即 ${x} 的真值，直接据此作答。${x} 仅是本轮被问到的城市（不代表用户此刻就在 ${x}，也不改变其常驻/停留记录）；严禁附带任何关于代理、定位飘移或「如果你不在 ${x}」的反问。`,
+    travelIp: (x) => `- 本轮是出行/路线推荐，而城市只能从网络信号推断为 ${x}：先用角色口吻自然点出「看你这边的网络信号落在${x}」，再给换城入口（如「要是挂了代理、人不在那边，告诉我你在哪座城，我马上按你身边重新安排」），然后才给路线；严禁不提定位就直接说「从${x}出发……」。`,
     noCity: '- 用户当前所在城市未知，实时气象不可用。',
     time: (x) => `- 用户当地此刻：${x}（24 小时制）。`,
     wx: (x) => `- 实时天气：${x}。`,
@@ -49,6 +51,8 @@ const E164_ENV_T = {
     head: '[E164 REALTIME ENVIRONMENT (live truth — quote directly)]',
     cityUser: (x) => `- User's current city: ${x} (confirmed by the user / remembered home base — use it directly).`,
     cityIp: (x) => `- User's current city: ${x} (derived from IP; may drift because of a VPN).`,
+    cityExplicit: (x) => `- This turn the user explicitly asked about the weather in ${x}: the live weather below is the truth for ${x} — answer from it directly. ${x} is only the city being asked about (the user is not necessarily in ${x} and their home / stay records are unchanged); never add any remark about proxies, location drift or “if you are not in ${x}”.`,
+    travelIp: (x) => `- This turn is a trip / route request and the city can only be inferred from the network signal as ${x}: first mention naturally, in character, that the network signal looks like it is in ${x}, then offer an easy switch (e.g. “if a proxy has shifted it and you are elsewhere, just tell me your city and I will re-plan around you”), and only then give routes; never jump straight to “from ${x} …” without mentioning the location.`,
     noCity: "- The user's current city is unknown and live weather is unavailable.",
     time: (x) => `- User's local time right now: ${x} (24-hour clock).`,
     wx: (x) => `- Live weather: ${x}.`,
@@ -65,6 +69,8 @@ const E164_ENV_T = {
     head: '[E164 REALTIME ENVIRONMENT (vérité en direct — à citer directement)]',
     cityUser: (x) => `- Ville actuelle de l’utilisateur : ${x} (confirmée par l’utilisateur / lieu de vie mémorisé — à utiliser directement).`,
     cityIp: (x) => `- Ville actuelle de l’utilisateur : ${x} (déduite de l’IP ; peut dériver à cause d’un VPN).`,
+    cityExplicit: (x) => `- Cette fois, la personne demande explicitement la météo à ${x} : la météo en direct ci-dessous est la vérité pour ${x} — réponds-en directement. ${x} est seulement la ville demandée (la personne n’y est pas forcément ; ses lieux de vie / de séjour ne changent pas) ; n’ajoute aucune remarque sur un proxy, une localisation qui dérive ou un « si tu n’es pas à ${x} ».`,
+    travelIp: (x) => `- Cette fois, c’est une demande de trajet / d’itinéraire et la ville ne peut être déduite que du signal réseau : ${x}. Dis d’abord, naturellement et dans ton ton, que le signal réseau semble être à ${x}, puis propose de changer facilement de ville (ex. « si un proxy a décalé la localisation et que tu es ailleurs, dis-moi ta ville, je réorganise tout autour de toi »), et donne ensuite seulement les itinéraires ; ne commence jamais par « depuis ${x} … » sans parler de localisation.`,
     noCity: '- La ville actuelle de l’utilisateur est inconnue et la météo en direct est indisponible.',
     time: (x) => `- Heure locale de l’utilisateur maintenant : ${x} (format 24 h).`,
     wx: (x) => `- Météo en direct : ${x}.`,
@@ -81,6 +87,8 @@ const E164_ENV_T = {
     head: '[E164 REALTIME ENVIRONMENT (verdad en vivo — cítala directamente)]',
     cityUser: (x) => `- Ciudad actual del usuario: ${x} (confirmada por el usuario / lugar de vida recordado — úsala directamente).`,
     cityIp: (x) => `- Ciudad actual del usuario: ${x} (deducida de la IP; puede variar por una VPN).`,
+    cityExplicit: (x) => `- Esta vez la persona pregunta expresamente por el clima en ${x}: el clima en vivo de abajo es la verdad para ${x} — responde directamente con él. ${x} es solo la ciudad por la que pregunta (no significa que esté allí ahora ni cambia su ciudad de residencia / estancia); no añadas ningún comentario sobre proxys, ubicación desplazada o «si no estás en ${x}».`,
+    travelIp: (x) => `- Esta vez es una petición de viaje / ruta y la ciudad solo puede deducirse de la señal de red: ${x}. Menciona primero, con naturalidad y con tu propia voz, que la señal de red parece estar en ${x}, luego ofrece un cambio de ciudad sencillo (p. ej. «si un proxy desplazó la ubicación y estás en otro lugar, dime tu ciudad y lo replanteo a tu alrededor») y solo después da rutas; nunca empieces por «desde ${x} …» sin mencionar la ubicación.`,
     noCity: '- La ciudad actual del usuario es desconocida y el clima en vivo no está disponible.',
     time: (x) => `- Hora local del usuario ahora mismo: ${x} (formato 24 h).`,
     wx: (x) => `- Clima en vivo: ${x}.`,
@@ -97,6 +105,8 @@ const E164_ENV_T = {
     head: '[E164 REALTIME ENVIRONMENT (ข้อมูลจริงแบบเรียลไทม์ — อ้างอิงได้โดยตรง)]',
     cityUser: (x) => `- เมืองปัจจุบันของผู้ใช้: ${x} (ผู้ใช้ยืนยันเอง/เมืองที่จดจำไว้ — ใช้ได้โดยตรง)`,
     cityIp: (x) => `- เมืองปัจจุบันของผู้ใช้: ${x} (ประเมินจาก IP อาจคลาดเคลื่อนเพราะ VPN)`,
+    cityExplicit: (x) => `- รอบนี้ผู้ใช้ถามถึงอากาศที่ ${x} โดยเจาะจง อากาศเรียลไทม์ด้านล่างคือข้อมูลจริงของ ${x} ให้ตอบจากข้อมูลนี้โดยตรง ${x} เป็นเพียงเมืองที่ถูกถาม (ไม่ได้หมายความว่าผู้ใช้อยู่ที่นั่น และไม่เปลี่ยนที่พัก/ที่อยู่ที่จดจำไว้) ห้ามพูดถึงพร็อกซี ตำแหน่งที่คลาดเคลื่อน หรือถามว่า «ถ้าคุณไม่ได้อยู่ที่ ${x}» เด็ดขาด`,
+    travelIp: (x) => `- รอบนี้เป็นคำขอเส้นทาง/ทริป และรู้เมืองได้จากสัญญาณเครือข่ายเท่านั้นว่าอยู่ที่ ${x} ให้พูดอย่างเป็นธรรมชาติด้วยน้ำเสียงของคุณก่อนว่าสัญญาณเครือข่ายดูเหมือนอยู่ที่ ${x} แล้วเปิดทางให้เปลี่ยนเมือง (เช่น «ถ้าใช้พร็อกซีจนตำแหน่งคลาดเคลื่อนและคุณอยู่ที่อื่น บอกเมืองที่อยู่แล้วฉันจะวางแผนใหม่รอบตัวคุณ») จากนั้นจึงแนะนำเส้นทาง ห้ามพูด «จาก ${x} …» โดยไม่พูดถึงตำแหน่ง`,
     noCity: '- ไม่ทราบเมืองปัจจุบันของผู้ใช้ และไม่มีข้อมูลอากาศแบบเรียลไทม์',
     time: (x) => `- เวลาท้องถิ่นของผู้ใช้ตอนนี้: ${x} (แบบ 24 ชั่วโมง)`,
     wx: (x) => `- อากาศตอนนี้: ${x}`,
@@ -113,6 +123,8 @@ const E164_ENV_T = {
     head: '[E164 REALTIME ENVIRONMENT (dữ liệu thật theo thời gian thực — trích dẫn trực tiếp)]',
     cityUser: (x) => `- Thành phố hiện tại của người dùng: ${x} (người dùng xác nhận/đã ghi nhớ — dùng trực tiếp).`,
     cityIp: (x) => `- Thành phố hiện tại của người dùng: ${x} (suy từ IP; có thể lệch vì VPN).`,
+    cityExplicit: (x) => `- Lượt này người dùng hỏi rõ về thời tiết ở ${x}: dữ liệu thời tiết thực bên dưới là sự thật của ${x} — hãy trả lời trực tiếp từ đó. ${x} chỉ là thành phố được hỏi (không có nghĩa người dùng đang ở ${x} và không làm thay đổi nơi ở / nơi tạm trú đã ghi nhớ); tuyệt đối không thêm bất kỳ câu nào về proxy, định vị lệch hay “nếu bạn không ở ${x}”.`,
+    travelIp: (x) => `- Lượt này là yêu cầu về lộ trình / chuyến đi, mà thành phố chỉ có thể suy từ tín hiệu mạng ra là ${x}: trước hết hãy kể tự nhiên, bằng giọng của bạn, rằng tín hiệu mạng có vẻ đang ở ${x}, rồi mở đường để đổi thành phố dễ dàng (vd. “nếu proxy làm lệch vị trí và bạn đang ở nơi khác, cứ nói thành phố, mình sắp xếp lại xung quanh bạn”), sau đó mới gợi ý lộ trình; tuyệt đối không mở đầu bằng “từ ${x} …” mà không nhắc đến định vị.`,
     noCity: '- Không rõ thành phố hiện tại của người dùng và không có thời tiết theo thời gian thực.',
     time: (x) => `- Giờ địa phương của người dùng lúc này: ${x} (định dạng 24 giờ).`,
     wx: (x) => `- Thời tiết hiện tại: ${x}.`,
@@ -150,7 +162,7 @@ export function e164RecentStyleMentions(messages, lang) {
 /**
  * 实时环境感知块（六语）。
  * @param {string} lang
- * @param {{city?:string, source?:'user'|'ip'|'stay'|null, localHM?:string, weather?:object|null, advice?:string[], firstIpAnswer?:boolean, recentStyle?:string[]}} ctx
+ * @param {{city?:string, source?:'user'|'ip'|'stay'|'home'|'explicit'|null, localHM?:string, weather?:object|null, advice?:string[], firstIpAnswer?:boolean, recentStyle?:string[], travel?:boolean}} ctx
  */
 export function buildWeatherBlock(lang, ctx) {
   const c = ctx || {};
@@ -159,7 +171,7 @@ export function buildWeatherBlock(lang, ctx) {
   const w = c.weather || null;
   const advice = Array.isArray(c.advice) ? c.advice.filter((x) => typeof x === 'string' && x) : [];
   const lines = [T.head];
-  if (city) lines.push(c.source === 'ip' ? T.cityIp(city) : (c.source === 'stay' ? T.cityStay(city) : T.cityUser(city)));
+  if (city) lines.push(c.source === 'explicit' ? T.cityExplicit(city) : (c.source === 'ip' ? T.cityIp(city) : (c.source === 'stay' ? T.cityStay(city) : T.cityUser(city)))); // 🩹 E165.3：显式点名城市
   else lines.push(T.noCity);
   if (c.localHM) lines.push(T.time(c.localHM));
   if (city) {
@@ -178,6 +190,7 @@ export function buildWeatherBlock(lang, ctx) {
     const recent = Array.isArray(c.recentStyle) ? c.recentStyle.filter((x) => typeof x === 'string' && x).slice(0, 3) : [];
     lines.push(recent.length ? T.noRepeat(recent.join('；')) : T.fresh); // 🩹 E165.2：近 3 轮提过穿搭/配色 ⇒ 本轮禁重复
     if (c.source === 'ip' && c.firstIpAnswer !== false) lines.push(T.confirm);
+    if (c.source === 'ip' && c.travel) lines.push(T.travelIp(city)); // 🩹 E165.3：出行/路线推荐仅凭 IP ⇒ 必带网络定位透明提示＋换城入口
   } else {
     lines.push(T.ask);
   }

@@ -84,6 +84,8 @@ import { buildClientRealtime, readActiveCity } from '../lib/e163ChatIntellect.mj
 import { readSoulBondState, applyBondDelta, resonanceGainFromUserText, bondStatusBarLabel, writeSoulBondState } from '../lib/soulBondState.mjs';
 // @ts-ignore —— astralMemoryBadge.mjs 纯 JS 逻辑核（形状由 E143 闸门守备）
 import { badgeLabel, shouldShowBadge, recordBadge, appendResonanceLog } from '../lib/astralMemoryBadge.mjs';
+// @ts-ignore —— e1653GeoFix.mjs 纯 JS 逻辑核（形状由 E165 闸门守备）
+import { e1653IsWeatherQuestion } from '../lib/e1653GeoFix.mjs';
 // 🆕 E144-刀一~刀五（军令 2026-11-18）：星灵律动纯核——昼夜色温/跨日重逢/
 // 短句留白消费/天时日历锁（.ics）/嘴替三档行内复制（六语自容字典零 i18n 扰动）。
 // @ts-ignore —— astralRhythmAction.mjs 纯 JS 逻辑核（形状由 e144 闸门守备）
@@ -975,6 +977,10 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       // 🔴 后继化（E164 刀三，主公军令 2026-12-07）：mood_first 不再发送即挂——罗盘情绪在场仅登记
       //    「待判定」，服务端意图首帧判定为 emotional_support 才由 commitMoodBadge 点亮。
       else if (activeMood && shouldShowBadge(badgeLogRef.current, 'mood_first')) e164MoodPendingRef.current = aid;
+      // 🩹 E165.3（主公军令 2026-12-10）：纯天气/气温询问 ⇒ 本轮不挂「✨ 已关联本命星盘」徽章（不消耗，留待后续非天气轮首次命中）
+      let _e1653PureWx = false;
+      try { _e1653PureWx = text.trim().length <= 60 && e1653IsWeatherQuestion(text, lang); } catch { /* fail-soft */ }
+      if (_e1653PureWx) _e143BadgeType = null;
       if (_e143BadgeType) {
         badgeLogRef.current = recordBadge(badgeLogRef.current, _e143BadgeType);
         setBadgeOnMsg({ id: aid, type: _e143BadgeType });

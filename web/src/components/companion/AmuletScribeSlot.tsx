@@ -19,50 +19,52 @@ import React, { useEffect, useState } from 'react';
 import { getAmuletTemplate } from '../../lib/amuletTemplates.mjs';
 import type { AmuletTemplateContentRow } from '../../lib/amuletTemplates.mjs';
 import { createAmuletCanvas, renderAmuletToCanvas, isGoldenRatioCanvas } from '../../lib/amuletCanvasRenderer.mjs';
+import { getMetaphysicsTerm } from '../../i18n/metaphysicsTruthTable';
+import type { SupportedLocale } from '../../i18n/metaphysicsTruthTable';
 
 type Lang = 'zh' | 'en' | 'fr' | 'es' | 'th' | 'vi';
 export type ScribeAmuletType = 'apology' | 'longing' | 'support' | 'weather';
 
 /** 插槽自容六语字典（军令刀三——零 i18n 新键，照 POUCH_UI 先例） */
-const SLOT_UI: Record<Lang, { scribeTag: string; open: string; save: string; close: string; renderFail: string }> = {
+const SLOT_UI: Record<Lang, { scribeTag: string; cta: string; save: string; close: string; renderFail: string }> = {
   zh: {
     scribeTag: '灵宠代写 · 已按此刻天象拟好',
-    open: '✦ 查阅并保存 1:1.618 高清密函 ✦',
+    cta: '查看密函', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: '保存图片',
     close: '关闭',
     renderFail: '密函渲染失败，请稍后再试',
   },
   en: {
     scribeTag: 'Companion-scribed · sealed for this sky',
-    open: '✦ View & Save the 1:1.618 Amulet ✦',
+    cta: 'Open Letter', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: 'Save Image',
     close: 'Close',
     renderFail: 'Amulet rendering failed, please retry',
   },
   fr: {
     scribeTag: 'Écrit par la compagne · scellé sous ce ciel',
-    open: '✦ Consulter et sauver l’amulette 1:1.618 ✦',
+    cta: 'Ouvrir la lettre', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: 'Enregistrer l’image',
     close: 'Fermer',
     renderFail: 'Échec du rendu, veuillez réessayer',
   },
   es: {
     scribeTag: 'Escrito por la compañera · sellado bajo este cielo',
-    open: '✦ Ver y guardar el amuleto 1:1.618 ✦',
+    cta: 'Abrir carta', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: 'Guardar imagen',
     close: 'Cerrar',
     renderFail: 'Fallo al renderizar, reintenta',
   },
   th: {
     scribeTag: 'เขียนโดยเพื่อนร่วมวิญญาณ · ผนึกไว้ตามฟ้าวันนี้',
-    open: '✦ เปิดดูและบันทึกเครื่องราง 1:1.618 ✦',
+    cta: 'เปิดอ่านสาส์น', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: 'บันทึกรูปภาพ',
     close: 'ปิด',
     renderFail: 'เรนเดอร์ไม่สำเร็จ โปรดลองอีกครั้ง',
   },
   vi: {
     scribeTag: 'Linh thú viết thay · niêm phong theo trời hôm nay',
-    open: '✦ Xem và lưu mật thư 1:1.618 ✦',
+    cta: 'Xem Mật Thư', // 🩹 E165.3：精简按钮文案（旧「✦ … 1:1.618 高清 … ✦」挤爆标题区）
     save: 'Lưu ảnh',
     close: 'Đóng',
     renderFail: 'Kết xuất thất bại, vui lòng thử lại',
@@ -93,11 +95,24 @@ export const AmuletScribeSlotCard: React.FC<AmuletScribeSlotCardProps> = ({ type
   const l = (SLOT_UI as Record<string, (typeof SLOT_UI)['zh']>)[lang] || SLOT_UI.en;
   const tpl = slotTemplate(type, (lang as Lang));
   if (!tpl) return null; // 模板缺失 fail-closed
-  const title = String(tpl.title || '');
+  /* 🩹 E165.3（主公军令 2026-12-10 · 产线实拍）：「月相解冻密函」卡片高定重构——对齐「气场穿搭灵感笺」版式
+   *   · 左塔罗缩略图锁死宽度（flex-shrink: 0）；
+   *   · 右侧上下分层：第一行主标题全宽独占（零省略号、允许折行）；
+   *   · 第二行左文右钮：精简副标题（≤2 行受控）＋克制的暗金按钮（极窄时自动整行换到底部）；
+   *   · 密函四键（标题/按钮/吉时标签/副标题）逐字取玄学真值表 METAPHYSICS_TRUTH_TABLE.ui（六语单语纯净，
+   *     根治 zh 态「Best C…」英文泄漏）；其余三型沿用模板真源（zh 行吉时窗前缀已本地化）。 */
+  const isMoon = type === 'apology';
+  const mtLocale: SupportedLocale = (SLOT_UI as Record<string, unknown>)[lang] ? (lang as SupportedLocale) : 'en';
+  const mt = (k: 'moon_letter_title' | 'moon_letter_cta' | 'moon_letter_timing_label' | 'moon_letter_subtitle') =>
+    (isMoon ? getMetaphysicsTerm('ui', k, mtLocale) : '');
+  const mtTitle = mt('moon_letter_title');
+  const title = mtTitle ? `✦ ${mtTitle} ✦` : String(tpl.title || '');
   const timing = String(tpl.defaultTiming || '');
+  const timingLabel = mt('moon_letter_timing_label') || String(tpl.bestWindowPrefix || '');
+  const subtitle = mt('moon_letter_subtitle') || l.scribeTag;
+  const cta = mt('moon_letter_cta') || l.cta;
   const tarot = String(tpl.tarotCard || '');
   const number = String(tpl.tarotNumber || '');
-  const windowPrefix = String(tpl.bestWindowPrefix || 'Best Celestial Window');
 
   return (
     <div
@@ -114,54 +129,65 @@ export const AmuletScribeSlotCard: React.FC<AmuletScribeSlotCardProps> = ({ type
         borderRadius: 12, cursor: 'pointer',
         backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
         boxShadow: '0 8px 28px rgba(0,0,0,0.5), 0 0 18px rgba(212,175,55,0.08)',
-        display: 'flex', alignItems: 'center', gap: 12,
+        display: 'flex', alignItems: 'stretch', gap: 12,
         transition: 'border-color .2s ease, box-shadow .2s ease',
       }}
       onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(212,175,55,0.85)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(212,175,55,0.4)'; }}
     >
-      {/* 左：金箔质感塔罗线稿缩略徽章（模板真源 tarotCard/tarotNumber） */}
+      {/* 左：金箔质感塔罗线稿缩略徽章（宽度锁死 50px——不参与右侧文本区争宽） */}
       <div
         data-testid="amulet-slot-tarot"
         aria-hidden="true"
         style={{
-          flexShrink: 0, width: 52, height: 84,
+          flexShrink: 0, width: 50, height: 76, alignSelf: 'center',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           background: 'linear-gradient(160deg, #191521, #0B0B0E)',
           border: '1px solid rgba(212,175,55,0.55)', borderRadius: 6,
           color: '#F3E5AB', textAlign: 'center',
         }}
       >
-        <span style={{ fontSize: 15, letterSpacing: 1, lineHeight: 1.3, padding: '0 4px' }}>{tarot}</span>
+        <span style={{ fontSize: 14, letterSpacing: 1, lineHeight: 1.3, padding: '0 3px', overflowWrap: 'anywhere' }}>{tarot}</span>
         <span style={{ fontSize: 8, letterSpacing: 1, color: 'rgba(212,188,122,0.7)', marginTop: 4 }}>{number}</span>
       </div>
-      {/* 中：密函标题＋天象吉时标签 */}
+      {/* 右：上下两行分层 */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, letterSpacing: 1.5, color: '#F3E5AB', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {/* 第一行：主标题全宽独占（零省略号；泰语等长词允许任意处折行） */}
+        <div
+          data-testid="amulet-slot-title"
+          style={{ fontSize: 13, letterSpacing: 1.2, color: '#F3E5AB', fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+        >
           {title}
         </div>
-        <div style={{ fontSize: 10.5, color: 'rgba(212,188,122,0.8)', marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          ✧ {windowPrefix}: {timing}
-        </div>
-        <div style={{ fontSize: 9.5, color: 'rgba(159,199,232,0.65)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {l.scribeTag}
+        {/* 第二行：左文（吉时窗＋精简副标题）右钮（克制暗金按钮） */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 120px', minWidth: 0 }}>
+            <div data-testid="amulet-slot-timing" style={{ fontSize: 10.5, lineHeight: 1.5, color: 'rgba(212,188,122,0.85)', overflowWrap: 'anywhere' }}>
+              ✧ {timingLabel}: {timing}
+            </div>
+            <div
+              data-testid="amulet-slot-subtitle"
+              style={{ fontSize: 9.5, lineHeight: 1.5, color: 'rgba(159,199,232,0.7)', marginTop: 2, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+            >
+              {subtitle}
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="amulet-slot-open"
+            onClick={(e) => { e.stopPropagation(); onOpen(type); }}
+            style={{
+              flexShrink: 0, marginLeft: 'auto', padding: '7px 12px', borderRadius: 999,
+              background: 'linear-gradient(135deg, rgba(212,175,55,0.92), rgba(160,120,40,0.92))',
+              border: '1px solid #D4AF37', color: '#141310',
+              fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {cta}
+          </button>
         </div>
       </div>
-      {/* 右：金色交互按钮（军令钦定句式） */}
-      <button
-        type="button"
-        data-testid="amulet-slot-open"
-        onClick={(e) => { e.stopPropagation(); onOpen(type); }}
-        style={{
-          flexShrink: 0, padding: '8px 12px', borderRadius: 999,
-          background: 'linear-gradient(135deg, rgba(212,175,55,0.92), rgba(160,120,40,0.92))',
-          border: '1px solid #D4AF37', color: '#141310',
-          fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {l.open}
-      </button>
     </div>
   );
 };

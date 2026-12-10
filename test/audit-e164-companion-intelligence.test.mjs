@@ -277,7 +277,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 62000); // 含 done 帧（E164.1 后路由加长）
+  const ep = SERVER.slice(epIdx, epIdx + 64000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000）
   assert.ok(SERVER.includes("await import('./web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('./web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
@@ -469,10 +469,10 @@ test('E164.1-19 记忆块分支互斥：A 不反问、B 亮明转译地名并兜
 
 test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源／分支 A 不查 IP／流中禁词守卫／终帧剔除／画像蒸馏落盘', () => {
   const epIdx2 = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep2 = SERVER.slice(epIdx2, epIdx2 + 62000);
+  const ep2 = SERVER.slice(epIdx2, epIdx2 + 64000) // 🔴 后继化 E165.3：62000 ⇒ 64000;
   assert.ok(ep2.indexOf('_w.buildWisdomHead(lang, mode)') < ep2.indexOf('const systemTextOut =') && ep2.includes('const systemTextOut = _e1641Head ? `${_e1641Head}\\n\\n${systemText}` : systemText;'), '睿智内核＋角色声纹卡＋活体记忆物理置顶');
   // 🔴 后继化（E165）：五处流调用改吃 _e165System（＝systemTextOut 或叠加仪式祝福头/回应纪律；E165 闸门守备其构造）
-  assert.equal(count(ep2, 'systemText: _e165System,'), 5, 'Gemini 主链/续写/兜底/重试五处共用置顶文本（双通道一致）');
+  assert.equal(count(ep2, 'systemText: _e165System,'), 6, 'Gemini 主链/续写/兜底/重试＋E165.3 出行 IP 纠偏重试六处共用置顶文本（双通道一致；🔴 后继化 E165.3：5 ⇒ 6）');
   assert.equal(count(ep2, 'systemText: systemTextOut,'), 0, 'E165：流调用统一经 _e165System（零旁路）');
   assert.equal(count(ep2, 'systemText,'), 0, '零旁路（12-07 真页血训：简写属性改名曾致系统提示词传空 ⇒ 必须显式 systemText: systemTextOut）');
   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：分支 A 的 stay 态并行解析 IP 仅用于「IP 回常驻城自动解绑」与「跨天差旅核对」——

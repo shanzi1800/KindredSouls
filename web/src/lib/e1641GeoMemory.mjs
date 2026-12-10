@@ -41,22 +41,22 @@ const SIG = {
   fr: {
     home: [`(?:j'habite|je vis|je réside|je reside|domicili[ée])[^.!?]{0,12}?(?:à|a|en) (${LATIN})`, `(?:ma ville|chez moi|ma ville natale)[^.!?]{0,12}?(?:à|c'est|a) (${LATIN})`],
     stay: [`(?:arriv[ée]s?|atterri|atterrir|débarqué|debarque|venu(?:e)?)[^.!?]{0,30}?(?<!\\p{L})(?:à|a) (${LATIN})`, `(?:en voyage d'affaires|en déplacement|en vacances|en week-end|en voyage|je reste|je séjourne)[^.!?]{0,30}?(?<!\\p{L})(?:à|a) (${LATIN})`, `(?<!\\p{L})(?:à|a) (${LATIN})[^.!?]{0,30}?(?:pour (?:quelques|quelque|\\d+) jours|en déplacement|en vacances|pour travail|pour le travail)`],
-    back: ['de retour', '(?:je suis|suis) rentré', 'rentré(?:e)? (?:chez moi|à la maison)', 'de retour (?:chez moi|à la maison)'],
+    back: ['de retour', '(?:je suis|suis) rentré', 'rentré(?:e)? (?:chez moi|à la maison)', 'de retour (?:chez moi|à la maison)', `de retour (?:à|a) (${LATIN})`], // 🩹 E165.3：返程点名城市
   },
   es: {
     home: [`(?:vivo|vives|vive|resido|resides|moro)[^.!?]{0,10}?(?<!\\p{L})(?:en|a) (${LATIN})`, `(?:soy|eres|es) de (${LATIN})`, `(?:mi ciudad|mi casa)[^.!?]{0,12}?(?:es|está en|esta en) (${LATIN})`],
     stay: [`(?:me quedo|quedarme|estaré|estare|voy a estar|pasaré|pasare|estoy)[^.!?]{0,30}?(?<!\\p{L})(?:en|a) (${LATIN})`, `(?:acab[éeo] de llegar|llegu[éeo]|lleg[aoé]|aterriz[aoé]|de viaje|de vacaciones|de paso|por trabajo)[^.!?]{0,30}?(?:a|en) (${LATIN})`, `(?:a|en) (${LATIN})[^.!?]{0,30}?(?:unos días|algunos días|\\d+ días|por trabajo|de vacaciones|de viaje|de paso)`],
-    back: ['de vuelta', '(?:he|ya he) vuelto', 'regresé', 'de vuelta en casa', 'ya estoy en casa'],
+    back: ['de vuelta', '(?:he|ya he) vuelto', 'regresé', 'de vuelta en casa', 'ya estoy en casa', `de vuelta en (${LATIN})`], // 🩹 E165.3：返程点名城市
   },
   th: {
     stay: [`(?:มาทำงาน|มาตรวจงาน|มาเที่ยว|มาเยือน|มาเล่น|เดินทางมา|มาท่องเที่ยว|มาประชุม|มาอบรม)[^.!?\\s]{0,12}?(?:ที่)?(${THAI})`, `(?:มาถึง|เพิ่งมาถึง|เดินทางมาถึง|มาแล้ว|มาที่|มาอยู่)(${THAI})`],
     home: [`(?:อาศัยอยู่ที่|อาศัยอยู่|อาศัย|อยู่ประจำ|อยู่ที่|บ้านอยู่ที่|บ้านอยู่|ที่บ้านอยู่|เกิดที่|ภูมิลำเนา)(${THAI})`],
-    back: ['กลับบ้าน', 'กลับมาแล้ว', 'กลับแล้ว', 'กลับมาบ้านแล้ว', 'กลับถึงบ้าน'],
+    back: ['กลับบ้าน', 'กลับมาแล้ว', 'กลับแล้ว', 'กลับมาบ้านแล้ว', 'กลับถึงบ้าน', `(?:กลับมาที่|กลับมาอยู่ที่)(${THAI})`], // 🩹 E165.3：返程点名城市
   },
   vi: {
     home: [`(?:sống ở|sống tại|cư trú tại|cư trú ở|nhà ở|nhà tại|quê ở|quê tôi|quê mình|là người) (${LATIN})`],
     stay: [`(?:đã (?:đến|tới|bay đến|bay tới)|vừa (?:đến|tới)|mới (?:đến|tới|bay đến|bay tới)|đi công tác|đi du lịch|đi chơi|đi nghỉ|công tác tại|du lịch tại|tham quan) (${LATIN})`, `(?<!\\p{L})(?:tại|ở) (${LATIN})[^.!?]{0,30}?(?:công tác|du lịch|chơi vài ngày|mấy ngày|nghỉ vài ngày|đi chơi)`],
-    back: ['đã về', 'về nhà rồi', 'về rồi', 'quay lại(?:rồi)?', 'trở về(?:rồi)?', 'đã về nhà'],
+    back: ['đã về', 'về nhà rồi', 'về rồi', 'quay lại(?:rồi)?', 'trở về(?:rồi)?', 'đã về nhà', `(?:đã về|về lại|trở về) (${LATIN})`], // 🩹 E165.3：返程点名城市
   },
 };
 // 句式模式统一编译（大小写不敏感；地名形状由大写起首约束 ⇒ 误配再过 GENERIC 黑名单）
@@ -73,6 +73,8 @@ function cleanCity(x) {
   s = s.replace(/^(?:我|目前|现在|人在|出差|旅行|旅游|度假|开会|培训|暂住|常住|住在|来到|去了|到了|去|到|在)+/u, '');
   s = s.replace(/^(?:en|à|a|de|in|at)\s+/i, '');
   if (/[\u3400-\u9fff]/.test(s)) s = s.replace(/(?:了|啦|呢|啊|哦|吧|哈)$/, '');
+  if (/[\u0e00-\u0e7f]/.test(s)) s = s.replace(/(?:แล้ว|ละ)$/, ''); // 🩹 E165.3：泰语完成态尾缀
+  s = s.replace(/\s+rồi$/i, ''); // 🩹 E165.3：越南语完成态尾缀
   if (/[\u3400-\u9fff]/.test(s)) {
     // 汉字地名：剥尾缀通用字（「杭州市」⇒「杭州」；两字地名如「上海」原样）
     s = s.replace(/(?:市|县|区|新区|城区)$/, (m) => (s.length - m.length >= 2 ? '' : m));
@@ -115,7 +117,11 @@ export function e1641ClassifyStatement(text, lang) {
     return c ? { city: c } : null;
   }
   const out = {};
+  const cap = (res) => { for (const re of res) { const m = low.match(re); if (m && m[1]) { const c = validCity(m[1]); if (c) return c; } } return ''; };
   if (home) out.home = home;
+  // 🩹 E165.3（主公军令 2026-12-10 · 产线实拍）：返程时点名的城市同步落常驻城（「我已经回到上海了」——
+  //    旧逻辑只清出差地、常驻城恒空 ⇒ 次日出行推荐退回代理 IP 城市）。仅取带捕获组的句式；「回到家」等无城市表述不写。
+  else if (back) { const bc = cap(sig.back); if (bc) out.home = bc; }
   if (stay && stay !== home) out.stay = stay;
   if (back) out.back = true;
   return Object.keys(out).length ? out : null;

@@ -440,7 +440,7 @@ test('E165-16 服务端接线：仪式判定＋探针零模型帧直回＋回礼
   assert.ok(ep.includes("content: _e165.e165RitualCue(lang)") && ep.includes('_e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now())'), '祝福轮：服务端本地化起势句＋周期去重标记');
   assert.ok(ep.includes('_e165.e165ClaimEcho(auth.plans, _e165Ritual.cycleKey, Date.now())') && ep.includes("patchWealthPlans(_uid, { companion_ritual: _c.state })"), '回礼幂等锁落 paid_plans');
   assert.ok(ep.includes("_e165.e165ExtractWish(_e164LastUserText, lang)") && ep.includes("companion_profile: _e164.lp.e1641ProfilePayload(_np)"), '心愿封存进灵宠长期记忆');
-  assert.equal(count(ep, 'systemText: _e165System,'), 5, '五处流调用共用（Gemini 主链与 DeepSeek 兜底一致）');
+  assert.equal(count(ep, 'systemText: _e165System,'), 6, '六处流调用共用（Gemini 主链与 DeepSeek 兜底一致；🔴 后继化 E165.3：出行 IP 纠偏重试 ⇒ 5 ⇒ 6）');
   assert.ok(ep.includes('_e165.e165RitualHead(lang, _e165Ritual, { sun: _sun })') && ep.includes('_e165.e165TurnSuffix(lang,'), '祝福头置顶／回应纪律后缀');
   assert.ok(SERVER.includes('..._e164Done, ..._e165Done, microAction:') && SERVER.includes('_e165Done.ritualEcho = { award: _e165Echo.award') && SERVER.includes('_e165Done.ritualWish = { stored: true'), 'done 帧契约');
   assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") , '分支 A 彻底屏蔽代理 IP（E164.1 既有）');
@@ -586,7 +586,26 @@ test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活�
   const zh = R.e165TodayAnchor('zh', rit, now);
   assert.ok(zh.startsWith('[今日时间锚点] 今天是 2026-12-09，新月') && !/[:,;]\s/.test(zh), zh);
   const plain = R.e165TodayAnchor('zh', null, now);
-  assert.ok(plain.includes('2026-12-09') && plain.includes('无专属节日') && plain.includes('当前月相'), plain);
+  // 🩹 E165.3（主公军令 2026-12-10 · 产线实拍 12-10 仍答「新月期」）：月相与仪式引擎绝对对齐——非峰值当地日零「新月/满月」字样
+  assert.ok(plain.includes('2026-12-09') && plain.includes('星期三') && plain.includes('无专属节日') && !/新月|满月|当前月相/.test(plain), plain);
+  {
+    const SH = { country: 'CN', tz: 'Asia/Shanghai', lat: 31.2 };
+    const d10 = T('2026-12-10T09:18:00+08:00'); // 产线实拍时刻
+    const r10 = R.e165ResolveRitual({ now: d10, lang: 'zh', place: SH, birth: null });
+    assert.equal(r10, null, '前置：12-10（北京）无仪式');
+    const a10 = R.e165TodayAnchor('zh', r10, d10, SH);
+    assert.ok(a10.includes('2026-12-10') && a10.includes('星期四') && !/新月|满月|月相：/.test(a10) && a10.includes('今日无月相节点：不要主动提起任何月相'), a10); // 🩹 E165.3：禁言指令化（陈述句会被照抄进回复）
+    for (const l of LANGS) {
+      const a = R.e165TodayAnchor(l, r10, d10, SH);
+      assert.ok(a.includes('2026-12-10') && !/新月|满月/.test(a), l + ' 非峰值日上下文零「新月/满月」字面');
+      if (l !== 'zh') assert.equal(/[\u4e00-\u9fff]/.test(a), false, l + ' 零汉字');
+    }
+    // 当地日按归属地时区：北京 12-09 07:30（UTC 仍为 12-08 23:30）⇒ 仍写 12-09；旧实现取服务器时区会写成前一日
+    const early = T('2026-12-09T07:30:00+08:00');
+    const rEarly = R.e165ResolveRitual({ now: early, lang: 'zh', place: SH, birth: null });
+    assert.ok(rEarly && rEarly.moon === 'new' && R.e165TodayAnchor('zh', rEarly, early, SH).startsWith('[今日时间锚点] 今天是 2026-12-09，新月'), 'UTC 跨日不偏移：北京清晨仍按当地日注入新月');
+    assert.ok(R.e165TodayAnchor('zh', null, early, { tz: 'America/Los_Angeles' }).includes('2026-12-08'), '归属地为洛杉矶时按其当地日（12-08）');
+  }
   for (const l of LANGS) {
     const a = R.e165TodayAnchor(l, R.e165ResolveRitual({ now, lang: l, place: { tz: 'Asia/Shanghai', lat: 31.2 } }), now);
     assert.ok(a.includes('2026-12-09') && a.length > 20, l + ' 锚点含日期');
@@ -600,8 +619,9 @@ test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活�
   assert.equal(R.e165MoonPhaseName(T('2024-01-01T00:00:00Z'), 'en'), '', '月相表外年份 ⇒ 空');
   // ③ 服务端：常规（非探针）轮注入锚点；近 3 轮穿搭片段进气象块
   const chat = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat'"));
-  assert.ok(chat.includes("} else if (_e165 && !_e165IsProbe) {") && chat.includes('const _e165Anchor = _e165.e165TodayAnchor(lang, _e165Ritual, Date.now());'), '常规对话同步今日时间锚点（有/无仪式日皆注入）');
-  assert.equal(count(chat, 'e165TodayAnchor(lang, _e165Ritual, Date.now())'), 1);
+  assert.ok(chat.includes("} else if (_e165 && !_e165IsProbe) {") && chat.includes('const _e165Anchor = _e165.e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body));'), '常规对话同步今日时间锚点（有/无仪式日皆注入）');
+  assert.equal(count(chat, 'e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body))'), 1);
+  assert.equal(count(chat, 'e165TodayAnchor('), 1, '🩹 E165.3：锚点唯一调用点（当地日按归属地时区）');
   assert.ok(chat.includes('recentStyle: _e164.wxp.e164RecentStyleMentions(messages, lang),'), '近 3 轮穿搭/配色片段随气象块注入');
   // ④ 气象块：活人腔＋防复读（六语）
   const W = await import('../web/src/lib/e164WeatherPrompt.mjs');
@@ -642,7 +662,7 @@ test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活�
   assert.equal(H1.e1651CrossedDay(d('2026-12-08T22:00:00+08:00', 'Asia/Shanghai'), d('2026-12-09T16:00:00+08:00', 'Asia/Shanghai')), true, '昨日 22:00 → 今日 16:00（18h）⇒ 已跨天');
   assert.equal(H1.e1651CrossedDay(d('2026-12-09T00:30:00+08:00', 'Asia/Shanghai'), d('2026-12-09T23:30:00+08:00', 'Asia/Shanghai')), false, '同日 23h ⇒ 不算跨天');
   assert.ok(SERVER.includes("_e1651StayCheck = core.hot.e1651CrossedDay(core.hot.e1651LocalDay(geo.stay.updated_at, _e1651Tz), core.hot.e1651LocalDay(now, _e1651Tz));"), '核对条件＝写入日与当前当地自然日不同（感知核在路由之前定义 ⇒ 全文锚定）');
-  assert.ok(SERVER.includes('wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot() };'), '🩹 感知核携带 hot（E165.1 纯核）——缺席则 IP 回城解绑与跨天核对在感知链内为死代码（12-10 真页实锤）');
+  assert.ok(SERVER.includes('wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot(), g3: _e1653GeoMod };'), '🩹 感知核携带 hot（E165.1 纯核）——缺席则 IP 回城解绑与跨天核对在感知链内为死代码（12-10 真页实锤）');
   assert.ok(!SERVER.includes('E1652DBG'), '临时调试日志零残留');
   assert.ok(SERVER.includes('const E1651_STAY_CHECK_GAP_MS = 6 * 3600 * 1000;') && SERVER.includes('Date.now() - (Number(E1651_STAY_CHECKED.get(_e1651K)) || 0) > E1651_STAY_CHECK_GAP_MS'), '🩹 差旅核对 6h 节流（同账号至多轻巧核对 1 句，逐轮追问即管家腔）');
 });
