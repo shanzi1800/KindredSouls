@@ -60,20 +60,18 @@ npm run verify:truth:live   # 真接口跑 2 轮
 
 ---
 
-## 3. 前端产物抽检（**V474 新增 · 最关键的一条**）
+## 3. 前端产物字节级比对（**最关键的一条**）
+
+> **E166.1 更新**：原 `scripts/check-online-bundle.mjs`（`npm run verify:bundle`）已退役——它的「必需标识」规则按未压缩组件名（如 `SacredYearlyReportBox`）检测，压缩产物中恒为 0 命中，规则早已失效。保留其仍然有效的**字节级比对**，改用两行命令：
 
 ```bash
-node scripts/check-online-bundle.mjs            # 默认查 https://kindredsouls.online
-KS_SITE=https://xxx node scripts/check-online-bundle.mjs   # 指定站点
+B=$(curl -s https://kindredsouls.online/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' | head -1)
+curl -s "https://kindredsouls.online/$B" | md5 ; md5 -q "web/dist/$B"
 ```
 
-脚本动作：抓首页 → 定位线上 `assets/index-*.js` → 下载产物 → 内容级抽检 → 与本地 `web/dist` 做 **MD5 字节级比对**。
-
-- [ ] 全部**必需标识**命中（`yearly-pending` / `SacredYearlyReportBox` / `12 个月` …）
-- [ ] 全部**禁用标识**命中数为 0
 - [ ] 线上产物 MD5 **等于**本地本次构建产物（证明「线上 = 本次构建」，而不是部署了个旧的）
 
-> **封仓前必须亲手跑一次，看到 `✅ 线上产物抽检通过` 才算过。**
+> **封仓前必须亲手跑一次，看到线上与本地两个 MD5 一致才算过。**
 > 只看后端接口返回 `DONE` 一律不算数。
 
 ---
@@ -105,8 +103,7 @@ cd web && npm run preflight
 # 构建（自动串 i18n 闸门 + preflight）
 cd web && npm run build
 
-# 线上产物抽检
-node scripts/check-online-bundle.mjs
+# 线上产物字节级比对（见 §3，两行 curl + md5）
 
 # 解析层单测
 cd web && npm run test:report
