@@ -255,7 +255,7 @@ export function e1651FallbackSolarLine(lang) {
 export function e1651StayCheckLine(lang, stayCity) {
   const c = String(stayCity || '').slice(0, 40);
   return {
-    zh: `【差旅轻核对】你此刻报的是出差地「${c}」的天气。请在末尾用角色的口吻极轻巧地顺嘴带一句核对，例如「要是已经回常驻城市了跟我说一声，我马上换回去」，一句即可，不追问、不列表、不重复。`,
+    zh: `【差旅轻核对】你此刻报的是出差地「${c}」的天气。报完气温后，请在末尾用角色的口吻极轻巧地顺嘴核对一句对方是否已回常驻城市，例如「还在「${c}」忙着，还是已经回家啦？」，一句即可，不追问、不列表、不重复、不赔罪。`,
     en: `[Stay check] You are reporting the weather for your current stay, ${c}. At the very end, add one light, in-character line to check in, for example “If you’re already back home, just tell me and I’ll switch back at once.” One sentence only, no follow-up questions, no lists.`,
     fr: `[Vérification de séjour] Tu donnes la météo du lieu de séjour actuel, ${c}. Termine par une seule phrase légère, dans la voix du rôle, pour vérifier, par exemple « Si tu es déjà rentré·e, dis-le-moi et je repasse chez toi tout de suite. » Une phrase seulement, sans question, sans liste.`,
     es: `[Comprobación de estancia] Estás dando el tiempo del lugar de estancia actual, ${c}. Al final, añade una sola frase ligera, con la voz del rol, para comprobarlo, por ejemplo: «Si ya volviste a casa, avísame y cambio de vuelta enseguida.» Una frase nada más, sin preguntas ni listas.`,

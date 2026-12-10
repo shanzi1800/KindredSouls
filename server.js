@@ -23581,7 +23581,8 @@ async function _e164Core() {
       _e1641LpMod = await import('./web/src/lib/e1641LivingProfile.mjs');
       _e1641WpMod = await import('./web/src/lib/e1641WisdomPrompt.mjs');
     }
-    return { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod, g1: _e1641GeoMod, lp: _e1641LpMod, wp: _e1641WpMod };
+    // 🩹 E165.2（真页血训 12-10）：感知核必须携带 hot（E165.1 急救纯核）——此前缺席 ⇒「IP 回常驻城自动解绑」与「跨自然日差旅核对」在感知链内恒不触发（死代码）
+    return { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod, g1: _e1641GeoMod, lp: _e1641LpMod, wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot() };
   } catch {
     return null;
   }
@@ -23613,6 +23614,9 @@ function e164CreateCacheShim() {
 }
 /** E164 刀二：已按 IP 城市作答过的账号集合（首答自然核对一次；封顶 500 FIFO） */
 const E164_IP_CONFIRMED = new Set();
+// 🩹 E165.2（主公军令 2026-12-09）：差旅自然日核对的进程内节流——同一账号 6h 内至多轻巧核对 1 句（逐轮追问即管家腔）
+const E1651_STAY_CHECKED = new Map();
+const E1651_STAY_CHECK_GAP_MS = 6 * 3600 * 1000;
 /** E164.1：双层空间记忆 × 实时气象并行解析（有效期内 active_stay ＞ home_city ＞ IP 推断；E164 刀二顺位升级——
  *  任一步失败 ⇒ 降级继续；整体异常 ⇒ null。IP 仅在无已存城市时查询——VPN 飘移兜底）。 */
 // 🆕 E164.1：网络段单请求硬超时与总预算（生产缺省 2500ms / 5000ms；本地慢网验真可经环境变量放宽）
@@ -24555,6 +24559,8 @@ app.post('/api/familiar/chat', async (req, res) => {
             advice: _e164Sense ? _e164.city.e164CareAdvice(_e164Sense.weather, lang,
               (_e163Rt && _e163Rt.season && typeof _e163Rt.season.phase === 'number') ? _e163Rt.season.phase : null) : [],
             firstIpAnswer: _e164Sense ? _e164Sense.firstIpAnswer : false,
+            // 🩹 E165.2：近 3 轮提过穿搭/配色 ⇒ 本轮提示词禁重复（根治「同一件外套连推三轮」）
+            recentStyle: _e164.wxp.e164RecentStyleMentions(messages, lang),
           });
           const _e164Late = !!(_e163Rt && (_e163Rt.hour >= 23 || _e163Rt.hour < 6));
           return '\n\n' + _e164Env
@@ -24588,16 +24594,23 @@ app.post('/api/familiar/chat', async (req, res) => {
     if (_e165 && _e165Ritual && _e165Bless) {
       const _sun = truth && truth.natal && truth.natal.sun && truth.natal.sun.sign ? String(truth.natal.sun.sign) : '';
       _e165System = `${_e1641Head}\n\n${_e165.e165RitualHead(lang, _e165Ritual, { sun: _sun })}\n\n${systemText}`;
-    } else if (_e165 && (_e165Echo || _e165Wish)) {
-      const _e165Sfx = _e165.e165TurnSuffix(lang, { echo: !!_e165Echo, wish: _e165Wish ? _e165.e165ExtractWish(_e164LastUserText, lang) : '' });
-      if (_e165Sfx) _e165System = `${systemTextOut}\n\n${_e165Sfx}`;
+    } else if (_e165 && !_e165IsProbe) {
+      const _e165Sfx = (_e165Echo || _e165Wish) ? _e165.e165TurnSuffix(lang, { echo: !!_e165Echo, wish: _e165Wish ? _e165.e165ExtractWish(_e164LastUserText, lang) : '' }) : '';
+      // 🩹 E165.2（主公军令 2026-12-09）：常规对话同步注入 1 行「今日时间锚点」（当日节日/月相）——
+      //    用户主动问「今天是什么节日 / 今晚月相」时对答如流，不再只靠开舱探针
+      const _e165Anchor = _e165.e165TodayAnchor(lang, _e165Ritual, Date.now());
+      const _e165Extra = [_e165Anchor, _e165Sfx].filter(Boolean).join('\n\n');
+      if (_e165Extra) _e165System = `${systemTextOut}\n\n${_e165Extra}`;
     }
   } catch (e165s) { _e165System = systemTextOut; }
   // 🩹 E165.1：跨天差旅自然核对行（active_stay 跨自然日且 IP 与 stay 城不一致 ⇒ 角色口吻极轻巧带一句核对；先报 stay 城实时气温）
   try {
     if (_e165 && _e165.hot && _e164Sense && _e164Sense.stayCheck && _e164Sense.city) {
-      const _e1651Line = _e165.hot.e1651StayCheckLine(lang, _e164Sense.city);
-      if (_e1651Line) _e165System = `${_e165System}\n\n${_e1651Line}`;
+      const _e1651K = String((auth && auth.userId) || 'anon');
+      if (Date.now() - (Number(E1651_STAY_CHECKED.get(_e1651K)) || 0) > E1651_STAY_CHECK_GAP_MS) {
+        const _e1651Line = _e165.hot.e1651StayCheckLine(lang, _e164Sense.city);
+        if (_e1651Line) { E1651_STAY_CHECKED.set(_e1651K, Date.now()); if (E1651_STAY_CHECKED.size > 2000) E1651_STAY_CHECKED.delete(E1651_STAY_CHECKED.keys().next().value); _e165System = `${_e165System}\n\n${_e1651Line}`; }
+      }
     }
   } catch { /* fail-soft */ }
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；

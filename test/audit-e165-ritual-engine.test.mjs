@@ -393,11 +393,16 @@ function SHELL_OK(s) {
   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：仪式探针独立为 e165ProbeRequest（静默）——
   //   ① 不挂 assistant 空壳（无 •••）、不触发 E143 徽标、不置 streaming（不阻塞输入）；
   //   ② 仪式祝福落地 ⇒ 原子接管未被触碰的 hello 首语位（meta＋文本齐备才落地）；无仪式/超时 ⇒ 零变化零提示。
+  //   🔴 后继化（E165.2，主公军令 2026-12-09）：祝福不再绑死「仅替换首条初始问候」——当日已有对话 ⇒ 独立祝福气泡追加到底部；
+  //     同 cycleKey 已在舱内展示 ⇒ 不重复追加；会话档水合回挂改按文本逐字匹配（仪式气泡可在任意位置）。
   return s.includes('ritualProbe: true,')
-    && s.includes('if (!helloBackup || list.some((m) => m.ritual)) return;')
+    && s.includes('if (list.some((m) => m.ritual)) return;')
+    && s.includes("id: 'e1652-ritual', role: 'assistant', text, ritual: meta as E165RitualMeta }")
+    && s.includes("prev.some((m) => m.ritual && String(m.ritual.cycleKey || '') === String(meta.cycleKey || ''))")
+    && s.includes("m.role === 'assistant' && n(m.text) === n(st) ? { ...m, ritual: sm } : m")
     && s.includes('if (!meta || !text) return;')
     && s.includes('let doneSeen = false;') && s.includes('if (doneSeen) break;') && s.includes('if (j.done === true) doneSeen = true;')
-    && s.includes("if (!head || head.id !== 'hello' || head.role !== 'assistant' || head.ritual) return prev;")
+    && s.includes("const pristine = !!helloBackup && prev.length === 1 && head && head.id === 'hello'")
     && s.includes('void e165ProbeRequest(e165RitualCue(lang));')
     && !s.includes('ritualProbe: e165Probe')
     && !s.includes('e165Probe ? [...prev, { id: aid, role: \'assistant\', text: \'\' }]');
@@ -561,6 +566,85 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   assert.equal(SERVER.includes('PAYMENT_MODE=live'), false, 'PAYMENT_MODE 不碰');
   assert.equal(count(SERVER, "app.post('/api/familiar/"), 4, '零新增 familiar POST 端点');
   for (const l of LANGS) assert.equal(Object.keys(LOCALES[l].familiar).length, 62, `${l}.familiar 62 键（零 i18n 基准扰动）`);
+});
+
+test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活人化防复读 × 差旅自然日核对（零 DDL）', async () => {
+  const HOT = R; // e165RitualCalendar 同模块导出
+  // ① 去重键版本 v2：旧版标记（祝福并未真正展示的账号）不再卡死本周期；回礼锁仍按原始 cycleKey 幂等
+  assert.equal(R.E165_SEEN_KEY_VER, 2);
+  const K = 'moon:new:1796777460000';
+  const legacy = { companion_ritual: { seen: { [K]: 1796799735282 }, echo: { [K]: 1 } } };
+  assert.equal(R.e165RitualSeen(legacy, K), false, '旧版（无版本号）去重标记不再生效 ⇒ 可补放一次');
+  const marked = R.e165MarkRitualSeen(legacy, K, 1796800000000);
+  assert.ok(marked.seen[K + '#v2'] === 1796800000000 && marked.echo[K] === 1, '新标记带 #v2 后缀；回礼锁原样');
+  assert.equal(R.e165RitualSeen({ companion_ritual: marked }, K), true, '补放后本周期内不再重复');
+  assert.equal(R.e165ClaimEcho({ companion_ritual: marked }, K, 1796800000001).award, false, '回礼默契不因去重键版本顺延重复加分');
+  // ② 今日时间锚点（常规对话上下文 1 行；六语各自标点）
+  const now = T('2026-12-09T15:00:00+08:00');
+  const rit = R.e165ResolveRitual({ now, lang: 'zh', place: { country: 'CN', tz: 'Asia/Shanghai', lat: 31.2 }, birth: null });
+  assert.ok(rit && rit.key === 'moon' && rit.moon === 'new');
+  const zh = R.e165TodayAnchor('zh', rit, now);
+  assert.ok(zh.startsWith('[今日时间锚点] 今天是 2026-12-09，新月') && !/[:,;]\s/.test(zh), zh);
+  const plain = R.e165TodayAnchor('zh', null, now);
+  assert.ok(plain.includes('2026-12-09') && plain.includes('无专属节日') && plain.includes('当前月相'), plain);
+  for (const l of LANGS) {
+    const a = R.e165TodayAnchor(l, R.e165ResolveRitual({ now, lang: l, place: { tz: 'Asia/Shanghai', lat: 31.2 } }), now);
+    assert.ok(a.includes('2026-12-09') && a.length > 20, l + ' 锚点含日期');
+    if (l !== 'zh') assert.equal(/[\u4e00-\u9fff]/.test(a), false, l + ' 锚点零汉字');
+    if (l === 'th') assert.ok(/[\u0E00-\u0E7F]/.test(a), 'th 含泰文');
+    assert.ok(!/[，。；]/.test(l === 'zh' ? '' : a), l + ' 零中文标点');
+  }
+  assert.ok(!/\.\./.test(R.e165TodayAnchor('en', rit, now)), 'en 句尾无双句点');
+  const ph = R.e165MoonPhaseName(T('2026-12-16T12:00:00+08:00'), 'en');
+  assert.equal(ph, 'First Quarter');
+  assert.equal(R.e165MoonPhaseName(T('2024-01-01T00:00:00Z'), 'en'), '', '月相表外年份 ⇒ 空');
+  // ③ 服务端：常规（非探针）轮注入锚点；近 3 轮穿搭片段进气象块
+  const chat = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat'"));
+  assert.ok(chat.includes("} else if (_e165 && !_e165IsProbe) {") && chat.includes('const _e165Anchor = _e165.e165TodayAnchor(lang, _e165Ritual, Date.now());'), '常规对话同步今日时间锚点（有/无仪式日皆注入）');
+  assert.equal(count(chat, 'e165TodayAnchor(lang, _e165Ritual, Date.now())'), 1);
+  assert.ok(chat.includes('recentStyle: _e164.wxp.e164RecentStyleMentions(messages, lang),'), '近 3 轮穿搭/配色片段随气象块注入');
+  // ④ 气象块：活人腔＋防复读（六语）
+  const W = await import('../web/src/lib/e164WeatherPrompt.mjs');
+  const hist = [
+    { role: 'user', content: '今天多少度' },
+    { role: 'assistant', content: '杭州今天只有 6 到 9 度。深海绿暖绒外套可以给你气场，稳财。' },
+    { role: 'user', content: '我已经回上海了' },
+    { role: 'assistant', content: '上海今天 6~11 度，出门记得带伞，穿件深绿色大衣。' },
+  ];
+  const zhHits = W.e164RecentStyleMentions(hist, 'zh');
+  assert.equal(zhHits.length, 2, '近 3 条回复中的穿搭句各取一条');
+  const ctx = (l, recentStyle) => ({ city: '上海', source: 'home', localHM: '15:20', weather: { kind: 'rain', temp: 8.1, tmin: 6, tmax: 11, precipProb: 100 }, advice: [], recentStyle });
+  for (const l of LANGS) {
+    const blk = W.buildWeatherBlock(l, ctx(l, ['深海绿暖绒外套']));
+    const lines = blk.split('\n');
+    assert.ok(lines.some((x) => x.includes('深海绿暖绒外套') && (l === 'zh' ? x.includes('严禁再推荐') : l === 'en' ? x.includes('Do NOT') : true)), l + ' 防复读行带已提过片段');
+    assert.ok(W.buildWeatherBlock(l, ctx(l, [])).split('\n').some((x) => (l === 'zh' ? x.includes('才顺带半句') : l === 'en' ? x.includes('only when the user explicitly asks what to wear') : x.length > 30)), l + ' 未提过 ⇒ 首次才提');
+    assert.ok(!/再顺带给 1 句|after answering, add exactly 1|puis exactement 1 consejo|exactamente 1 consejo de color|เพิ่มคำแนะนำเรื่องสีหรือการใส่เสื้อผ้า 1 ประโยค|thêm đúng 1 lời khuyên về màu sắc/.test(blk), l + ' 旧「每次必附配色」规则已退役');
+  }
+  assert.equal(W.e164RecentStyleMentions(hist.slice(0, 1), 'zh').length, 0, '无灵宠回复 ⇒ 零片段');
+  // 🩹 E165.2 补刀：提示词自相矛盾根治——近 3 轮提过穿搭 ⇒ 关怀提示剔除穿衣类条目（否则「注意保暖」每轮重注 ⇒ 模型照抄复读）
+  const CARE = await import('../web/src/lib/e164CityMemory.mjs');
+  const wx0 = { kind: 'rain', temp: 8, tmin: 2, tmax: 11, precipProb: 100 };
+  const adv0 = CARE.e164CareAdvice(wx0, 'zh', 0);
+  const OUTFIT = /添一件|保暖|添减|多穿/;
+  assert.ok(adv0.some((x) => OUTFIT.test(x)), '前置：关怀提示含穿衣类条目');
+  const withRep = W.buildWeatherBlock('zh', { ...ctx('zh', ['穿件深绿色大衣']), weather: wx0, advice: adv0 }).split('\n');
+  const noRep = W.buildWeatherBlock('zh', { ...ctx('zh', []), weather: wx0, advice: adv0 }).split('\n');
+  assert.ok(!withRep.some((x) => x.includes('关怀提示') && OUTFIT.test(x)), '近 3 轮提过穿搭 ⇒ 关怀提示剔除穿衣类条目');
+  assert.ok(withRep.some((x) => x.includes('关怀提示') && x.includes('带把伞')), '非穿衣类关怀（带伞）保留');
+  assert.ok(noRep.some((x) => x.includes('关怀提示') && OUTFIT.test(x)), '未提过 ⇒ 关怀提示原样保留');
+  assert.equal(W.e164RecentStyleMentions([{ role: 'assistant', content: '晚上湿气更重，多穿一层再出门。' }], 'zh').length, 1, '泛泛穿衣提醒（多穿一层）计入已提过');
+  const PB = read('web/src/lib/e164PromptBlocks.mjs');
+  assert.ok(!PB.includes('再顺带给 1 句贴合当日气场') && !PB.includes("then exactly 1 line of colour or layering advice"), '日常心法首行同步改写');
+  // ⑤ 差旅核对＝当地自然日翻篇（非满 24h）；同日不核对
+  const H1 = await import('../web/src/lib/e1651Hotfix.mjs');
+  const d = (iso, tz) => H1.e1651LocalDay(T(iso), tz);
+  assert.equal(H1.e1651CrossedDay(d('2026-12-08T22:00:00+08:00', 'Asia/Shanghai'), d('2026-12-09T16:00:00+08:00', 'Asia/Shanghai')), true, '昨日 22:00 → 今日 16:00（18h）⇒ 已跨天');
+  assert.equal(H1.e1651CrossedDay(d('2026-12-09T00:30:00+08:00', 'Asia/Shanghai'), d('2026-12-09T23:30:00+08:00', 'Asia/Shanghai')), false, '同日 23h ⇒ 不算跨天');
+  assert.ok(SERVER.includes("_e1651StayCheck = core.hot.e1651CrossedDay(core.hot.e1651LocalDay(geo.stay.updated_at, _e1651Tz), core.hot.e1651LocalDay(now, _e1651Tz));"), '核对条件＝写入日与当前当地自然日不同（感知核在路由之前定义 ⇒ 全文锚定）');
+  assert.ok(SERVER.includes('wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot() };'), '🩹 感知核携带 hot（E165.1 纯核）——缺席则 IP 回城解绑与跨天核对在感知链内为死代码（12-10 真页实锤）');
+  assert.ok(!SERVER.includes('E1652DBG'), '临时调试日志零残留');
+  assert.ok(SERVER.includes('const E1651_STAY_CHECK_GAP_MS = 6 * 3600 * 1000;') && SERVER.includes('Date.now() - (Number(E1651_STAY_CHECKED.get(_e1651K)) || 0) > E1651_STAY_CHECK_GAP_MS'), '🩹 差旅核对 6h 节流（同账号至多轻巧核对 1 句，逐轮追问即管家腔）');
 });
 
 test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；全链 134 段＋node-only 133＋python 恒总链尾；封存守卫顺延 e166', () => {

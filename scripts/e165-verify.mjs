@@ -28,7 +28,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const AB_BIN = process.env.KS_AB_BIN || '/Users/apple/.workbuddy/binaries/node/workspace/node_modules/.bin';
 const BASE = (process.env.KS_BASE || 'http://127.0.0.1:4181').replace(/\/$/, '');
 const IS_PROD = /kindredsouls\.online/.test(BASE);
-const SEG = (process.env.KS_E165_SEG || (IS_PROD ? '' : 'A,B,C,D,E,F,G')).split(',').map((s) => s.trim()).filter(Boolean);
+const SEG = (process.env.KS_E165_SEG || (IS_PROD ? '' : 'A,B,C,D,E,F,G,H')).split(',').map((s) => s.trim()).filter(Boolean);
 const LANGS = (process.env.KS_E165_LANGS || 'zh,en,fr,es,th,vi').split(',').map((s) => s.trim()).filter(Boolean);
 const R = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e165RitualCalendar.mjs')).href);
 const I18N = Object.fromEntries(['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => [l, JSON.parse(fs.readFileSync(path.join(REPO, 'web/src/i18n/locales', l + '.json'), 'utf8')).familiar]));
@@ -290,6 +290,19 @@ function reopenSheet(lang, mode = 'girlfriend') {
   return !!has('.ks-chat-sheet', 12000);
 }
 const rd = `(b) => { const r = { l: Math.round(b.left * 100) / 100, r: Math.round(b.right * 100) / 100, t: Math.round(b.top * 100) / 100, b: Math.round(b.bottom * 100) / 100, w: Math.round(b.width * 100) / 100, h: Math.round(b.height * 100) / 100 }; return r; };`;
+/** 🩹 E165.2：仪式气泡探针（仪式可为舱内任意位置的独立气泡 ⇒ 不再假定首条） */
+const RB_PROBE = `(() => {
+  const rd = ${rd};
+  const sh = document.querySelector('.ks-chat-sheet'); if (!sh) return null;
+  const sheet = rd(sh.getBoundingClientRect());
+  const rb = sh.querySelector('.ks-chat-flow .ks-e165-ritual'); if (!rb) return { has: false, sheet };
+  const cta = rb.querySelector('[data-testid="e165-solar-cta"]');
+  const b = rd(rb.getBoundingClientRect());
+  const par = rb.parentElement;
+  return { has: true, sheet, isLast: !!(par && par.lastElementChild === rb), ctaCount: sh.querySelectorAll('[data-testid="e165-solar-cta"]').length,
+    cta: cta ? Object.assign(rd(cta.getBoundingClientRect()), { ws: getComputedStyle(cta).overflowWrap, text: (cta.innerText || '').trim() }) : null,
+    inSheet: b.l >= sheet.l - 0.5 && b.r <= sheet.r + 0.5, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+})()`;
 const E165_PROBE = `(() => {
   const rd = ${rd};
   const sh = document.querySelector('.ks-chat-sheet'); if (!sh) return null;
@@ -430,8 +443,11 @@ async function segA() {
   if (!solar.ritual) { check('A11 太阳回归纯核对象', false, 'NO-RITUAL'); return; }
   setCase(solar);
   reopenSheet(lang);
-  const sc = await waitForFn(() => { const p = abEval(E165_PROBE); return p && p.ritualCls && p.cta ? p : null; }, 15000);
-  check('A11 生日太阳回归：气泡下唯一暗金签卡入口（文案逐字＝「' + I18N.zh.ritual_solar_card_cta + '」、overflow-wrap:anywhere、在舱内不破框）', !!sc && sc.ctaCount === 1 && sc.cta.text === I18N.zh.ritual_solar_card_cta && sc.cta.ws === 'anywhere' && sc.ctaIn && sc.bubbleOvf <= 1 && sc.sw <= sc.cw + 1, sc ? `text=${sc.cta.text} ws=${sc.cta.ws} ovf=${sc.bubbleOvf}` : 'NO-CTA');
+  // 🩹 E165.2：此时舱内已有 A5–A9 的对话历史 ⇒ 太阳回归祝福以独立气泡追加到底部（不再改写首条）⇒ 探针认「仪式气泡」
+  const sc = await waitForFn(() => { const p = abEval(RB_PROBE); return p && p.has && p.cta ? p : null; }, 15000);
+  const scIn = !!sc && sc.cta.l >= sc.sheet.l - 0.5 && sc.cta.r <= sc.sheet.r + 0.5;
+  check('A11 生日太阳回归（舱内已有对话 ⇒ 独立气泡追加到底部）：气泡下唯一暗金签卡入口（文案逐字＝「' + I18N.zh.ritual_solar_card_cta + '」、overflow-wrap:anywhere、在舱内不破框）', !!sc && sc.isLast && sc.ctaCount === 1 && sc.cta.text === I18N.zh.ritual_solar_card_cta && sc.cta.ws === 'anywhere' && scIn && sc.inSheet && sc.sw <= sc.cw + 1, sc ? `last=${sc.isLast} text=${sc.cta.text} ws=${sc.cta.ws} inSheet=${sc.inSheet}` : 'NO-CTA');
+  if (!sc || !sc.cta) info('A11 诊断', JSON.stringify({ rb: abEval(RB_PROBE), hp: abEval(H_PROBE), calls: abEval("(() => (window.__e165Calls || []).map((c) => c.probe))()"), cs: abEval("(() => localStorage.getItem('ks_e165_case'))()"), keys: abEval("(() => Object.keys(localStorage).filter((k) => /e165|chat_session/i.test(k)))()") }).slice(0, 1600));
   shot('e165-A11-solar-cta-mobile.png');
   const fxS = catchFx();
   check('A11b 太阳回归绽放香槟金星火', !!fxS && fxS.attr === 'champagne_fireworks', fxS ? fxS.attr : 'NO-CANVAS');
@@ -471,6 +487,8 @@ async function segB() {
   else check('B2 无仪式 ⇒ 静态问候原样复原（零仪式气泡、零画布、零签卡入口）、双核心胶囊不变', !!p && !p.ritualCls && p.nMounts === 0 && p.ctaCount === 0 && p.pills.length === 2, p ? `text=${p.firstText.slice(0, 24)} mounts=${p.nMounts}` : 'NO-HELLO');
   shot(hasRitual ? 'e1651-B2-ritual-real.png' : 'e165-B2-probe-none.png');
   // 🩹 E165.1：祝福随档留存 ⇒ 同日重开舱不再发探针（调用数 0）且 ✨ 与祝福复原；服务端周期去重由 audit-e165 E165-16/E165-19 守备
+  //    （🩹 E165.2：仅当日真有仪式时适用；无仪式日由 B3 验重开探针幂等）
+  if (hasRitual) {
     reopenSheet('zh');
     await waitForFn(() => { const x = abEval(E165_PROBE); return x && x.firstText ? x : null; }, 15000);
     sleep(4000);
@@ -478,6 +496,7 @@ async function segB() {
     const realN = abEval("(() => (window.__e165Real || []).length)()") || 0;
     check('B1c 同日重开：祝福与 ✨ 随档复原、零二次探针请求（已绽放不再打扰）', again.ritualCls && !!again.replay && realN === 0, 'ritual=' + again.ritualCls + ' realRequests=' + realN);
     shot('e1651-B1c-new-moon-real-reopen.png');
+  } else info('B1c 同日重开', '当日无仪式 ⇒ 不适用（跳过）');
   const helloBefore = p ? p.firstText : '';
   if (!hasRitual) { // 无仪式 ⇒ 此处重开再探针验幂等；有仪式 ⇒ 上方 B1c 已重开（当前页即重开后的页面）
     reopenSheet('zh');
@@ -735,7 +754,7 @@ async function segG() {
     try { w = await WX.e164FetchWeather(c.lat, c.lon, { timeoutMs: 8000 }); } catch (e) { err = String(e && e.message); }
     check('G1 Open-Meteo Forecast 实测·' + name + '（静态城市表坐标直连，真实气温）', !!w && Number.isFinite(w.temp) && w.temp > -40 && w.temp < 50, w ? 'temp=' + w.temp + '℃ feels=' + w.feels + ' tmax=' + w.tmax + '/' + w.tmin + ' kind=' + w.kind : 'NULL ' + err);
   }
-  const hasTemp = (t) => /\d+(\.\d+)?\s*(℃|°C|度|°)/i.test(t || '');
+  const hasTemp = (t) => /(?:\d+(?:\.\d+)?|[零一二三四五六七八九十两半]+)\s*(?:℃|°C|度|°)/i.test(t || ''); // 🩹 E165.2：活人腔常以中文数字道出（「五到九度」）
   const sseChat = async (messages) => {
     const r = await fetch(BASE + '/api/familiar/chat', { method: 'POST', headers: authed(sess), body: JSON.stringify({ locale: 'zh', messages, relationMode: 'girlfriend', name: '阿胖' }), signal: AbortSignal.timeout(120000) }).catch(() => null);
     if (!r || !r.ok) return { status: r ? r.status : 0, text: '', done: {} };
@@ -751,8 +770,152 @@ async function segG() {
   const r1 = await sseChat([{ role: 'user', content: ask }]);
   const r2 = await sseChat([{ role: 'user', content: ask }, { role: 'assistant', content: r1.text }, { role: 'user', content: '今天多少度啊？' }]);
   info('G2 真后端回复', (r2.text || '').replace(/\s+/g, ' ').slice(0, 160));
-  check('G2 真后端「出差杭州」后续问气温 ⇒ 回复含杭州与实时气温（度数），零「连不上」类说辞、协议零外泄', /杭州/.test(r2.text) && hasTemp(r2.text) && !/连不上|实时气象|weather app|⟪KS164/.test(r2.text), 'city=' + /杭州/.test(r2.text) + ' temp=' + hasTemp(r2.text) + ' status=' + r2.status);
+  // 🩹 E165.2：活人腔＝上一句用户刚点名杭州 ⇒ 回复不复述城市名亦算（近两轮出现即可）；服务端真数据以 sense 日志 city=杭州 wx=true 为证
+  const g2City = /杭州/.test(r1.text) || /杭州/.test(r2.text);
+  check('G2 真后端「出差杭州」后续问气温 ⇒ 回复含实时气温（城市见近两轮），零「连不上」类说辞、协议零外泄', g2City && hasTemp(r2.text) && !/连不上|实时气象|weather app|⟪KS164/.test(r2.text), 'city=' + g2City + ' temp=' + hasTemp(r2.text) + ' status=' + r2.status);
   await resetAccount(sess, '+free G 收尾复位');
+}
+
+/* ═══════════ 🩹 E165.2（主公军令 2026-12-09）：H 仪式独立气泡（已有对话）× 气象防复读活人腔 × 今日节日问答 ═══════════ */
+const H_PROBE = `(() => {
+  const rd = __RD__;
+  const sh = document.querySelector('.ks-chat-sheet'); if (!sh) return null;
+  const as = [...sh.querySelectorAll('.ks-chat-flow .ks-chat-assistant')];
+  const first = as[0] || null; const last = as[as.length - 1] || null;
+  const rb = last ? last.querySelector('[data-testid="e165-replay"]') : null;
+  const cv = document.querySelector('#ks-e165-fx-canvas');
+  const flow = sh.querySelector('.ks-chat-flow');
+  const n = (x) => (x || '').replace(/\\s+/g, ' ').trim();
+  return { n: as.length, users: sh.querySelectorAll('.ks-chat-flow .ks-chat-user').length,
+    firstText: first ? n(first.innerText) : '', lastText: last ? n(last.innerText) : '',
+    firstRitual: !!(first && first.classList.contains('ks-e165-ritual')), lastRitual: !!(last && last.classList.contains('ks-e165-ritual')),
+    replayW: rb ? rb.getBoundingClientRect().width : 0, replayAria: rb ? rb.getAttribute('aria-label') : null,
+    canvas: !!cv, cvAttr: cv ? cv.getAttribute('data-ks-e165-fx') : '', residual: document.querySelectorAll('canvas[data-ks-e165-fx]').length,
+    lastInFlow: !!(last && flow) && (() => { const a = last.getBoundingClientRect(); const b = flow.getBoundingClientRect(); return a.bottom <= b.bottom + 2 && a.left >= b.left - 1 && a.right <= b.right + 1; })(),
+    nMounts: (window.__e165Mounts || []).length,
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+})()`.replace('__RD__', rd);
+const BANNED_WX = /降水概率|体感温度|是我没留意|没留意你|chance of rain|feels like|failed to notice|pourcentage de pluie|température ressentie|probabilidad de lluvia|sensación térmica|โอกาสฝนตก|อุณหภูมิที่รู้สึกได้|khả năng mưa|nhiệt độ cảm nhận/;
+const CHECK_RE = /回来|回去|回了|到家|回家|还在|回上海|常驻|back home|still in/i;
+const TEMP_RE = /(?:\d+(?:\.\d+)?|[零一二三四五六七八九十两半]+)\s*(?:℃|°C|度|°)/i; // 中文数字（「五度上下」）同样是报气温
+
+async function sseChatAs(sess, messages, xff) {
+  const r = await fetch(BASE + '/api/familiar/chat', {
+    method: 'POST',
+    headers: { ...authed(sess), ...(xff ? { 'X-Forwarded-For': xff } : {}) },
+    body: JSON.stringify({ locale: 'zh', messages, relationMode: 'girlfriend', name: '阿胖' }),
+    signal: AbortSignal.timeout(120000),
+  }).catch(() => null);
+  if (!r || !r.ok) return { status: r ? r.status : 0, text: '' };
+  const raw = await r.text().catch(() => '');
+  let text = '';
+  for (const line of raw.split('\n')) {
+    if (!line.startsWith('data: ')) continue;
+    try { const j = JSON.parse(line.slice(6)); if (j.reset) text = ''; if (j.delta) text += j.delta; } catch (_) { /* noop */ }
+  }
+  return { status: r.status, text };
+}
+
+async function segH() {
+  const lang = 'zh';
+  const sess = await paidAs(FREE_EMAIL, lang, '+free H');
+  if (!sess) { check('H0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  ab('set', 'viewport', '1440', '900');
+  // ── H1 已有 4 条历史消息的会话 ⇒ 仪式作为独立气泡追加 ──
+  // 首次开舱 Mock「无仪式直回」——只取当前首语文本；若此处放行仪式，本周期会被合法记为「已绽放」，重开时去重生效（恰是要验的防线）
+  openSheetAs(sess, lang, 'girlfriend', { cs: null });
+  const pre = abEval(H_PROBE) || {};
+  // 沙盒首付刚发生 ⇒ soul_recent_unlocked_report.unlockedAt 是「刚刚」；历史消息须晚于它，否则开舱按「当日新解锁报告第一击」合理地不复原历史
+  const ua = Number(abEval("(() => { try { const v = JSON.parse(localStorage.getItem('soul_recent_unlocked_report') || 'null'); return v && v.unlockedAt ? Number(v.unlockedAt) : 0; } catch (e) { return 0; } })()")) || 0;
+  info('H1 当日新解锁时刻', 'unlockedAt=' + (ua ? new Date(ua).toISOString() : '无'));
+  const now = Math.max(Date.now(), ua + 10 * 60000);
+  const hist = [
+    { id: 'hello', sender: 'familiar', text: pre.lastText || '我在呢。', timestamp: now - 9 * 60000 },
+    { id: 'h-u1', sender: 'user', text: '今天多少度啊', timestamp: now - 8 * 60000 },
+    { id: 'h-a1', sender: 'familiar', text: '上海今天六到十一度，外面一直飘着小雨，湿冷得很。', timestamp: now - 7 * 60000 },
+    { id: 'h-u2', sender: 'user', text: '我下午要出门一趟', timestamp: now - 6 * 60000 },
+  ];
+  const dk0 = new Date();
+  const dk = dk0.getFullYear() + '-' + String(dk0.getMonth() + 1).padStart(2, '0') + '-' + String(dk0.getDate()).padStart(2, '0');
+  const sk = 'ks_chat_session_' + SIG + '_' + dk;
+  const sessObj = { chartSig: SIG, dateStr: dk, expireAt: new Date(dk + 'T23:59:59').getTime(), messages: hist, greetingMode: 'plain' };
+  const seedRet = abEval("(() => { localStorage.setItem(" + asciiJs(sk) + ", JSON.stringify(" + asciiJs(sessObj) + ")); const v = JSON.parse(localStorage.getItem(" + asciiJs(sk) + ") || 'null'); return 'SEEDED:' + (v ? v.messages.length + '/' + v.chartSig + '/' + v.dateStr : 'NULL') + ' keys=' + Object.keys(localStorage).filter((k) => k.indexOf('ks_chat_session_') === 0).length; })()");
+  info('H1 种子回读', String(seedRet));
+  // 重开：页面水合出 4 条历史（2 条问候/回复＋2 条用户）⇒ 探针在「已有对话」的舱内发出
+  abEval("(() => { localStorage.setItem('ks_e165_mock', '1'); localStorage.setItem('ks_e165_case', " + asciiJs(JSON.stringify({ ritual: { ...MOON_NEW, text: BLESS_TEXT[lang] } })) + "); return 'ARM'; })()");
+  reopenSheet(lang);
+  const base = abEval(H_PROBE) || {};
+  info('H1 开舱后舱内', 'n=' + base.n + ' users=' + base.users + ' first=' + String(base.firstText).slice(0, 40) + ' | last=' + String(base.lastText).slice(0, 40));
+  check('H1a 前置：当日会话档已有 4 条历史消息（2 用户＋2 灵宠）', base.n === 2 && base.users === 2, 'n=' + base.n + ' users=' + base.users);
+  const live = await waitForFn(() => { const p = abEval(H_PROBE); return p && p.n >= 3 && p.lastRitual ? p : null; }, 20000, 200);
+  check('H1b 已有对话 ⇒ 新月祝福作为独立灵宠气泡追加到底部（历史 4 条原样保留、首条问候未被改写、零新增用户气泡）', !!live && live.n === 3 && live.users === 2 && live.firstText === base.firstText && live.lastText.includes(BLESS_TEXT[lang].slice(0, 8)) && live.lastInFlow, live ? 'n=' + live.n + ' users=' + live.users + ' sameFirst=' + (live.firstText === base.firstText) : 'NO-RITUAL-BUBBLE n=' + base.n);
+  check('H1c 独立祝福气泡右上角 ✨ 重放图标可见（宽 >0、六语 aria 逐字）', !!live && live.replayW > 0 && live.replayAria === I18N[lang].ritual_replay_aria, live ? 'replayW=' + live.replayW + ' aria=' + live.replayAria : 'NO-BUBBLE');
+  const fx = await waitForFn(() => { const p = abEval(H_PROBE); return p && p.canvas ? p : null; }, 4000, 100);
+  check('H1d 银金月晕 lunar_halo 随独立气泡绽放（fixed 画布、模板名逐字）', !!fx && fx.cvAttr === 'lunar_halo', fx ? 'fx=' + fx.cvAttr : 'NO-CANVAS');
+  await new Promise((r) => setTimeout(r, 700));
+  abEval("(() => { const sh = document.querySelector('.ks-chat-flow'); if (sh) sh.scrollTop = sh.scrollHeight; return 'SCROLL'; })()");
+  shot('e1652-H1-independent-ritual-bubble.png');
+  const gone = waitFxGone();
+  check('H1e 月晕播完即毁（≤6s 卸载、零残留）', gone.ok && gone.ms < 6000, gone.ok ? gone.ms + 'ms' : 'STILL-RESIDENT');
+  // 重开 ⇒ 祝福与 ✨ 随会话档复原在末条气泡上（不再依赖「首条」）
+  reopenSheet(lang);
+  const rest = await waitForFn(() => { const p = abEval(H_PROBE); return p && p.n >= 3 ? p : null; }, 20000, 300) || {};
+  await new Promise((r) => setTimeout(r, 2500));
+  const rest2 = abEval(H_PROBE) || {};
+  check('H1f 重开：独立祝福气泡与 ✨ 复原在末条（非首条）气泡上、零自动重放、零重复追加', rest2.n === 3 && rest2.lastRitual && !rest2.firstRitual && rest2.replayW > 0 && rest2.nMounts === 0, 'n=' + rest2.n + ' lastRitual=' + rest2.lastRitual + ' firstRitual=' + rest2.firstRitual + ' mounts=' + rest2.nMounts);
+  // ── H2 真后端：气象防复读 × 活人腔（Mock 关、真 Gemini）──
+  openSheetAs(sess, lang, 'girlfriend', { mock: false });
+  const WXP = await import(pathToFileURL(path.join(REPO, 'web/src/lib/e164WeatherPrompt.mjs')).href);
+  const conv = [{ role: 'user', content: '我今天到杭州出差' }];
+  const r1 = await sseChatAs(sess, conv);
+  conv.push({ role: 'assistant', content: r1.text }, { role: 'user', content: '今天多少度啊？' });
+  const r2 = await sseChatAs(sess, conv);
+  conv.push({ role: 'assistant', content: r2.text }, { role: 'user', content: '晚上出门还要注意什么？' });
+  const r3 = await sseChatAs(sess, conv);
+  info('H2 第一轮（说出差）', r1.text.replace(/\s+/g, ' ').slice(0, 120));
+  info('H2 第二轮（首次报气温）', r2.text.replace(/\s+/g, ' ').slice(0, 150));
+  info('H2 第三轮（再聊天气）', r3.text.replace(/\s+/g, ' ').slice(0, 150));
+  const mentioned = WXP.e164RecentStyleMentions([{ role: 'assistant', content: r2.text }], lang);
+  const again = WXP.e164RecentStyleMentions([{ role: 'assistant', content: r3.text }], lang);
+  const sentences = r3.text.split(/[。！？!?]/).filter((x) => x.trim()).length;
+  // 上一句用户刚说「到杭州出差」⇒ 活人腔不复述城市名（杭州在近两轮任一出现即可）；温度以中文数字道出（「五度上下」）同样算报气温
+  const cityHit = /杭州/.test(r1.text) || /杭州/.test(r2.text);
+  check('H2a 第一轮报气温：含温度（真数据；城市见近两轮）、零气象台术语、零管家腔', cityHit && TEMP_RE.test(r2.text) && !BANNED_WX.test(r2.text) && !/连不上|weather app|⟪KS164/.test(r2.text), 'city=' + cityHit + ' temp=' + TEMP_RE.test(r2.text) + ' banned=' + BANNED_WX.test(r2.text));
+  check('H2b 第二轮再聊天气：不重复首轮穿搭/配色、零禁用词、≤6 句', r3.text.length > 4 && !BANNED_WX.test(r3.text) && (mentioned.length === 0 || again.length === 0) && sentences <= 6, 'mentioned=' + mentioned.length + ' again=' + again.length + (again.length ? ' → ' + again.join(' / ') : '') + ' sentences=' + sentences + ' banned=' + (r3.text.match(BANNED_WX) || [''])[0]);
+  // ── H3 常规对话知道今天的节日／月相 ──
+  const rit = R.e165ResolveRitual({ now: Date.now(), lang, place: PLACE[lang], birth: null });
+  const q = await sseChatAs(sess, [{ role: 'user', content: '今天是什么日子啊？有什么特别的吗' }]);
+  info('H3 问今天的日子', q.text.replace(/\s+/g, ' ').slice(0, 150));
+  if (rit && rit.moon) check('H3 主动问「今天是什么日子」⇒ 答出当日月相仪式「' + rit.name + '」（常规对话已同步今日时间锚点）', q.text.includes(rit.name), 'expect=' + rit.name + ' hit=' + q.text.includes(rit.name));
+  else check('H3 主动问「今天是什么日子」⇒ 正常作答（今日无仪式）', q.text.length > 6, q.text.slice(0, 40));
+  await resetAccount(sess, '+free H 收尾复位');
+}
+
+/**
+ * 🩹 H2 差旅核对＝当地自然日跨天（非满 24h）。本地专用两段式（零生产库直写）：
+ *   ① 以「时钟回拨 18h」预载的本地服务进程说出差地 ⇒ active_stay.updated_at 落在昨日；
+ *   ② 换回常规进程，经代理出口 IP（X-Forwarded-For 台湾地址）问气温 ⇒ 回复先报出差地气温并轻巧核对是否已回常驻城市。
+ */
+async function segHS() {
+  const sess = await paidAs(FREE_EMAIL, 'zh', '+free HS');
+  if (!sess) { check('HS.0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  // 同城不重写 updated_at（e1641GeoMemory 仅换城/过期才落新时刻）⇒ 先切到别的城市，再说杭州，确保写入时刻＝回拨后的「昨日」
+  await sseChatAs(sess, [{ role: 'user', content: '我今天到成都出差' }]);
+  const r = await sseChatAs(sess, [{ role: 'user', content: '我今天到杭州出差' }]);
+  info('HS 出差地写入（时钟回拨进程）', r.text.replace(/\s+/g, ' ').slice(0, 120));
+  check('HS.1 时钟回拨进程内说出差地 ⇒ 请求成功（active_stay 写入昨日）', r.status === 200 && r.text.length > 4, 'status=' + r.status + ' len=' + r.text.length);
+}
+async function segH2() {
+  const sess = await paidAs(FREE_EMAIL, 'zh', '+free H2');
+  if (!sess) { check('H2.0 +free 沙盒付费会话', false, 'NO-SESSION'); return; }
+  const s2 = await sseChatAs(sess, [{ role: 'user', content: '今天多少度啊？' }], '211.72.35.9');
+  info('H2.1 跨自然日＋代理 IP 问气温', s2.text.replace(/\s+/g, ' ').slice(0, 160));
+  check('H2.1 出差地（昨日写入）＋代理 IP 问气温：先报出差地气温，并轻巧核对是否已回常驻城市', s2.status === 200 && /杭州/.test(s2.text) && TEMP_RE.test(s2.text) && CHECK_RE.test(s2.text) && !BANNED_WX.test(s2.text), 'city=' + /杭州/.test(s2.text) + ' temp=' + TEMP_RE.test(s2.text) + ' check=' + CHECK_RE.test(s2.text) + ' banned=' + BANNED_WX.test(s2.text) + ' status=' + s2.status);
+  // 同账号 6h 节流：紧接着再问一轮 ⇒ 先照常报气温、不再重复核对（逐轮追问即管家腔）
+  const s3 = await sseChatAs(sess, [{ role: 'user', content: '明天呢？' }], '211.72.35.9');
+  info('H2.2 同账号紧接着再问', s3.text.replace(/\s+/g, ' ').slice(0, 160));
+  check('H2.2 同账号 6h 内再问 ⇒ 不重复核对（节流生效）、照常作答', s3.status === 200 && s3.text.length > 4 && !CHECK_RE.test(s3.text), 'len=' + s3.text.length + ' check=' + CHECK_RE.test(s3.text));
+  await resetAccount(sess, '+free H2 收尾复位');
 }
 
 /* ── 主流程 ── */
@@ -770,6 +933,9 @@ else {
     if (SEG.includes('E')) { console.log('\n━━━ 🩹 E · E165.1 双胶囊左对齐矩阵 ━━━'); await segE(); }
     if (SEG.includes('F')) { console.log('\n━━━ 🩹 F · E165.1 灵宠永久锁全链 ━━━'); await segF(); }
     if (SEG.includes('G')) { console.log('\n━━━ 🩹 G · E165.1 气象实测 ━━━'); await segG(); }
+    if (SEG.includes('H')) { console.log('\n━━━ 🩹 H · E165.2 仪式独立气泡 × 气象防复读 × 今日节日问答 ━━━'); await segH(); }
+    if (SEG.includes('HS')) { console.log('\n━━━ 🩹 HS · E165.2 差旅核对第①阶段（须跑在时钟回拨 18h 的本地进程上） ━━━'); await segHS(); }
+    if (SEG.includes('H2')) { console.log('\n━━━ 🩹 H2 · E165.2 差旅自然日核对（时钟回拨本地进程写入出差地） ━━━'); await segH2(); }
   } catch (e) {
     check('验收脚本异常中止', false, String((e && (e.stderr || e.stdout)) || (e && e.message) || e).replace(/\s+/g, ' ').slice(0, 700));
   } finally {

@@ -768,15 +768,19 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
    *     不置 streaming（输入框与发送键照常可用，绝不阻塞用户主动发消息）；
    *   · 仪式祝福成功落地 ⇒ 原子接管首语位（id 沿用 hello ＋ ritual 元数据）＋自动绽放 1 次；无仪式 ⇒ 零变化；
    *   · 超时（E1651_PROBE_TIMEOUT_MS＝15s）/ 断网 / 鉴权失败 ⇒ 静默放弃（不提示、不写留存档；服务端同律不写去重标记）。
-   *   · 首语位已被用户对话/切语言改写 ⇒ 不覆盖（祝福仅落在未被触碰的静态问候位）。 */
+   *   · 首语位未被触碰（仍是初始问候、本轮无用户发言）⇒ 优雅融合进首语位（文本＋ritual 元数据整体接管）；
+   *   · 🩹 E165.2（主公军令 2026-12-09）：当日已有聊天记录 / 首语位已被对话改写 ⇒ 祝福作为**独立灵宠气泡追加到底部**，
+   *     同样绽放 1 次 ＋ 右上角 ✨ 重放入口（E165.1 把祝福绑死在「仅替换首条初始问候」，已有对话的用户永远收不到）；
+   *   · 本周期已在舱内展示过（存在同 cycleKey 的仪式气泡）⇒ 不重复追加。 */
   const e165ProbeRequest = useCallback(async (cue: string) => {
     const cueText = String(cue || '').trim();
     if (!cueText) return;
     const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
     const list = listRef.current;
+    if (list.some((m) => m.ritual)) return;
+    // 「白板首语位」快照：首条＝初始问候且本轮无用户发言 ⇒ 祝福可融合；否则走独立气泡
     const hello = list.find((m) => m.id === 'hello');
-    const helloBackup = hello && hello.role === 'assistant' && !hello.ritual ? String(hello.text || '') : '';
-    if (!helloBackup || list.some((m) => m.ritual)) return;
+    const helloBackup = list.length === 1 && hello && hello.role === 'assistant' && !hello.ritual ? String(hello.text || '') : '';
     let token: string | null = null;
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -855,13 +859,22 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     } catch { return; /* 静默放弃：探针失败绝不打扰 */ }
     const text = acc.trim();
     if (!meta || !text) return;
+    let appended = false;
     setMsgs((prev) => {
+      if (prev.some((m) => m.ritual && String(m.ritual.cycleKey || '') === String(meta.cycleKey || ''))) return prev;
       const head = prev[0];
-      if (!head || head.id !== 'hello' || head.role !== 'assistant' || head.ritual) return prev;
-      if (String(head.text || '').trim() !== helloBackup.trim()) return prev;
-      return [{ ...head, text, ritual: meta as E165RitualMeta }, ...prev.slice(1)];
+      const pristine = !!helloBackup && prev.length === 1 && head && head.id === 'hello'
+        && head.role === 'assistant' && !head.ritual && String(head.text || '').trim() === helloBackup.trim();
+      if (pristine) return [{ ...head, text, ritual: meta as E165RitualMeta }, ...prev.slice(1)];
+      // 🩹 E165.2：已有对话（或首语位已被改写）⇒ 独立祝福气泡追加到底部（绝不再静默丢弃已送达的祝福）
+      appended = true;
+      return [...prev, { id: 'e1652-ritual', role: 'assistant', text, ritual: meta as E165RitualMeta }];
     });
     e165PlayFx((meta as E165RitualMeta).fx);
+    if (appended) {
+      const el = flowRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    }
   }, [lang]);
 
   const send = useCallback(async (raw: string) => {
@@ -1338,10 +1351,12 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
     try { stored = JSON.parse((ls && ls.getItem(key)) || 'null'); } catch { stored = null; }
     if (stored && stored.meta && typeof stored.meta.fx === 'string' && stored.text) {
       const sm = stored.meta; const st = stored.text;
+      // 🩹 E165.2：仪式气泡可在任意位置（已有对话时为独立气泡）⇒ 按文本逐字匹配回挂，不再假定它一定是首条
       setMsgs((prev) => {
         if (prev.some((m) => m.ritual)) return prev;
         if (prev.length === 1 && prev[0].id === 'hello') return [{ ...prev[0], text: st, ritual: sm }];
-        return prev.map((m, i) => (i === 0 && m.role === 'assistant' ? { ...m, ritual: sm } : m));
+        const n = (x: string) => x.replace(/\s+/g, ' ').trim();
+        return prev.map((m) => (m.role === 'assistant' && n(m.text) === n(st) ? { ...m, ritual: sm } : m));
       });
       e165ProbeRef.current = 'done';
       return undefined;

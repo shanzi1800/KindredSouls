@@ -12,7 +12,7 @@
  *   ⑥ 频控/幂等纯函数：仪式绽放去重（每周期 1 次）、回礼默契锁（同节日仅计分 1 次）
  * ═══════════════════════════════════════════════════════════════════════════
  */
-import { e165MoonNear } from './e165MoonPhases.mjs';
+import { e165MoonNear, E165_MOON_PHASES } from './e165MoonPhases.mjs';
 
 export const E165_FX = Object.freeze(['champagne_fireworks', 'gilded_snow', 'amber_lanterns', 'lunar_halo', 'gold_petals']);
 export const E165_LANGS = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
@@ -343,14 +343,19 @@ function readRitualState(plans) {
     echo: r.echo && typeof r.echo === 'object' ? { ...r.echo } : {},
   };
 }
-/** 该仪式周期是否已自动绽放过 */
+/** 🩹 E165.2（主公军令 2026-12-09）：「已绽放」去重键版本号——E165/E165.1 初版把祝福绑死在「仅替换首条初始问候」，
+ *    已有对话的账号会被服务端记为已绽放、前端却展示不出来。去重键带版本号后缀 ⇒ 这些账号在当前周期可补放一次
+ *    （回礼默契锁 e165ClaimEcho 仍按原始 cycleKey 幂等，不因版本顺延重复加分）。零 DDL。 */
+export const E165_SEEN_KEY_VER = 2;
+const seenKeyOf = (cycleKey) => `${String(cycleKey)}#v${E165_SEEN_KEY_VER}`;
+/** 该仪式周期是否已自动绽放过（按当前版本的去重键判定；旧版本标记不再生效） */
 export function e165RitualSeen(plans, cycleKey) {
-  return !!readRitualState(plans).seen[String(cycleKey)];
+  return !!readRitualState(plans).seen[seenKeyOf(cycleKey)];
 }
 /** 标记已绽放（保留最近 40 条防膨胀）⇒ 新 companion_ritual 对象 */
 export function e165MarkRitualSeen(plans, cycleKey, now) {
   const st = readRitualState(plans);
-  st.seen[String(cycleKey)] = Number(now) || Date.now();
+  st.seen[seenKeyOf(cycleKey)] = Number(now) || Date.now();
   const keys = Object.keys(st.seen).sort((a, b) => st.seen[a] - st.seen[b]);
   while (keys.length > 40) delete st.seen[keys.shift()];
   return { ...st };
@@ -420,6 +425,62 @@ export function e165RitualHead(lang, ritual, extra) {
     }[lang] || '');
   }
   return lines.filter(Boolean).join('\n');
+}
+
+/* ═══════════════ 🩹 E165.2：常规对话的今日时间锚点（六语单语纯净） ═══════════════ */
+const MOON_AGE_NAMES = Object.freeze({
+  zh: ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'],
+  en: ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'],
+  fr: ['Nouvelle Lune', 'Premier Croissant', 'Premier Quartier', 'Gibbeuse Croissante', 'Pleine Lune', 'Gibbeuse Décroissante', 'Dernier Quartier', 'Dernier Croissant'],
+  es: ['Luna Nueva', 'Creciente', 'Cuarto Creciente', 'Gibosa Creciente', 'Luna Llena', 'Gibosa Menguante', 'Cuarto Menguante', 'Menguante'],
+  th: ['เดือนดับ', 'เสี้ยวข้างขึ้น', 'ข้างขึ้นครึ่งดวง', 'ข้างขึ้นเกือบเต็มดวง', 'วันเพ็ญ', 'ข้างแรมเกือบเต็มดวง', 'ข้างแรมครึ่งดวง', 'เสี้ยวข้างแรม'],
+  vi: ['Sóc trăng', 'Trăng lưỡng liềm đầu tháng', 'Trăng thượng huyền', 'Trăng khuyết nửa cuối', 'Trăng tròn', 'Trăng khuyết nửa đầu', 'Trăng hạ huyền', 'Trăng lưỡng liềm cuối tháng'],
+});
+const SYNODIC_MS = 29.530588 * 86400000;
+/** 当前月相名（按最近一次新月起的朔望月龄分 8 相；表外年份 ⇒ ''） */
+export function e165MoonPhaseName(now, lang) {
+  const l = E165_LANGS.includes(lang) ? lang : 'en';
+  let lastNew = null;
+  for (const [utc, kind] of E165_MOON_PHASES) {
+    const t = Date.parse(`${utc.replace(' ', 'T')}:00Z`);
+    if (!Number.isFinite(t)) continue;
+    if (kind === 'new' && t <= now) { if (lastNew === null || t > lastNew) lastNew = t; }
+  }
+  if (lastNew === null || now - lastNew > SYNODIC_MS) return '';
+  const age = (now - lastNew) / SYNODIC_MS;
+  return MOON_AGE_NAMES[l][Math.min(7, Math.floor(((age + 1 / 16) * 8) % 8))];
+}
+
+/**
+ * 🩹 E165.2：常规对话（非探针轮）系统上下文附加的 1 行今日时间锚点——用户主动问「今天是什么节日 / 今晚月相」时对答如流。
+ * 仪式日（zh）：【今日时间锚点】今天是 2026-12-09，新月（新月：留白、播种、开始之前。）。…
+ * 普通日（zh）：【今日时间锚点】今天是 2026-12-10，无专属节日；当前月相：娥眉月。…
+ * 六语各自标点（零中文标点外泄）；仪式主题仅有 zh/en，其余语种只给节日名。
+ */
+export function e165TodayAnchor(lang, ritual, now) {
+  const l = E165_LANGS.includes(lang) ? lang : 'en';
+  const d = e165LocalDate(now, {});
+  const date = `${d.y}-${pad(d.m)}-${pad(d.d)}`;
+  const name = ritual ? String(ritual.name || '') : '';
+  const theme = ritual && ritual.theme ? String(l === 'zh' || l === 'en' ? ritual.theme : '').replace(/[.。]+$/, '') : '';
+  const ph = e165MoonPhaseName(now, l) || '-';
+  const tail = {
+    zh: '若对方问起今天的日期、节日或月相，直接据此作答，不要说不知道。',
+    en: 'If asked about today\'s date, festival or moon phase, answer from this line directly.',
+    fr: 'Si on te demande la date, la fête ou la phase de lune du jour, réponds d’après cette ligne.',
+    es: 'Si te preguntan por la fecha, la fiesta o la fase lunar de hoy, responde según esta línea.',
+    th: 'หากถูกถามถึงวันที่ เทศกาล หรือข้างขึ้นข้างแรมของวันนี้ ให้ตอบตามบรรทัดนี้',
+    vi: 'Nếu được hỏi về ngày, lễ hội hay mặt trăng hôm nay, hãy trả lời theo dòng này.',
+  }[l];
+  const P = {
+    zh: ['今日时间锚点', ritual ? `今天是 ${date}，${name}${theme ? `（${theme}）` : ''}。` : `今天是 ${date}，无专属节日；当前月相：${ph}。`, tail],
+    en: ['Today', ritual ? `Today is ${date}: ${name}${theme ? ` — ${theme}` : ''}.` : `Today is ${date}; no marked festival. Current moon phase: ${ph}.`, tail],
+    fr: ['Repère du jour', ritual ? `Nous sommes le ${date} : ${name}.` : `Nous sommes le ${date} ; aucune fête marquée. Phase lunaire actuelle : ${ph}.`, tail],
+    es: ['Referencia del día', ritual ? `Hoy es ${date}: ${name}.` : `Hoy es ${date}; sin fiesta señalada. Fase lunar actual: ${ph}.`, tail],
+    th: ['หมุดหมายของวันนี้', ritual ? `วันนี้คือ ${date} เทศกาล ${name}` : `วันนี้คือ ${date} ไม่มีเทศกาลเฉพาะ ข้างขึ้นข้างแรม: ${ph}`, tail],
+    vi: ['Mốc thời gian hôm nay', ritual ? `Hôm nay là ${date}: ${name}.` : `Hôm nay là ${date}; không có lễ hội riêng. Trăng hôm nay: ${ph}.`, tail],
+  }[l];
+  return `[${P[0]}] ${P[1]} ${P[2]}`;
 }
 
 /** 开舱探针的服务端起势句（替换客户端占位末条；不展示给用户） */
