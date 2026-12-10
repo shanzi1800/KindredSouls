@@ -5,7 +5,7 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createLlmStream(ctx) {
-  const { getGeminiKey } = ctx; // ← E166.2 显式注入
+  const { getGeminiKey, Buffer } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
 const FAMILIAR_CHAT_GEN_CONFIG = {
   temperature: 0.9,

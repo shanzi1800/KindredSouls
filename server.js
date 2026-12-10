@@ -21884,11 +21884,23 @@ app.get('/api/debug-dump-cache', e30AdminGuard, async (req, res) => {
 //    共享基础设施经本调用显式注入；companion/ 不反向 import 本文件（零循环依赖），运行时共享状态与抽离前等价。
 const companion = createCompanionModule({
   safeFetch,
+  e162TierOf,
+  Buffer,
+  createHash,
+  e162SessionAdmission,
   e162Rpc,
+  getAstroMatrix,
   getGeminiKey,
   patchWealthPlans,
+  isSandboxPaymentMode,
+  e162TruncateInput,
+  E162_INPUT_MAX_CHARS,
   wealthGuardBody,
+  e162ChatWindow,
   e162LedgerStore,
+  e162MonthKey,
+  e162ChatRoute,
+  e162T,
   e162QuotaGuard,
   _e1635FamiliarGate,
 });

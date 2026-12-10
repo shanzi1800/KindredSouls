@@ -11,7 +11,7 @@ import { createSenseMemory } from './senseMemory.mjs';
 import { createFamiliarRoutes } from './routes.mjs';
 
 /**
- * @param {object} deps server.js 共享基础设施：safeFetch / e162Rpc / getGeminiKey / patchWealthPlans / wealthGuardBody / e162LedgerStore / e162QuotaGuard / _e1635FamiliarGate
+ * @param {object} deps server.js 共享基础设施：safeFetch / e162TierOf / Buffer / createHash / e162SessionAdmission / e162Rpc / getAstroMatrix / getGeminiKey / patchWealthPlans / isSandboxPaymentMode / e162TruncateInput / E162_INPUT_MAX_CHARS / wealthGuardBody / e162ChatWindow / e162LedgerStore / e162MonthKey / e162ChatRoute / e162T / e162QuotaGuard / _e1635FamiliarGate
  * @returns {{ familiarChatHandler: Function, familiarLoopsGetHandler: Function, familiarLoopsPostHandler: Function,
  *   familiarLoopsPatchHandler: Function, familiarMoodLogHandler: Function, _e1635SubOf: any, _e1635ReadLock: any, FAMILIAR_CHART_SIG_RE: any, _e1635ClearLock: any, _e1635LockOnFirstPay: any, _e1635Core: any, _e1651Hot: any, resolveFamiliarChatAuth: any, _e143AstralGate: any, _e143ClientIpOf: any, _e137WellnessEngine: any }}
  */

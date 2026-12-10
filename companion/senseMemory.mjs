@@ -5,7 +5,7 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createSenseMemory(ctx) {
-  const { patchWealthPlans, safeFetch } = ctx; // ← E166.2 显式注入
+  const { patchWealthPlans, safeFetch, isSandboxPaymentMode, Buffer } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
 let _e137WellnessMod = null;
 async function _e137WellnessEngine() {

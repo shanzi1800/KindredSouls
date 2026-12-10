@@ -5,7 +5,7 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createChatContext(ctx) {
-  const { safeFetch, e162Rpc } = ctx; // ← E166.2 显式注入
+  const { safeFetch, e162TierOf, Buffer, createHash, e162SessionAdmission, e162Rpc, getAstroMatrix } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
 // ═══════════════════════════════════════════════════════════════
 // 🐾 E66 · 灵魂兽对话引擎（Gemini 流式 ＋ 本命底牌 ＋ 今日运势）
