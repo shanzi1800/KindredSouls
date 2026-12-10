@@ -33,6 +33,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -201,7 +202,7 @@ test('E124-10 插槽六语字典完整性（军令 7 键对照表）', () => {
 
 /* ═══════════ E124-11：server 侧锚（prompt 注入＋红线） ═══════════ */
 test('E124-11 server 锚：LIFESTYLE_GROUNDING 六语块＋注入＋性价比红线', () => {
-  const src = read('server.js');
+  const src = readServerWithCompanion();
   assert.ok(src.includes('LIFESTYLE_GROUNDING'), 'LIFESTYLE_GROUNDING 常量缺失');
   assert.ok(src.includes('...(lifestyleBlock || [])'), 'lifestyleBlock 未注入 prompt 数组');
   for (const l of LANGS) {

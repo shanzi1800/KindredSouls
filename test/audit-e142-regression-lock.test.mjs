@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -26,7 +27,7 @@ const UN = await import(join(ROOT, 'web/src/lib/userNameMemory.mjs'));
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
 const WRP = read('web/src/pages/WealthReportPage.tsx');
 const PAYWALL = read('web/src/components/WealthUpgradePaywall.tsx');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const PKG = JSON.parse(read('package.json'));
 
 /* ── 测试基建：注入式 mock storage（纯函数契约，零 DOM）── */

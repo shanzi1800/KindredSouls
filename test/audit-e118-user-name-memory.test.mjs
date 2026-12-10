@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -37,7 +38,7 @@ const UNM = await import(pathToFileURL(join(ROOT, 'web/src/lib/userNameMemory.mj
 const DCS = await import(pathToFileURL(join(ROOT, 'web/src/lib/dailyChatSession.mjs')).href);
 
 /* ── VM 抽取：E118 服务端守卫区（E118_NAME_BLACKLIST → _e118SyncDisplayName 前）── */
-const server = read('server.js');
+const server = readServerWithCompanion();
 const e118Start = server.indexOf('const E118_NAME_BLACKLIST');
 assert.notEqual(e118Start, -1, 'server.js 缺 E118_NAME_BLACKLIST 锚点');
 const e118End = server.indexOf('\nasync function _e118SyncDisplayName', e118Start);

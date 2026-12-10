@@ -15,10 +15,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
 const SLOT = read('web/src/components/companion/LifestyleMuseSlot.tsx');
 const CSS = read('web/src/App.css');
@@ -278,8 +279,8 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
   const ep = SERVER.slice(epIdx, epIdx + 64000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000）
-  assert.ok(SERVER.includes("await import('./web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
-  for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('./web/src/lib/${m}.mjs')`), `${m} 核加载`);
+  assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
+  for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
   assert.ok(ep.includes('Promise.race([_e164SenseP') && (ep.includes('r(null), E164_SENSE_BUDGET_MS))') || ep.includes('body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS')), '感知解析网络段总预算 E164_SENSE_BUDGET_MS（缺省 5000ms；绝不阻塞）；🔴 后继化（E165.1 产线实弹急救）：仪式探测轮放宽至 E1651_SENSE_BUDGET_MS=15000');
   assert.ok(SERVER.includes('E164_SENSE_BUDGET_MS) || 5000') && SERVER.includes('E164_NET_TIMEOUT_MS) || 2500'), '网络段预算常量（缺省 2500/5000ms，可经环境变量放宽供本地慢网验真）');

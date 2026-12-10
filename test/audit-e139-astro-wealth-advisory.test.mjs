@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -203,9 +204,9 @@ test('E139-06 prompt 注入块：[ASTRO_WEALTH_ADVISORY_RX] 结构＋金融合�
 
 /* ═══ E139-07 server 接线全链（触发链＋prompt 块＋meta 帧＋gate45 锚位守恒）═══ */
 test('E139-07 server 接线：懒加载＋detectWealthIntent 触发＋wealthBlockText 传参＋meta 帧投影＋锚位守恒', () => {
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   // 懒加载（E137 同构）
-  assert.ok(server.includes("_e139WealthMod = await import('./web/src/lib/astroWealthAdvisoryEngine.mjs')"),
+  assert.ok(server.includes("_e139WealthMod = await import('../web/src/lib/astroWealthAdvisoryEngine.mjs')"),
     '引擎懒加载须在（E137 同构形制）');
   // 触发链三件：detectWealthIntent（末条 user）＋主入口＋prompt 块单源
   assert.ok(server.includes('detectWealthIntent(_e137LastUser.content)'), '末条 user 触发检测在位（复用 E137 末条锚）');

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 /**
  * E81 【自我进化与错题免疫】错题基因库闸门（skill-self-evolve）
@@ -84,7 +85,7 @@ test('E77 镜像铁律断言：桌面对话舱 Sophia 左 / Milo 右（data-fami
 });
 
 test('E67 关 thinking 断言：GenConfig thinkingBudget 0 根除空气泡', () => {
-  const srv = read('server.js');
+  const srv = readServerWithCompanion();
   assert.match(srv, /thinkingBudget:\s*0/, 'GenConfig 须 thinkingBudget: 0（thinking 空气泡根源）');
 });
 

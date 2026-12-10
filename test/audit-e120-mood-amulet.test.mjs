@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -468,7 +469,7 @@ test('E122-11 体验整肃五刀（破冰语料命中/命名解耦/z-index 归�
   assert.ok(/setTimeout\(\(\) => setToastOn\(false\), 2500\)/.test(controller), 'Toast 须停留 2.5s（军令钦定）');
   assert.ok(/setFading\(true\), 400\)/.test(pouchModal), '须延迟 400ms 后平滑淡出（军令时序）');
   // ══ 刀四：server prompt 第一人称锁＋合盘禁词（静态源断言——单句结论铁律） ══
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   assert.ok(server.includes('【人称与合盘禁词（E122 军令'), 'server 缺 E122 人称与合盘禁词宪法块');
   assert.ok(server.includes('第一人称「我」'), '缺第一人称强制法则（日常陪伴恒以「我」自称）');
   assert.ok(server.includes('我是陪伴在你身边的灵宠伙伴'), '缺元问题被动亮明身份句式（仅追问时挑明）');
@@ -557,7 +558,7 @@ test('E123-12 体验四刀（置灰对比度/实体卡下载/✕关闭/情绪记
   assert.ok(sheet.includes('activeMood,'), 'send body 缺 activeMood 随行');
   assert.ok(sheet.includes('moodGreetingLine(activeMoodRef.current, lang)'), 'helloFor 缺六语字典查表');
   // ⑤ server prompt 注入＋白名单守卫（源码断言）
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   assert.ok(server.includes('【User Emotional Context（E123 军令'), 'server 缺 E123 情绪上下文宪法块');
   assert.ok(server.includes('E123_MOOD_ZH'), 'server 缺情绪中文标签映射');
   assert.ok(server.includes('function _e123ActiveMood(v)'), 'server 缺 _e123ActiveMood 形状守卫（fail-closed）');

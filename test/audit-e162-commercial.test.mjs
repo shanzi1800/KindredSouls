@@ -16,13 +16,14 @@ import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createHmac } from 'node:crypto';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(resolve(REPO, p), 'utf8');
 const mod = (p) => import(pathToFileURL(resolve(REPO, p)).href);
 const count = (s, a) => s.split(a).length - 1;
 
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const PAYWALL = read('web/src/components/PaywallCard.tsx');
 const TAROT_CARD = read('web/src/components/TarotDailyCard.tsx');

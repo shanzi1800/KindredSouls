@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -24,7 +25,7 @@ const SB = await import(join(ROOT, 'web/src/lib/soulBondState.mjs'));
 
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
 const CSS = read('web/src/App.css');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const PKG = JSON.parse(read('package.json'));
 const I18N = existsSync(join(ROOT, 'web/src/i18n/index.ts')) ? read('web/src/i18n/index.ts') : '';
 
@@ -85,7 +86,8 @@ test('E144-锁1c server emitDelta 三层串联＋终帧兜底（reset 清屏＋�
   assert.ok(SERVER.includes('_e144BreathingSplitSync(_e144Rhythm, _e147OutWashSync(_e147Guard, _e1421BrandWash(_e143VeilWashSync(_e143Veil, t)), _e147ColdClimate))'),
     'emitDelta 须四层串联（E144 留白归一外层 ⇒ E147 出流守卫 ⇒ E142.1 品牌 ⇒ E143 封印）');
   // 模块缓存动态 import 纯核（fail-soft：核缺席 ⇒ 透传零破坏）
-  assert.ok(SERVER.includes('_e144RhythmMod = await import(\'./web/src/lib/astralRhythmAction.mjs\')'),
+  // 🔴 后继化（E166.2 灵宠段搬家）：加载器随代码迁入 companion/ ⇒ 动态 import 相对路径 ./web → ../web
+  assert.ok(SERVER.includes('_e144RhythmMod = await import(\'../web/src/lib/astralRhythmAction.mjs\')'),
     'server 须动态 import 纯核（E143 同形制模块缓存）');
   assert.ok(SERVER.includes('function _e144BreathingSplitSync(mod, t)'),
     '流中归一须独立 sync 函数（emitDelta 唯一挂点消费）');

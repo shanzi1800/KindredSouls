@@ -17,10 +17,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
 const CSS = read('web/src/App.css');

@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -153,7 +154,7 @@ test('E112 S5 刀三徽章归位：对话舱 Header 胶囊（✕ 左侧）＋首
 /* ═══════════ 刀四：灵魂兽物种硬锁 ═══════════ */
 
 test('E112 S6 刀四物种硬锁：灵魂兽（Soul Beast）定义＋「晶石灵猫」种属降格拔除＋违禁称呼禁令', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   const fnStart = s.indexOf('function buildFamiliarChatSystemPrompt');
   const body = s.slice(fnStart, s.indexOf('\n}\n', fnStart));
   // ① 物种硬锁块：全新物种定义（宇宙星辰＋星盘命盘共振凝聚）
@@ -176,7 +177,7 @@ test('E112 S6 刀四物种硬锁：灵魂兽（Soul Beast）定义＋「晶石�
 /* ═══════════ 刀五：i18n 资产＋链位自保 ═══════════ */
 
 test('E112 S7 服务端第五层：_e112RecentReport 白名单守卫＋prompt 报告块注入＋端点接线', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   // ① 形状守卫函数：六档白名单 fail-closed（未来时间戳拒收）
   assert.ok(s.includes('function _e112RecentReport'), '缺 _e112RecentReport 形状守卫');
   const guard = s.slice(s.indexOf('function _e112RecentReport'), s.indexOf('function _e112RecentReport') + 700);

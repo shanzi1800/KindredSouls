@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -135,7 +136,7 @@ test('E111 S5 刀二引擎：Context First-Strike 判定真值（恋人牌/三�
 });
 
 test('E111 S6 刀二服务端：prompt 输出铁律第 8 条——禁主动复读幸运数字/颜色（主人问才答；E112 后继：报告情境优先）', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   const promptFn = s.slice(s.indexOf('function buildFamiliarChatSystemPrompt'));
   // 🏆 E123-刀四窗同步：prompt 前部插入情绪上下文块（E123_MOOD_ZH+moodBlock
   // ≈+800 字）⇒ 截窗 6000→8000 防铁律第 8 条被推出窗外（断言语义不变）

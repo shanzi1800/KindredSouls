@@ -32,6 +32,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -42,7 +43,7 @@ const { getLegalTermsDoc } = LT;
 
 const SQL = read('supabase/migrations/20261109_living_agent_framework.sql');
 const GENPY = read('astro/gen_lunar_calendar.py');
-const server = read('server.js');
+const server = readServerWithCompanion();
 const CLIENT = read('web/src/lib/livingAgentClient.ts');
 const MOOD = read('web/src/components/companion/MoodCompassModal.tsx');
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');

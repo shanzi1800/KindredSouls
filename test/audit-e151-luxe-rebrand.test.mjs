@@ -24,6 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -36,7 +37,7 @@ const SHEET_SRC = read('web/src/components/FamiliarChatSheet.tsx');
 const COMPASS_SRC = read('web/src/components/companion/MoodCompassModal.tsx');
 const PRIVACY_SRC = read('web/src/components/BirthPrivacyNote.tsx');
 const WEALTH_SRC = read('web/src/pages/WealthPage.tsx');
-const SERVER_SRC = read('server.js');
+const SERVER_SRC = readServerWithCompanion();
 const WEALTH_ENG_SRC = read('web/src/lib/astroWealthAdvisoryEngine.mjs');
 const WELLNESS_ENG_SRC = read('web/src/lib/astroSeasonalWellnessEngine.mjs');
 const loc = (l) => JSON.parse(read(`web/src/i18n/locales/${l}.json`));

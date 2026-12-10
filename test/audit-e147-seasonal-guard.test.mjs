@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -28,7 +29,7 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const SG = await import(join(ROOT, 'web/src/lib/astralSeasonalGuardEngine.mjs'));
 const CE = await import(join(ROOT, 'web/src/lib/soulChronicleEntitlement.mjs'));
 
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const CARD = read('web/src/components/SoulChronicleCard.tsx');
 const PKG = JSON.parse(read('package.json'));
 const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
@@ -240,7 +241,7 @@ test('E147-锁5d 组件蓄能态：置灰禁用防空壳导出（SoulChronicleCa
 
 test('E147-锁6 server 五挂＋emitDelta 四层清洗链＋done 帧随行＋懒回填 PATCH', () => {
   assert.ok(SERVER.includes('_e147GuardCore'), '挂1：模块缓存');
-  assert.ok(SERVER.includes("await import('./web/src/lib/astralSeasonalGuardEngine.mjs')"), '纯核动态 import');
+  assert.ok(SERVER.includes("await import('../web/src/lib/astralSeasonalGuardEngine.mjs')"), '纯核动态 import');
   assert.ok(SERVER.includes('const _e147Guard = await _e147GuardCore()'), '挂2：路由加载');
   assert.ok(SERVER.includes('resolveCurrentClimate'), '挂3：路由级四级顺位气候解析');
   assert.ok(SERVER.includes('_e146GeoFeed || geoZone || null'), 'E146 季节真值喂料接线（south ⇒ AU 镜像）');

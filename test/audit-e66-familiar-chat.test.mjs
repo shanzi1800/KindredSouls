@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -58,7 +59,7 @@ test('E66 A2 占位符契约（E111-刀二重订＋E145-刀一）：chatHello/ch
 });
 
 test('E66 B1 后端端点骨架：/api/familiar/chat + Gemini 流式主通道 + DeepSeek 降级', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   assert.ok(s.includes("'/api/familiar/chat'") || s.includes('"/api/familiar/chat"'), '缺 /api/familiar/chat 端点');
   assert.ok(s.includes('streamFamiliarChatGemini'), '缺 Gemini 流式函数');
   assert.ok(s.includes('streamGenerateContent?alt=sse'), '缺 Gemini alt=sse 流式调用');
@@ -91,7 +92,7 @@ test('E66 B1 后端端点骨架：/api/familiar/chat + Gemini 流式主通道 + 
 });
 
 test('E66 B2 三层 System Prompt 动态装配（人设 / 本命底牌 / 今日运势）', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   assert.ok(s.includes('FAMILIAR_CHAT_PERSONA'), '缺灵魂兽人设层');
   assert.ok(s.includes('Milo') && s.includes('Sophia'), '人设层缺双 IP');
   assert.ok(s.includes('buildFamiliarChatSystemPrompt'), '缺 prompt 装配函数');
@@ -102,7 +103,7 @@ test('E66 B2 三层 System Prompt 动态装配（人设 / 本命底牌 / 今日�
 });
 
 test('E66 B3 门控 fail-closed + 算力防盗刷（401/402 先于 SSE header；日上限；断连 abort）', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   const seg = s.slice(s.indexOf('resolveFamiliarChatAuth'));
   assert.ok(seg.includes('NO_TOKEN') && seg.includes('NO_ENTITLEMENT'), '缺门控失败码');
   assert.ok(seg.includes('httpStatus: 401') && seg.includes('httpStatus: 402'), '缺 401/402 分级');
@@ -162,7 +163,7 @@ test('E66 C1 前端抽屉舱：CTA 衔接 + 90ms 节流 + 语音槽位 + 零路�
 });
 
 test('E69 截断修复：finishReason 留痕 + 断点续写 + 句子完整性守卫', () => {
-  const s = read('server.js');
+  const s = readServerWithCompanion();
   // ① finishReason 追踪：非 STOP 收流必须留痕（SAFETY/RECITATION 砍半截正文）
   assert.ok(s.includes('lastFinish'), '流式解析未追踪 finishReason');
   assert.ok(s.includes("finishReason=${lastFinish}"), '非 STOP finishReason 缺日志留痕');

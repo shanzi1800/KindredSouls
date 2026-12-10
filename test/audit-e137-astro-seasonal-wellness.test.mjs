@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -110,7 +111,7 @@ test('E137-03 零商业污染：全模板＋供应槽零货币符号零促销词
 
 /* ═══ E137-04 /go/rx-* 路由畅通（军令断言 4——源码级＋白名单完备）═══ */
 test('E137-04 /go/rx-* 路由：遍历全部 redirectSlug 白名单可解析，302 落地零死链', () => {
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   assert.ok(server.includes("app.get('/go/:remedyId'"), '/go/:remedyId 路由须在位');
   const route = server.slice(server.indexOf("app.get('/go/:remedyId'"), server.indexOf("app.get('/go/:remedyId'") + 1200);
   assert.ok(route.includes('WELLNESS_SUPPLY_SLOTS'), '路由白名单唯一真源须为引擎 WELLNESS_SUPPLY_SLOTS');
@@ -132,7 +133,7 @@ test('E137-04 /go/rx-* 路由：遍历全部 redirectSlug 白名单可解析，3
 
 /* ═══ E137-05 prompt 注入链＋零商业话术（军令断言 3 后半）═══ */
 test('E137-05 prompt 注入链：触发检测→引擎→[ASTRO_SEASONAL_WELLNESS_RX] 块＋meta 帧投影', () => {
-  const server = read('server.js');
+  const server = readServerWithCompanion();
   // 触发链三件：detectWellnessTrigger（末条 user）＋deriveDominantElement（natal）＋engine resolve
   assert.ok(server.includes('detectWellnessTrigger(_e137LastUser.content)'), '末条 user 触发检测在位');
   assert.ok(server.includes('_e137Eng.deriveDominantElement(_e137Signs)'), '本命元素众数推导在位');

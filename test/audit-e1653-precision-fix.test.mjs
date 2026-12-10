@@ -4,10 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const count = (s, sub) => s.split(sub).length - 1;
 const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
 const HAN = /[\u4e00-\u9fff]/;
@@ -137,7 +138,7 @@ test('E1653-4 提示词（纯核）：显式城市行六语＋零代理反问；
 });
 
 test('E1653-5 服务端接线：显式城市最高优先（不查 IP/不落档/不消耗首答核对）＋出行仅凭 IP 硬闸门（缺透明提示弃流重试一次）＋零 DDL', () => {
-  assert.ok(SERVER.includes("await import('./web/src/lib/e1653GeoFix.mjs')"), 'E165.3 纯核加载');
+  assert.ok(SERVER.includes("await import('../web/src/lib/e1653GeoFix.mjs')"), 'E165.3 纯核加载');
   assert.ok(SERVER.includes('hot: _e1651HotMod || await _e1651Hot(), g3: _e1653GeoMod };'), '感知核携带 g3');
   // 同步段：问句点名的城市不写成临时停留
   assert.ok(SERVER.includes('let stmt = g1.e1641ClassifyStatement(lastUserText, lang);') && SERVER.includes('if (core.g3.e1653ExplicitCityName(lastUserText, lang)) stmt = null;'), '裸 city 命中且属问句点名 ⇒ 不落档');

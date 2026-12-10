@@ -34,6 +34,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -137,13 +138,13 @@ test('E126-05 浏览器兜底：resolveBrowserGeoZone 恒 ∈ 白名单 ∪ {nul
 
 /* ═══════════ E126-06 server 接线锚 ═══════════ */
 test('E126-06 server 接线锚：标头提取＋时区随行＋geoZone 入参＋geo 覆盖块注入', () => {
-  const src = read('server.js');
+  const src = readServerWithCompanion();
   // P2a/P2b 双源提取
   assert.ok(src.includes("h['cf-ipcountry']"), 'cf-ipcountry 标头提取缺失');
   assert.ok(src.includes('x-geo-country'), 'x-geo-country 备用标头缺失');
   assert.ok(src.includes('typeof body.timezone === \'string\''), 'body.timezone 随行读取缺失');
   // 单源映射（动态 import 缓存）
-  assert.ok(src.includes("await import('./web/src/lib/geoLocaleResolver.mjs')"), 'geoLocaleResolver 单源动态 import 缺失');
+  assert.ok(src.includes("await import('../web/src/lib/geoLocaleResolver.mjs')"), 'geoLocaleResolver 单源动态 import 缺失');
   // geoZone 入参贯通
   assert.ok(src.includes('const geoZone = await _e126ResolveGeoZone(req, body)'), 'endpoint geoZone 求值缺失');
   assert.ok(/function buildFamiliarChatSystemPrompt\(\{[^}]*geoZone\b/.test(src), 'prompt 装配函数 geoZone 入参缺失');
@@ -156,7 +157,7 @@ test('E126-06 server 接线锚：标头提取＋时区随行＋geoZone 入参＋
 
 /* ═══════════ E126-07 六区 geo 覆盖块实体清单 ═══════════ */
 test('E126-07 六区 geo 块：军令钦定实体＋语言不变铁律＋优先级覆盖声明', () => {
-  const src = read('server.js');
+  const src = readServerWithCompanion();
   const ctxStart = src.indexOf('const LIFESTYLE_GEO_CONTEXT = {');
   const ctxEnd = src.indexOf('const lifestyleBlock', ctxStart);
   assert.ok(ctxStart > 0 && ctxEnd > ctxStart, 'LIFESTYLE_GEO_CONTEXT 块缺失');

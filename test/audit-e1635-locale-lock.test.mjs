@@ -16,10 +16,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const APP = read('web/src/App.tsx');
 const CSS = read('web/src/App.css');
 const HOME = read('web/src/components/FamiliarHomeCard.tsx');
@@ -197,7 +198,7 @@ test('E163.5-10 刀一：灵宠付费硬门禁 —— 封 sandbox_green / famili
   assert.equal(fn.includes("'familiar_proof'"), false, '本地灵宠档放行绿道已封');
   assert.ok(fn.includes("if (!token) {") && fn.includes("return { ok: false, httpStatus: 403, reason: 'NO_TOKEN' };"), '无 token ⇒ 403');
   assert.ok(fn.includes("return { ok: false, httpStatus: 403, reason: 'NO_ENTITLEMENT'"), '未付费 ⇒ 403');
-  const route = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat', async (req, res) => {"), SERVER.indexOf("app.post('/api/familiar/chat', async (req, res) => {") + 6000);
+  const route = SERVER.slice(SERVER.indexOf("async function familiarChatHandler(req, res) {"), SERVER.indexOf("async function familiarChatHandler(req, res) {") + 6000);
   assert.ok(route.includes('const auth = await resolveFamiliarChatAuth(req, body);'), 'chat 路由消费鉴权');
   assert.ok(SERVER.includes("code: 'E1635_PAID_REQUIRED'"), '403 专用错误码');
   // 认领与附属端点四路由均挂门禁

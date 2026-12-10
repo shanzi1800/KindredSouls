@@ -15,10 +15,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readServerWithCompanion } from './tools/companion_src.mjs'; // 🧠 E166.2 后继化：灵宠段已纯搬家至 companion/（源码文本断言改读拼合视图，断言未动）
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const SERVER = read('server.js');
+const SERVER = readServerWithCompanion();
 const SHEET = read('web/src/components/FamiliarChatSheet.tsx');
 const CSS = read('web/src/App.css');
 const APP = read('web/src/App.tsx');
@@ -433,7 +434,7 @@ test('E165-15 六语字典逐字（军令钦定三键）：六语 locales famili
 test('E165-16 服务端接线：仪式判定＋探针零模型帧直回＋回礼幂等锁＋心愿封存＋五处流调用共用 _e165System；零新端点、零 DDL、PAYMENT_MODE 不碰', () => {
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
   const ep = SERVER.slice(i, i + 60000);
-  assert.ok(SERVER.includes("_e165Mod = await import('./web/src/lib/e165RitualCalendar.mjs')"), '纯核加载');
+  assert.ok(SERVER.includes("_e165Mod = await import('../web/src/lib/e165RitualCalendar.mjs')"), '纯核加载');
   assert.ok(ep.includes('_e165Ritual = _e165.e165ResolveRitual({'), '路由内仪式判定');
   assert.ok(ep.includes("const _e165IsProbe = body.ritualProbe === true;"), '探针标记');
   assert.ok(ep.includes("if (_e165IsProbe && (!_e165Ritual || _e165Seen)) {") && ep.includes("model: 'ritual-probe', ritual: null"), '无仪式/已绽放 ⇒ 零模型帧直回');
@@ -679,7 +680,7 @@ test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；�
   assert.ok(segs[segs.length - 1].includes('python'), 'python 恒链尾');
   assert.equal(segs.filter((s) => !/python/.test(s)).length, 133, 'node-only 133');
   // 封存守卫：下一役标识 e166/E166 落盘前不得出现
-  for (const bad of ['e166', 'E166']) {
+  for (const bad of ['e167', 'E167']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e167
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }
