@@ -173,10 +173,12 @@ export function buildWeatherBlock(lang, ctx) {
   const lines = [T.head];
   if (city) lines.push(c.source === 'explicit' ? T.cityExplicit(city) : (c.source === 'ip' ? T.cityIp(city) : (c.source === 'stay' ? T.cityStay(city) : T.cityUser(city)))); // 🩹 E165.3：显式点名城市
   else lines.push(T.noCity);
-  if (c.localHM) lines.push(T.time(c.localHM));
+  // 🆕 E167：目的地目标日预报（出行时间 × 目的地已锁定）⇒ 日期化预报摘要顶替「此刻实时天气」行，「现在几点」行一并省去
+  const _fc = typeof c.forecastSummary === 'string' && c.forecastSummary.trim() ? c.forecastSummary.trim() : '';
+  if (c.localHM && !_fc) lines.push(T.time(c.localHM));
   if (city) {
     if (w) {
-      lines.push(T.wx(e164WeatherSummary(w, lang)));
+      lines.push(_fc || T.wx(e164WeatherSummary(w, lang)));
       const _rs = (Array.isArray(c.recentStyle) ? c.recentStyle : []).length > 0;
     const _re = E164_STYLE_RE[e164Locale(lang)] || E164_STYLE_RE.en;
     // 🩹 E165.2：近 3 轮已提过穿搭 ⇒ 关怀提示里剔除穿衣类条目（提示词自身不再诱导复读）
@@ -186,6 +188,7 @@ export function buildWeatherBlock(lang, ctx) {
       lines.push(T.noWx);
     }
     lines.push(T.rule);
+    if (_fc && typeof c.forecastLine === 'string' && c.forecastLine.trim()) lines.push(c.forecastLine.trim()); // 🆕 E167：目标日作答铁令
     lines.push(T.human); // 🩹 E165.2：活人腔（禁气象台术语／禁管家式赔罪）
     const recent = Array.isArray(c.recentStyle) ? c.recentStyle.filter((x) => typeof x === 'string' && x).slice(0, 3) : [];
     lines.push(recent.length ? T.noRepeat(recent.join('；')) : T.fresh); // 🩹 E165.2：近 3 轮提过穿搭/配色 ⇒ 本轮禁重复

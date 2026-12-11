@@ -192,6 +192,9 @@ async function sandboxResetFamiliarHandler(req, res) {
   try {
     const who = await _sandboxResolveUser(req);
     if (who.error) return res.status(who.error).json({ error: who.message });
+    const SB_URL = process.env.SUPABASE_URL; // 🩹 E167 挂账清零：E49 起漏声明 ⇒ 已登录调用恒 500 reset failed
+    const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+    if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'Supabase env missing' });
     const del = await safeFetch(`${SB_URL}/rest/v1/familiar_profiles?user_id=eq.${encodeURIComponent(who.userId)}`, {
       method: 'DELETE',
       headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Prefer: 'return=representation' },

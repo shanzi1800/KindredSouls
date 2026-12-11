@@ -1,0 +1,577 @@
+/**
+ * ╔════════════════════════════════════════════════════════════════════════════════════╗
+ * ║  audit-e167-conversation-polish —— E167 对话首字提速 × 灵宠四项睿智精修 × 密函人称分层 ║
+ * ║  主公军令 2026-12-11（与现有段同段入链：e165 段尾，全链 134 段不变）                          ║
+ * ╚════════════════════════════════════════════════════════════════════════════════════╝
+ *  刀一 首字提速：非天气/非出行轮气象只读内存缓存（行为级：网络永不返回也必须毫秒级解析完）；
+ *        感知 Promise.all 并行；SSE 建流头齐备（X-Accel-Buffering:no / no-cache, no-transform / X-No-Compression）＋零 compression 中间件。
+ *  刀二 目的地目标日预报：周末/周六/明天 × 目的地 ⇒ 目的地该日 daily 预报（禁出发地实时天气）；「周末」未点明星期 ⇒ 周六＋周日。
+ *  刀三 补剂/晚间饮品服用时间：助眠类恒睡前 1.5–2 小时；养生引擎六语文案同步。
+ *  刀四 牌叙事分层：报告底牌 × 流日牌双层；胶囊首句锚定当日日期与流日牌；开场白六语改「上次那份报告留下的底牌」。
+ *  刀五 zh 英文漏词封杀：系统指令＋流中检测＋终帧净化。
+ *  刀六 密函画布人称分层：上半区「灵宠寄语」／下半区细金引文框「可直接发送给对方的破冰私信」；中文态副标题零 TEMPERANCE ALIGNMENT。
+ *  刀七 挂账清零：geoChanged 自动解绑（行为级）／sandbox reset-familiar 补 SB_URL/SB_KEY／RAILWAY_DEPLOY.md 退役。
+ *  🔴 纪律：零 DDL、零网络、零本机大模型；纯核＋VM 抽函数＋Mock Canvas；本文件不启任何服务。
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import * as E167 from '../web/src/lib/e167ConversationPolish.mjs';
+import { getAmuletTemplate } from '../web/src/lib/amuletTemplates.mjs';
+import * as REN from '../web/src/lib/amuletCanvasRenderer.mjs';
+import { e164FetchDailyForecast, e164WeatherGridKey } from '../web/src/lib/e164WeatherSense.mjs';
+import { buildWeatherBlock } from '../web/src/lib/e164WeatherPrompt.mjs';
+import { RX_RITUAL_GUIDES } from '../web/src/lib/astroSeasonalWellnessEngine.mjs';
+import { readServerWithCompanion } from './tools/companion_src.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const count = (s, needle) => s.split(needle).length - 1;
+const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
+const FRI = '2026-12-11'; // 固定「今天」＝周五（断言可复现）
+
+const SERVER = readServerWithCompanion();
+const ROUTES = read('companion/routes.mjs');
+const SENSE_SRC = read('companion/senseMemory.mjs');
+const CHECKOUT = read('billing/checkout.mjs');
+
+/** 花括号配平抽取（e109/e110 同法） */
+function sliceBraced(src, marker, skipParams = false) {
+  const i = src.indexOf(marker);
+  assert.ok(i !== -1, `源码段缺失：${marker}`);
+  const scanFrom = skipParams ? src.indexOf(')', i) : i;
+  let depth = 0, started = false, end = -1;
+  for (let j = src.indexOf('{', scanFrom); j < src.length; j += 1) {
+    if (src[j] === '{') { depth += 1; started = true; }
+    else if (src[j] === '}') { depth -= 1; if (started && depth === 0) { end = j; break; } }
+  }
+  assert.ok(end !== -1, `花括号配平失败：${marker}`);
+  let e = end + 1;
+  while (src[e] === ')' || src[e] === ';') e += 1;
+  return src.slice(i, e);
+}
+
+/* ═══════════════ 刀一 · 1a 气象按需 ═══════════════ */
+
+test('E167-1a 气象按需判定：天气/气温/穿衣/出行问句才等网络；寒暄/情绪/报告追问一律不等（六语）', () => {
+  const yes = [
+    ['今晚冷吗', 'zh'], ['周末去安吉穿什么', 'zh'], ['杭州多少度', 'zh'], ['周六去莫干山露营要穿什么衣服', 'zh'],
+    ["what's the weather tomorrow", 'en'], ['What should I wear hiking', 'en'],
+    ["Quel temps fera-t-il demain ?", 'fr'], ['¿Qué me pongo para viajar a Anji?', 'es'],
+    ['พรุ่งนี้อากาศเป็นอย่างไร', 'th'], ['Ngày mai thời tiết thế nào', 'vi'],
+  ];
+  const no = [
+    ['最近好吗', 'zh'], ['我今天心情不太好', 'zh'], ['帮我看看上次那份报告', 'zh'], ['南非醉茄什么时候吃', 'zh'], ['🔮 今日坐标与心境校准', 'zh'],
+    ['How are you today', 'en'], ['Tell me about my report', 'en'], ['Je me sens un peu bas', 'fr'],
+    ['最近怎么样？', 'zh'], ['', 'zh'], ['x'.repeat(700), 'zh'],
+  ];
+  for (const [t, l] of yes) assert.equal(E167.e167WeatherNeeded(t, l), true, `须等网络：${l} ${t}`);
+  for (const [t, l] of no) assert.equal(E167.e167WeatherNeeded(t, l), false, `不得等网络：${l} ${t}`);
+});
+
+/* ═══════════════ 刀一 · 1b 感知网络段行为级（VM 抽函数） ═══════════════ */
+
+/** 感知网络段搬运：闭包依赖以参数注入（真实常量值无关行为；cache 由用例给） */
+function buildSense({ cache = null, broken = false, patches = null, logs = [] } = {}) {
+  let src = sliceBraced(SENSE_SRC, 'async function _e164ResolveSense(');
+  if (broken) {
+    // 反证：删掉 E167 补的声明 ⇒ 复现挂账缺陷（严格模式下跨函数引用 ⇒ ReferenceError ⇒ 整段 catch 返回 null）
+    assert.ok(src.includes('let geoChanged = false;'), '缺 geoChanged 声明');
+    src = src.replace('let geoChanged = false;', '');
+  }
+  const patch = patches ? (uid, p) => { patches.push([uid, p]); return Promise.resolve(true); } : () => Promise.resolve(true);
+  const factory = new Function(
+    'E164_SENSE_CACHE', 'E164_NET_TIMEOUT_MS', 'E164_IP_CONFIRMED', 'E165_COUNTRY_NAMES', 'patchWealthPlans', 'setImmediate', 'console',
+    `'use strict'; // 与 ESM 模块同口径（严格模式下跨函数引用未声明变量才会 ReferenceError）\nconst E167_WARMED = new Map();\n${sliceBraced(SENSE_SRC, 'function _e143ClientIpOf(')}\n${sliceBraced(SENSE_SRC, 'function e167WarmWeather(')}\n${src}\nreturn _e164ResolveSense;`,
+  );
+  const quiet = { log: (m) => logs.push(String(m)), warn() {} };
+  return factory(cache, 2500, new Set(), {}, patch, setImmediate, process.env.E167_DBG ? console : quiet);
+}
+
+/** 永不返回的 Promise（模拟 Open-Meteo 挂死）＋调用计数 */
+function neverNet() {
+  const calls = { geocode: [], weather: [], daily: [] };
+  const never = () => new Promise(() => {});
+  return {
+    calls,
+    weather: {
+      e164ResolveGeo: async () => ({ city: '杭州', lat: 30.27, lon: 120.15 }),
+      e164GeocodeCity: (c) => { calls.geocode.push(c); return never(); },
+      e164FetchWeather: (la, lo) => { calls.weather.push([la, lo]); return never(); },
+    },
+  };
+}
+
+const HOME_PRE = { stated: null, eff: { city: '杭州', tier: 'home', branch: 'A' }, geo: { home_city: '杭州' } };
+const CORE_BASE = { hot: { e1651LookupCity: () => null }, g3: null, g1: { e1641EffectiveCity: () => ({ city: '杭州', tier: 'home', branch: 'A' }), e1641GeoPayload: (g) => g } };
+
+test('E167-1b 非天气轮：气象与地名词典只读内存缓存——网络永不返回也必须在 100ms 内解析完（缺缓存 ⇒ 跳过＋后台补齐）', async () => {
+  const logs = [];
+  const sense = buildSense({ cache: null, logs });
+  const net = neverNet();
+  const homeHit = { lat: 30.27, lon: 120.15, name: '杭州', zh: '杭州' }; // 常驻城命中重点城市静态表 ⇒ 有坐标（生产主路径）
+  const t0 = Date.now();
+  const out = await sense({ ...CORE_BASE, hot: { e1651LookupCity: () => homeHit }, e167: E167, weather: net.weather }, {}, null, '最近好吗', 'zh', false, [], HOME_PRE, {});
+  const ms = Date.now() - t0;
+  assert.ok(ms < 100, `非天气轮被网络阻塞 ${ms}ms`);
+  assert.ok(out, '非天气轮须正常返回感知对象');
+  assert.equal(out.weather, null, '缺缓存 ⇒ 不带天气（跳过）');
+  assert.equal(out.city, '杭州', '城市名沿用已知标签');
+  assert.equal(net.calls.geocode.length, 0, '非天气轮不得调用地名词典网络段');
+  assert.equal(net.calls.weather.length, 1, '缺缓存 ⇒ 后台静默补齐恰好发起 1 次（不等待）');
+  assert.ok(logs.some((l) => l.includes('wx=cache-only')), '日志须标注 wx=cache-only');
+  // 核缺席 ⇒ 维持原行为（零破坏）：气象走网络等待
+  const sense2 = buildSense({ cache: null });
+  const calls2 = { geocode: 0, weather: 0 };
+  const net2 = { calls: calls2, weather: {
+    e164ResolveGeo: async () => null,
+    e164GeocodeCity: async () => { calls2.geocode += 1; return { name: '杭州', zh: '杭州', lat: 30.27, lon: 120.15 }; },
+    e164FetchWeather: async () => { calls2.weather += 1; return { kind: 'clear' }; },
+  } };
+  // 非重点城市（静态表未命中）⇒ 原行为须先等地名词典拿坐标、再等气象
+  const out2 = await sense2({ ...CORE_BASE, e167: null, weather: net2.weather }, {}, null, '最近好吗', 'zh', false, [], HOME_PRE, {});
+  assert.equal(out2.weather.kind, 'clear', '核缺席 ⇒ 原行为（照常等网络）');
+  assert.equal(calls2.geocode, 1, '核缺席 ⇒ 原行为（地名词典照常网络）');
+  assert.equal(calls2.weather, 1, '核缺席 ⇒ 原行为（气象照常网络，恰好 1 次）');
+});
+
+test('E167-1c 非天气轮有缓存：天气与地名直接取内存缓存，零网络调用', async () => {
+  const cachedWx = { kind: 'clear', temp: 18 };
+  const gc = { name: '杭州', zh: '杭州', lat: 30.27, lon: 120.15, timezone: 'Asia/Shanghai', countryCode: 'CN' };
+  const store = new Map([
+    [`gc:zh:杭州`, gc],
+    [`wx:${e164WeatherGridKey(gc.lat, gc.lon)}`, cachedWx],
+  ]);
+  const cache = { get: (k) => store.get(k), set: () => {} };
+  const sense = buildSense({ cache });
+  const net = neverNet();
+  const patched = [];
+  const out = await sense({ ...CORE_BASE, e167: E167, weather: net.weather }, {}, { userId: 'u1' }, '今天有点累', 'zh', false, [], HOME_PRE, {});
+  assert.equal(out.weather, cachedWx, '有缓存 ⇒ 带上缓存天气（同一对象，零网络）');
+  assert.equal(net.calls.geocode.length, 0, '地名只读缓存');
+  assert.equal(net.calls.weather.length, 0, '有缓存 ⇒ 连后台补齐都不发起');
+});
+
+test('E167-1d 天气轮：照常等网络（不因提速而丢天气真值）', async () => {
+  const wx = { kind: 'rain', temp: 8 };
+  const calls = { weather: 0 };
+  const weather = {
+    e164ResolveGeo: async () => null,
+    e164GeocodeCity: async (c) => ({ name: c, zh: c, lat: 30.27, lon: 120.15 }),
+    e164FetchWeather: async () => { calls.weather += 1; return wx; },
+  };
+  const sense = buildSense({ cache: null });
+  const out = await sense({ ...CORE_BASE, e167: E167, weather }, {}, null, '今晚冷吗', 'zh', false, [], HOME_PRE, {});
+  assert.equal(out.weather, wx, '天气轮须拿到天气真值');
+  assert.equal(calls.weather, 1, '天气轮网络抓取恰好 1 次（不重复）');
+});
+
+/* ═══════════════ 刀七 · geoChanged 挂账（行为级） ═══════════════ */
+
+const STAY_PRE = { stated: null, eff: { city: '上海', tier: 'stay', branch: 'A' }, geo: { home_city: '杭州', stay: { city: '上海', updated_at: Date.now() - 86400000 * 3, meta: {} } } };
+function unbindCore(e167) {
+  return {
+    ...CORE_BASE, e167,
+    g1: {
+      e1641ClearStay: (g) => ({ geo: { ...g, stay: null } }),
+      e1641EffectiveCity: (g) => ({ city: g.stay ? '上海' : '杭州', tier: g.stay ? 'stay' : 'home', branch: 'A' }),
+      e1641GeoPayload: (g) => ({ home_city: g.home_city, stay: g.stay }),
+    },
+    hot: { e1651LookupCity: () => null, e1651SameCity: (a, b) => a === b },
+    weather: { ...neverNet().weather, e164ResolveGeo: async () => ({ city: '杭州', lat: 30.27, lon: 120.15 }) },
+  };
+}
+
+test('E167-7a 「IP 回常驻城自动解绑」不再抛 ReferenceError：stay 清空、落档、日志 stay-unbound=1（修前同载荷恒返回 null）', async () => {
+  // 修前（删掉 E167 补的声明 ⇒ 复现挂账）：整段 catch ⇒ null（主人本轮感知整体丢失）
+  const broken = buildSense({ broken: true });
+  assert.equal(await broken(unbindCore(E167), {}, { userId: 'u1' }, '最近好吗', 'zh', false, [], STAY_PRE, {}), null, '修前须复现缺陷（反证）');
+
+  const patches = [];
+  const logs = [];
+  const out = await buildSense({ patches, logs })(unbindCore(E167), {}, { userId: 'u1' }, '最近好吗', 'zh', false, [], STAY_PRE, {});
+  assert.ok(out, '修后须正常返回（不再整段吞掉）');
+  assert.equal(out.geo.stay, null, 'IP 已回常驻城 ⇒ active_stay 清空');
+  assert.equal(out.source, 'home', '切回常驻城');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(patches.length, 1, '解绑须落档 1 次');
+  assert.equal(patches[0][0], 'u1');
+  assert.equal(patches[0][1].companion_geo.stay, null, '落档载荷 stay 已清空');
+  assert.ok(logs.some((l) => l.includes('stay-unbound=1')), '日志须含 stay-unbound=1');
+  // 声明确在函数内（挂账根因＝引用的是另一函数内的变量）
+  const src = sliceBraced(SENSE_SRC, 'async function _e164ResolveSense(');
+  assert.ok(src.includes('let geoChanged = false;') && src.includes('geoChanged = true;') && src.includes('stay-unbound=1'));
+});
+
+/* ═══════════════ 刀一 · 1e 感知并行 ＋ SSE 头 ═══════════════ */
+
+test('E167-1e 感知 Promise.all 并行：geoZone／living／养生引擎／财富引擎先发起后 awaited，且均带 catch 兜底', () => {
+  const launches = [
+    "const _e167GeoZoneP = Promise.resolve().then(() => _e126ResolveGeoZone(req, body)).catch(() => null);",
+    "const _e167LivingP = (body.sessionOpen === true) ? Promise.resolve().then(() => _e129LivingContext(auth)).catch(() => null) : Promise.resolve(null);",
+    "const _e137EngP = Promise.resolve().then(() => _e137WellnessEngine()).catch(() => null);",
+    "const _e139EngP = Promise.resolve().then(() => _e139WealthEngine()).catch(() => null);",
+  ];
+  const awaits = [
+    'const geoZone = await _e167GeoZoneP;',
+    'const livingContext = (body.sessionOpen === true) ? await _e167LivingP : null;',
+    'const _e137Eng = await _e137EngP;',
+    'const _e139Eng = await _e139EngP;',
+  ];
+  launches.forEach((s, i) => assert.equal(count(ROUTES, s), 1, `并行发起恰好 1 处：${s.slice(0, 40)}`));
+  awaits.forEach((s, i) => assert.equal(count(ROUTES, s), 1, `await 恰好 1 处：${s.slice(0, 40)}`));
+  const lastLaunch = ROUTES.indexOf(launches[3]);
+  const firstAwait = ROUTES.indexOf(awaits[0]);
+  assert.ok(lastLaunch < firstAwait, '四个 Promise 须全部先发起、再逐个 await');
+  // 旧串行字面量退役（串行 await 是首字等待的直接来源）
+  assert.equal(ROUTES.includes('await _e126ResolveGeoZone(req, body)'), false, 'geoZone 不得再串行 await');
+  assert.equal(ROUTES.includes('? await _e129LivingContext(auth) :'), false, '生活语境不得再串行 await');
+  // 感知第 9 参：上文用户消息 ＋ 客户端当地日期（目的地/时间上下文锁定用）
+  assert.ok(ROUTES.includes('historyTexts: _e167HistUser, clientDate: _e167ClientDate'), '感知须带上文用户消息与客户端日期');
+});
+
+test('E167-1f SSE 建流头齐备：X-Accel-Buffering:no ＋ no-cache, no-transform ＋ X-No-Compression（含仪式探针直回路径）；全仓零 compression 中间件', () => {
+  assert.ok(count(ROUTES, "res.setHeader('X-Accel-Buffering', 'no')") >= 4, 'routes 建流头 X-Accel-Buffering ≥4');
+  assert.ok(count(ROUTES, "res.setHeader('Cache-Control', 'no-cache, no-transform')") >= 4, 'routes 建流头 Cache-Control ≥4');
+  assert.ok(count(ROUTES, "res.setHeader('X-No-Compression', '1')") >= 4, 'routes 建流头 X-No-Compression ≥4（探针直回路径补齐）');
+  assert.ok(count(ROUTES, "res.setHeader('Connection', 'keep-alive')") >= 4, 'routes 建流头 Connection: keep-alive ≥4');
+  for (const f of ['server.js', 'companion/routes.mjs', 'web/vite.config.ts', 'web/astro.config.mjs']) {
+    if (!fs.existsSync(path.join(ROOT, f))) continue;
+    assert.equal(/compression\s*\(/.test(read(f)), false, `${f} 不得引入 compression 中间件`);
+  }
+});
+
+/* ═══════════════ 刀二 · 目的地目标日预报 ═══════════════ */
+
+test('E167-2a 出行目标日：周末/周六/明天 × 目的地 ⇒ 目的地该日（禁拿出发地实时天气）', () => {
+  const T = E167.e167TripTarget;
+  assert.deepEqual(T(['周末去安吉穿什么'], 'zh', FRI), { city: '安吉', dateISO: '2026-12-12', offset: 1, dateISO2: '2026-12-13', offset2: 2 }, '周五问「周末」⇒ 周六＋周日');
+  assert.deepEqual(T(['周六去莫干山露营要穿什么衣服'], 'zh', FRI), { city: '莫干山', dateISO: '2026-12-12', offset: 1 }, '周六 × 莫干山');
+  assert.deepEqual(T(['明天去北京出差穿什么'], 'zh', FRI), { city: '北京', dateISO: '2026-12-12', offset: 1 }, '明天 × 北京');
+  assert.deepEqual(T(['下周六去北京出差穿什么'], 'zh', FRI), { city: '北京', dateISO: '2026-12-19', offset: 8 }, '下周六 ≠ 最近周六');
+  assert.deepEqual(T(['大后天去安吉穿什么'], 'zh', FRI), { city: '安吉', dateISO: '2026-12-14', offset: 3 }, '大后天');
+  assert.deepEqual(T(['周末去安吉穿什么'], 'zh', '2026-12-12'), { city: '安吉', dateISO: '2026-12-13', offset: 1 }, '周六问周末 ⇒ 只剩周日');
+  assert.equal(T(['周末去安吉穿什么'], 'zh', '2026-12-13'), null, '周日问周末 ⇒ 无未来目标日');
+  assert.deepEqual(T(['What should I wear in Anji this weekend'], 'en', FRI), { city: 'Anji', dateISO: '2026-12-12', offset: 1, dateISO2: '2026-12-13', offset2: 2 }, 'en 周末两天');
+  assert.deepEqual(T(['What should I wear driving from Shanghai to Anji tomorrow'], 'en', FRI), { city: 'Anji', dateISO: '2026-12-12', offset: 1 }, 'en：目的地安吉，非出发地上海');
+  assert.equal(T(["Demain je vais à Paris, qu'est-ce que je porte ?"], 'fr', FRI).city, 'Paris', 'fr 穿衣问句');
+});
+
+test('E167-2b 不该触发的轮次：无时间／只有出发地／今天今晚／非天气轮／上文行程未在本轮点时间 ⇒ null（不拿实时天气冒充预报）', () => {
+  const T = E167.e167TripTarget;
+  assert.equal(T(['去安吉穿什么'], 'zh', FRI), null, '无目标日');
+  assert.equal(T(['今晚去安吉穿什么'], 'zh', FRI), null, '今晚＝实时');
+  assert.equal(T(['今天去安吉穿什么'], 'zh', FRI), null, '今天＝实时');
+  assert.equal(T(['安吉好玩吗'], 'zh', FRI), null, '非天气/穿搭问句');
+  assert.equal(T(['周六天气怎么样'], 'zh', FRI), null, '无目的地 ⇒ 维持原逻辑');
+  assert.equal(T(['周末从上海出发要注意什么'], 'zh', FRI), null, '只有出发地');
+  assert.equal(T(['周六去很远的地方穿什么'], 'zh', FRI), null, '泛指处所（很远的地方）不是目的地');
+  for (const q of ['周六去外面穿什么', '周六去附近玩穿什么', '周六去很远的地方穿什么']) assert.equal(T([q], 'zh', FRI), null, `泛指处所不是目的地：${q}`);
+  assert.equal(T(['那周六冷吗', '我下周六去北京出差'], 'zh', FRI).dateISO, '2026-12-19', '目的地来自上文＋本轮光杆星期 ⇒ 沿用上文行程日');
+  assert.equal(T(['那周六冷吗', '我下周六去北京出差'], 'zh', FRI).city, '北京', '目的地取自上文');
+  assert.equal(T(['冷吗', '下周六去北京出差'], 'zh', FRI), null, '目的地来自上文时，时间必须写在本轮');
+  assert.equal(T(['那周六冷吗', '北京真好，我喜欢北京'], 'zh', FRI), null, '上文无出行线索 ⇒ 不取');
+  assert.equal(T(['现在冷吗', '我下周六去北京出差'], 'zh', FRI), null, '本轮问的是现在 ⇒ 不翻旧行程');
+  assert.equal(T(['What is the weather like on Saturday'], 'en', FRI), null, 'en 无目的地');
+  assert.equal(T([], 'zh', FRI), null, '空输入');
+});
+
+test('E167-2c 目的地目标日日预报：Open-Meteo start_date=end_date=目标日，归一化 daily 字段；日期不符/坏形状 ⇒ null（零网络）', async () => {
+  const seen = [];
+  const fetchImpl = async (url) => { seen.push(String(url)); return { ok: true, json: async () => ({ daily: { time: ['2026-12-12'], weather_code: [61], temperature_2m_max: [14.04], temperature_2m_min: [4.06], precipitation_probability_max: [80] } }) }; };
+  const out = await e164FetchDailyForecast(30.63, 119.68, '2026-12-12', { fetchImpl });
+  assert.equal(out.daily, true);
+  assert.equal(out.dateISO, '2026-12-12');
+  assert.equal(out.kind, 'rain');
+  assert.equal(out.tmax, 14);
+  assert.equal(out.tmin, 4.1);
+  assert.equal(out.precipProb, 80);
+  assert.ok(seen[0].includes('start_date=2026-12-12') && seen[0].includes('end_date=2026-12-12'), '只取目标日');
+  assert.ok(seen[0].includes('daily=weather_code,temperature_2m_max,temperature_2m_min'), 'daily 预报字段');
+  const bad = await e164FetchDailyForecast(30.63, 119.68, '2026-12-12', { fetchImpl: async () => ({ ok: true, json: async () => ({ daily: { time: ['2026-12-11'] } }) }) });
+  assert.equal(bad, null, '返回日不符 ⇒ null');
+  assert.equal(await e164FetchDailyForecast(30.63, 119.68, 'bad', { fetchImpl }), null, '坏日期 ⇒ null（零网络）');
+});
+
+test('E167-2d 预报进提示词：日期化预报摘要顶替「此刻实时天气」行，并追加目标日作答铁令（六语）', () => {
+  const base = { city: '安吉', source: 'explicit', weather: { kind: 'rain', temp: 8 }, localHM: '21:05' };
+  const live = buildWeatherBlock('zh', base);
+  assert.ok(live.includes('实时天气：雨，当前 8℃') && live.includes('21:05'), '无预报 ⇒ 原样（实时天气＋当地时刻）');
+  const F = '12 月 12 日（周六）小雨，4~14℃，降水概率 80%';
+  const LINE = '- 出行目标日预报：测试铁令';
+  const fc = buildWeatherBlock('zh', { ...base, forecastSummary: F, forecastLine: LINE });
+  assert.ok(fc.includes(F), '预报摘要须进块');
+  assert.equal(fc.includes('实时天气：雨'), false, '有预报 ⇒ 顶替「实时天气」行');
+  assert.equal(fc.includes('21:05'), false, '有预报 ⇒ 省去「现在几点」行');
+  assert.equal(fc.split(LINE).length - 1, 1, '目标日作答铁令恰好 1 条');
+  const lines = fc.split('\n');
+  assert.ok(lines.indexOf(LINE) > lines.indexOf(F), '铁令在预报摘要之后');
+  for (const l of ['en', 'fr', 'es', 'th', 'vi']) {
+    const b = buildWeatherBlock(l, { ...base, forecastSummary: F, forecastLine: LINE });
+    assert.ok(b.includes(F) && b.includes(LINE), `${l} 预报块接线`);
+  }
+  // 路由接线：仅「目标日命中且拿到预报」时注入
+  assert.ok(ROUTES.includes('e167ForecastSummaries(lang, [{ dateISO: _e164Sense.forecast.dateISO, w: _e164Sense.weather }]'), '路由须把目标日预报摘要喂进气象块');
+  assert.ok(ROUTES.includes('e167ForecastLine(lang, { city: _e164Sense.city, dateISO: _e164Sense.forecast.dateISO, dateISO2: _e164Sense.forecast.dateISO2 })'), '路由须把目标日铁令喂进气象块（含周末第二天）');
+});
+
+test('E167-2e 六语预报摘要／日期标签／作答铁令：目的地×目标日写死，禁出发地实时天气、禁让主人自己查', () => {
+  const W = { kind: 'rain', tmin: 4.06, tmax: 14.04, precipProb: 80.4 };
+  assert.equal(E167.e167ForecastSummary({ ...W, kindLabel: '小雨' }, 'zh'), '小雨，4.1~14℃，降水概率 80%');
+  assert.equal(E167.e167ForecastSummary(W, 'zh'), '雨，4.1~14℃，降水概率 80%', 'kindLabel 缺席 ⇒ 由 weather_code 归一化');
+  assert.equal(E167.e167ForecastSummary(W, 'en'), 'Rain, 4.1–14°C, 80% chance of rain');
+  assert.equal(E167.e167ForecastSummary({ kind: 'rain' }, 'zh'), '', '缺温度 ⇒ 空（不编数）');
+  assert.equal(E167.e167DateLabel('2026-12-12', 'zh'), '12 月 12 日（周六）');
+  assert.equal(E167.e167DateLabel('2026-12-12', 'en'), 'Sat Dec 12');
+  assert.equal(E167.e167ForecastSummaries('zh', [{ dateISO: '2026-12-12', w: { ...W, kindLabel: '小雨' } }, { dateISO: '2026-12-13', w: { ...W, kindLabel: '多云' } }]), '12 月 12 日（周六）小雨，4.1~14℃，降水概率 80%；12 月 13 日（周日）多云，4.1~14℃，降水概率 80%');
+  const zh = E167.e167ForecastLine('zh', { city: '安吉', dateISO: '2026-12-12' });
+  assert.ok(zh.includes('【安吉】') && zh.includes('12 月 12 日（周六）') && zh.includes('严禁拿出发地此刻的实时天气作答') && zh.includes('严禁让主人自己去查'));
+  assert.ok(E167.e167ForecastLine('zh', { city: '安吉', dateISO: '2026-12-12', dateISO2: '2026-12-13' }).includes('12 月 12 日（周六）–12 月 13 日（周日）'), '周末两天 ⇒ 日期区间');
+  for (const l of LANGS) {
+    const s = E167.e167ForecastLine(l, { city: 'Anji', dateISO: '2026-12-12' });
+    assert.ok(s.includes('Anji') && s.length > 60, `${l} 铁令须点名目的地`);
+    assert.equal(E167.e167ForecastLine(l, { city: '', dateISO: '2026-12-12' }), '', `${l} 无目的地 ⇒ 空`);
+  }
+});
+
+/* ═══════════════ 刀三 · 补剂/晚间饮品服用时间 ═══════════════ */
+
+const WINDOW_RE = { zh: /1\.5–2 小时/, en: /1\.5–2 hours/, fr: /1,5 à 2 heures/, es: /1,5 a 2 horas/, th: /1\.5–2 ชั่วโมง/, vi: /1,5–2 tiếng/ };
+test('E167-3a 助眠类补剂/晚间饮品：系统提示恒注入「睡前 1.5–2 小时」校准，养生引擎六语文案不再写「睡前 45 分钟」', () => {
+  assert.ok(PERSONA().includes("'9. 作息常识校准（E167 军令，违反即失败）"), '恒注入作息校准规则');
+  assert.ok(PERSONA().includes('睡前 1.5–2 小时（约 20:30–21:30'), '统一睡前 1.5–2 小时');
+  assert.ok(PERSONA().includes('严禁说「入睡前半小时」'), '封杀「入睡前半小时」');
+  for (const l of LANGS) {
+    const row = RX_RITUAL_GUIDES.elixir[l];
+    assert.ok(row, `elixir ${l} 指南缺席`);
+    assert.equal(/45\s*(?:分钟|minutes?|minutos|นาที|phút)/.test(row), false, `${l} 不得再写「睡前 45 分钟」`);
+    assert.ok(WINDOW_RE[l].test(row), `${l} 须写睡前 1.5–2 小时（实为 ${row.slice(0, 80)}）`);
+    assert.ok(/20:30|20 h 30|8:30/.test(row), `${l} 须给出约 20:30–21:30 时段`);
+  }
+});
+
+function PERSONA() { return read('companion/personaVoice.mjs'); }
+
+/* ═══════════════ 刀四 · 牌叙事分层 ═══════════════ */
+
+// 人设构造器 VM 搬运（e110 同法：四依赖常量＋E115 区＋整函数）
+const vmFactory = new Function(
+  `${sliceBraced(SERVER, 'const FAMILIAR_CHAT_PERSONA =')}\n${sliceBraced(SERVER, 'const FAMILIAR_PERSONA_LOCK =')}\n${sliceBraced(SERVER, 'const FAM_SIGN_ZH =')}\n${sliceBraced(SERVER, 'const FAM_LANG_NAME =')}\n${SERVER.slice(SERVER.indexOf('const E115_GENDER_MATRIX'), SERVER.indexOf('function _e115RetryHint'))}\n${sliceBraced(SERVER, 'function buildFamiliarChatSystemPrompt(', true)}\nreturn buildFamiliarChatSystemPrompt;`,
+);
+const buildPrompt = vmFactory();
+const EMPTY_NATAL = { sun: null, moon: null, asc: null, venus: null, mars: null, source: 'none' };
+const promptWith = (extra) => buildPrompt({ ip: 'Sophia', name: 'Sophia', lang: 'zh', mode: 'sweet', natal: EMPTY_NATAL, fortune: null, tarot: null, trine: null, ...extra });
+
+test('E167-4a 牌叙事分层：报告牌＝「上次那份报告留下的底层印记」长期底牌；流日牌＝每天重新起出；单牌口径零破坏', () => {
+  const both = promptWith({ tarot: { name: '恶魔', reversed: false }, dailyTarot: { name: '世界', reversed: false } });
+  assert.ok(both.includes('① 长期底牌「恶魔·正位」') && both.includes('上次那份报告留下的底层印记') && both.includes('不是今天抽的'), '底牌＝报告牌');
+  assert.ok(both.includes('② 今日流日牌「世界·正位」') && both.includes('每天重新起出'), '流日牌双层');
+  assert.equal(both.includes('今日牌「恶魔'), false, '严禁把底牌说成今日牌');
+  const single = promptWith({ tarot: { name: '恶魔', reversed: true } });
+  assert.ok(single.includes('【今日塔罗真值（服务端确定性核，可直接引用）】今日牌「恶魔·逆位」'), '无流日牌 ⇒ 维持原单层口径');
+  assert.equal(single.includes('牌面真值双层'), false);
+  assert.equal(promptWith({}).includes('本次未取得'), true, '无牌 ⇒ 不编造');
+  assert.ok(ROUTES.includes('tarot: _e109Tarot || truth.tarot, dailyTarot: _e109Tarot ? truth.tarot : null,'), '路由：有报告牌 ⇒ 流日牌并行传入');
+});
+
+test('E167-4b 「今日坐标与心境校准」胶囊：命中轮注入首句锚定块（当日日期＋流日牌），其余轮零注入', () => {
+  const PILL = '🔮 今日坐标与心境校准';
+  assert.equal(E167.e167IsDailyCalibration(PILL), true);
+  assert.equal(E167.e167IsDailyCalibration('今日坐标与心境校准'), true, '去 emoji 仍命中');
+  assert.equal(E167.e167IsDailyCalibration("🔮 Today's Coordinates & Mood"), true);
+  assert.equal(E167.e167IsDailyCalibration('今天心情不太好'), false);
+  assert.equal(E167.e167IsDailyCalibration(''), false);
+  const zh = E167.e167DailyCardBlock('zh', { dateISO: '2026-12-10', card: '世界', upright: true, baseCard: '恶魔', baseUpright: false });
+  assert.ok(zh.includes('今天（12 月 10 日）为你新起出的流日能量牌是《世界·正位》'), 'zh 首句锚定当日日期与流日牌');
+  assert.ok(zh.includes('长期底牌《恶魔·逆位》') && zh.includes('上次那份报告留下的底层印记'), '底牌另列、不混淆');
+  assert.equal(E167.e167DailyCardBlock('zh', {}), '', '缺牌 ⇒ 空（不编造）');
+  assert.equal(E167.e167DailyCardBlock('zh', { dateISO: '2026-12-10', card: '世界', upright: false }).includes('《世界·逆位》'), true, '逆位极性正确');
+  const REV = { en: 'The World reversed', fr: 'The World inversé', es: 'The World invertida', th: 'The Worldกลับด้าน', vi: 'The World ngược' };
+  for (const [l, rev] of Object.entries(REV)) {
+    const up = E167.e167DailyCardBlock(l, { dateISO: '2026-12-10', card: 'The World', upright: true });
+    assert.ok(up.length > 150, `${l} 锚定块`);
+    assert.equal(up.includes(rev), false, `${l} 正位不得带逆位`);
+    assert.equal(E167.e167DailyCardBlock(l, { dateISO: '2026-12-10', card: 'The World', upright: false }).includes(rev), true, `${l} 逆位极性`);
+  }
+  assert.ok(ROUTES.includes('e167IsDailyCalibration(_e164LastUserText)') && ROUTES.includes('e167DailyCardBlock(lang, {'), '路由：仅胶囊命中轮注入');
+});
+
+test('E167-4c 开场白六语：报告牌表述为「上次那份报告留下的底牌/底层印记」，不再称「今日牌/合盘」', () => {
+  for (const l of LANGS) {
+    const hello = JSON.parse(read(`web/src/i18n/locales/${l}.json`)).familiar.chatHello;
+    assert.ok(hello.includes('{{tarotCard}}'), `${l} 须保留牌名占位符`);
+    assert.equal(/合盘|compatib|synastrie|synastry/i.test(hello), false, `${l} 不得再称「合盘」`);
+    assert.equal(/今日牌|today's card|carte du jour/i.test(hello), false, `${l} 不得把报告牌说成今日牌`);
+    assert.ok(/底牌|底层印记|base card|imprint|carte de fond|l'empreinte|carta de fondo|la huella|ไพ่พื้น|ร่องรอย|lá bài nền|dấu ấn/i.test(hello), `${l} 须表述为上次报告留下的底牌`);
+  }
+});
+
+/* ═══════════════ 刀五 · zh 英文漏词 ═══════════════ */
+
+test('E167-5a zh 英文生活词漏出检测与净化：Outside/Weekend 被删，昵称/缩写/单字母/白名单/链接邮箱保留', () => {
+  const leak = (t, names, final) => E167.e167ZhLatinLeaks(t, names, final);
+  assert.deepEqual(leak('今天心情 Outside。', [], true), ['Outside']);
+  assert.deepEqual(leak('这个 Weekend 去 Outside 走走，记得带 T 恤和 iPhone，开 VPN。', [], true), ['Weekend', 'Outside']);
+  assert.deepEqual(leak('这个 Weekend 去 Outside 走走，记得带 T 恤和 iPhone，开 VPN，Alex 说 OK', ['Alex'], true), ['Weekend', 'Outside']);
+  assert.deepEqual(leak('Alex，今天 OK 的，带好 iPhone 和充电器，开 VPN，穿 T 恤，B 超也约了。', ['Alex'], true), [], '白名单/缩写/单字母/昵称放行');
+  assert.deepEqual(leak('详情见 https://kindredsouls.online/x?a=1 或给 me@test.com 发邮件。', [], true), [], '链接邮箱放行');
+  assert.deepEqual(leak('文件是 report-final.pdf 和 notes', [], true), ['report-final', 'notes'], '连字符词整体判漏；.pdf 不计入词');
+  assert.deepEqual(leak('数据 3D 打印 OK', [], true), [], '数字紧邻单字母/全大写缩写放行');
+  assert.deepEqual(leak('今天 really', [], false), [], '流式：末尾半截词不判');
+  assert.deepEqual(leak('', [], true), [], '空文本');
+  assert.deepEqual(leak('今天 really', [], true), ['really']);
+  const strip = E167.e167StripZhLatin('这个 Weekend 去 Outside 走走，记得带 T 恤。', []);
+  assert.deepEqual(strip.hits.sort(), ['Outside', 'Weekend']);
+  assert.equal(strip.text, '这个去走走，记得带 T 恤。');
+  assert.equal(E167.e167StripZhLatin('Outside Weekend', []).text, 'Outside Weekend', '全拉丁文本不清空（守卫不做全文替换）');
+  assert.deepEqual(E167.e167StripZhLatin('今天很好', []).hits, []);
+  assert.ok(E167.e167LatinRetryHint('zh').includes('夹杂了英文单词'), 'zh 纠偏句');
+  assert.equal(E167.e167LatinRetryHint('en'), '');
+  assert.equal(E167.e167LatinRetryHint('th'), '');
+});
+
+test('E167-5b zh 漏词三层防线接线：系统指令（规则 10）＋流中守卫接弃流重试＋终帧后置净化', () => {
+  const P = PERSONA();
+  assert.ok(P.includes("'10. 语种纯净："), '系统指令：规则 10');
+  assert.ok(P.includes('Outside、Weekend、Sorry、Okay、Babe'), '系统指令须点名产线漏词');
+  assert.ok(ROUTES.includes("const _e167Leak = (lang === 'zh'"), '流中守卫');
+  assert.ok(ROUTES.includes("_e167Leak.length ? 'e167-latin' : ''"), '漏词接入弃流重试链');
+  assert.ok(ROUTES.includes("_e163Kind === 'e167-latin' && _e164.e167 ? _e164.e167.e167LatinRetryHint(lang)"), '重试纠偏句走专用句');
+  assert.ok(ROUTES.includes('e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : [])'), '终帧后置净化');
+  const fin = ROUTES.slice(ROUTES.indexOf('e167StripZhLatin(_e163Healed.text'));
+  assert.ok(fin.indexOf('_e163Healed.changed = true') > 0, '净化有改动 ⇒ 触发 reset 帧重发');
+});
+
+/* ═══════════════ 刀六 · 密函画布人称分层 ═══════════════ */
+
+const TRUTH = read('web/src/i18n/metaphysicsTruthTable.ts');
+function uiTerm(key) {
+  const i = TRUTH.indexOf(`${key}: {`);
+  assert.ok(i > 0, `真值表缺 ${key}`);
+  const body = TRUTH.slice(i, TRUTH.indexOf('},', i));
+  const out = {};
+  for (const l of LANGS) {
+    const m = new RegExp(`${l}:\\s*'((?:[^'\\\\]|\\\\.)*)'`).exec(body);
+    assert.ok(m, `真值表 ${key} 缺 ${l}`);
+    out[l] = m[1].replace(/\\'/g, "'");
+  }
+  return out;
+}
+
+test('E167-6a 密函区标六语官方字典（钦定逐字）＋泰语长文案换行护栏', () => {
+  assert.deepEqual(uiTerm('moon_letter_guide_label'), {
+    zh: '灵宠寄语', en: "Companion's Note", fr: 'Mot de votre allié', es: 'Nota de tu aliado', th: 'ข้อความจากคู่หู', vi: 'Lời Nhắn Từ Linh Thú',
+  });
+  assert.deepEqual(uiTerm('moon_letter_send_label'), {
+    zh: '可直接发送给对方的破冰私信', en: 'Ready-to-Send Icebreaker', fr: 'Message prêt à envoyer', es: 'Mensaje listo para enviar', th: 'ข้อความพร้อมส่งเพื่อคลายใจ', vi: 'Lời Nhắn Phá Băng Gửi Đối Phương',
+  });
+  const SLOT = read('web/src/components/companion/AmuletScribeSlot.tsx');
+  assert.ok(SLOT.includes("getMetaphysicsTerm('ui', 'moon_letter_guide_label', moonLocale)") && SLOT.includes("getMetaphysicsTerm('ui', 'moon_letter_send_label', moonLocale)"), '组件按语种取两枚区标');
+  assert.ok(SLOT.includes('moonLayers: { guideLabel: moonGuide, sendLabel: moonSend }'), '区标传入渲染器');
+  const subEl = SLOT.slice(SLOT.indexOf('data-testid="amulet-slot-subtitle"'), SLOT.indexOf('data-testid="amulet-slot-subtitle"') + 320);
+  assert.ok(subEl.includes("overflowWrap: 'anywhere'"), '副标题 DOM 泰语长文案 overflow-wrap: anywhere');
+});
+
+test('E167-6b 密函副标题中文化：zh/th/vi 动态输出「牌名 · 牌位 · 编号」，零 TEMPERANCE ALIGNMENT；en/fr/es 原样', () => {
+  const zh = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'zh'), 'zh');
+  assert.equal(zh, '节制 · 正位 · NO. 14');
+  assert.equal(/TEMPERANCE|ALIGNMENT/i.test(zh), false, 'zh 副标题零英文牌名');
+  const th = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'th'), 'th');
+  assert.equal(th, 'คนโทเทน้ำ · ตั้งตรง · หมายเลข 14');
+  assert.equal(/TEMPERANCE/i.test(th), false);
+  const vi = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'vi'), 'vi');
+  assert.equal(vi, 'Tiết Độ · Xuôi · SỐ 14');
+  assert.equal(/TEMPERANCE/i.test(vi), false);
+  for (const l of ['en', 'fr', 'es']) {
+    assert.equal(REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', l), l), getAmuletTemplate('apology', l).subtitle, `${l} 原样返回`);
+  }
+  assert.equal(REN.composeMoonLetterSubtitle({ subtitle: 'X · Y' }, 'zh'), 'X · Y', '坏形状 ⇒ 原样返回');
+  assert.equal(REN.composeMoonLetterSubtitle(null, 'zh'), '');
+});
+
+/** Mock Canvas：记录 fillText（文本＋Y）/ strokeRect / measureText（按字号实测：CJK/泰文＝字号，拉丁＝0.55 字号） */
+function mockCanvas() {
+  const rec = { texts: [], boxes: [] };
+  const ctx = {
+    font: '10px x',
+    fillText: (t, x, y) => { rec.texts.push({ t: String(t), x, y }); },
+    measureText: (t) => {
+      const size = Number(parseFloat(ctx.font)) || 10;
+      // 泰文组合符（元音上/下、声调符）零步进，与浏览器实测一致
+      return { width: Array.from(String(t)).reduce((a, c) => a + (/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/.test(c) ? 0 : /[\u4e00-\u9fff\u0e00-\u0e7f]/.test(c) ? size : size * 0.55), 0) };
+    },
+    strokeRect: (x, y, w, h) => { rec.boxes.push({ x, y, w, h }); },
+  };
+  const ctxP = new Proxy(ctx, { get: (o, k) => (k in o ? o[k] : (k.startsWith('on') ? null : () => ({ addColorStop() {} }))), set: (o, k, v) => { o[k] = v; return true; } });
+  return { width: 0, height: 0, getContext: () => ctxP, rec };
+}
+const squeeze = (x) => String(x).replace(/\s+/g, '');
+
+test('E167-6c 密函画布人称分层渲染：上半区「灵宠寄语」＋密语，下半区「可直接发送…」＋细金引文框装正文；文案逐字、不出安全区（zh/fr/th）', async () => {
+  const A = REN.AMULET_LAYOUT_ANCHORS;
+  const cases = [
+    ['zh', '灵宠寄语', '可直接发送给对方的破冰私信'],
+    ['fr', 'Mot de votre allié', 'Message prêt à envoyer'],
+    ['th', 'ข้อความจากคู่หู', 'ข้อความพร้อมส่งเพื่อคลายใจ'],
+  ];
+  for (const [l, guide, send] of cases) {
+    const tpl = getAmuletTemplate('apology', l);
+    const cv = mockCanvas();
+    await REN.renderAmuletToCanvas(cv, tpl, l, { type: 'apology', moonLayers: { guideLabel: guide, sendLabel: send } });
+    const T = cv.rec.texts;
+    const at = (t) => { const hit = T.find((x) => x.t === t); assert.ok(hit, `${l} 画布缺文本：${t}`); return hit; };
+    const yGuide = at(guide).y;
+    const ySend = at(send).y;
+    const box = cv.rec.boxes.find((b) => b.w === A.textMaxWidth + 40);
+    assert.ok(box, `${l} 细金引文框（宽＝行宽＋内衬）`);
+    // 上半区：区标与灵宠密语都在寄语区标之下、私信区标之上
+    const upper = T.filter((x) => x.y > yGuide && x.y < ySend).map((x) => x.t).join('');
+    assert.equal(squeeze(upper), squeeze(tpl.companionWhisper), `${l} 上半区＝灵宠密语逐字`);
+    assert.ok(yGuide >= A.proseTopY && ySend > yGuide, `${l} 两枚区标落正文区且上先下后`);
+    // 下半区：引文框罩住私信区标之下的正文，逐字
+    const inBox = T.filter((x) => x.y > box.y && x.y < box.y + box.h).map((x) => x.t).join('');
+    assert.equal(squeeze(inBox), squeeze(tpl.prose), `${l} 引文框内＝正文逐字`);
+    assert.ok(ySend < box.y, `${l} 私信区标在引文框之上`);
+    assert.ok(box.y + box.h <= A.textSafeBottomY, `${l} 引文框不得越过文本安全区下界（实为 ${box.y + box.h} > ${A.textSafeBottomY}？）`);
+    assert.ok(T.filter((x) => x.y > A.proseTopY && x.y < A.windowPlateY).every((x) => x.y <= A.textSafeBottomY), `${l} 正文区全部文本不出安全区`);
+  }
+  // 无区标 ⇒ 经典版式（零破坏）：不画区标、不画引文框
+  const cv = mockCanvas();
+  await REN.renderAmuletToCanvas(cv, getAmuletTemplate('apology', 'zh'), 'zh', { type: 'apology' });
+  assert.equal(cv.rec.texts.some((x) => x.t === '灵宠寄语'), false, '无区标 ⇒ 经典版式');
+  assert.equal(cv.rec.boxes.some((b) => b.w === A.textMaxWidth + 40), false, '无区标 ⇒ 不画引文框');
+});
+
+test('E167-6d 密函副标题单行防溢出：泰文长副标题按实测宽度缩字，不截断、不换行', async () => {
+  const A = REN.AMULET_LAYOUT_ANCHORS;
+  const tpl = getAmuletTemplate('apology', 'th');
+  const cv = mockCanvas();
+  await REN.renderAmuletToCanvas(cv, tpl, 'th', { type: 'apology', moonLayers: { guideLabel: 'ข้อความจากคู่หู', sendLabel: 'ข้อความพร้อมส่งเพื่อคลายใจ' } });
+  const subs = cv.rec.texts.filter((x) => x.y === A.subtitleY);
+  assert.equal(subs.length, 1, '副标题恰好一行');
+  assert.equal(subs[0].t, tpl.subtitle, '副标题逐字（零截断）');
+  assert.ok(cv.rec.boxes.length >= 0);
+});
+
+/* ═══════════════ 刀七 · 挂账清零 ═══════════════ */
+
+test('E167-7b sandbox reset-familiar 补 SB_URL/SB_KEY 声明；注入守卫基线移除该挂账项（棘轮收紧）', () => {
+  const i = CHECKOUT.indexOf('sandboxResetFamiliarHandler');
+  const body = CHECKOUT.slice(i, CHECKOUT.indexOf('\n}\n', i));
+  assert.ok(body.includes('const SB_URL = process.env.SUPABASE_URL;') && body.includes('const SB_KEY = process.env.SUPABASE_SERVICE_KEY;'), '处理器内补两行 const');
+  assert.ok(body.indexOf('const SB_URL = process.env.SUPABASE_URL;') < body.indexOf('${SB_URL}/rest/v1/familiar_profiles'), '声明须在首次使用之前');
+  const GUARD = read('scripts/guard-billing-injection.mjs');
+  assert.equal(GUARD.includes("'billing/checkout.mjs': ['SB_URL', 'SB_KEY'],"), false, '基线不再挂账');
+  // 守卫实跑 0 违规
+  execFileSync(process.execPath, ['scripts/guard-billing-injection.mjs'], { cwd: ROOT, encoding: 'utf8' }); // 有违规即 exit(1) ⇒ 抛错；正常返回＝0 违规
+});
+
+test('E167-7c 根目录 RAILWAY_DEPLOY.md 退役（0 字节零引用）', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'RAILWAY_DEPLOY.md')), false, '文件须删除');
+  const tracked = execFileSync('git', ['ls-files', 'RAILWAY_DEPLOY.md'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(tracked.trim(), '', '须移出版本库');
+});

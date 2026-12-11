@@ -45,9 +45,7 @@ const GLOBALS = new Set([
 // 只允许减少：下列之外的任何未解析引用都会让本闸门变红；修复既有项后请同步从此处删除（棘轮只收紧）。
 const BASELINE = {
   'server.js': ['TAROT_CARDS', 'url', 'natalSunZH', 'natalSunEN', '_dedupParagraphs', 'onChunk', '_didStream', 'heartbeat'],
-  // 挂账（待主公裁决，本役按「零行为变更」逐字保留）：/api/sandbox/reset-familiar 自 E49（2026-10-14）起即漏声明
-  // SB_URL / SB_KEY ⇒ 已登录调用一律落入 catch 返回 500 reset failed。修法＝该处理器内补两行 const（见 sandboxResetFamiliarHandler）。
-  'billing/checkout.mjs': ['SB_URL', 'SB_KEY'],
+  // 🩹 E167 挂账清零（2026-12-11）：/api/sandbox/reset-familiar 自 E49 起漏声明的 SB_URL / SB_KEY 已在 sandboxResetFamiliarHandler 内补 const ⇒ 基线项移除（棘轮收紧）。
 };
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

@@ -400,6 +400,23 @@ export const METAPHYSICS_TRUTH_TABLE: MetaphysicsTruthTableSchema = {
       th: 'ข้อความสื่อใจจากคู่หู',
       vi: 'Lời Nhắn Gỡ Nút Thắt',
     },
+    /* ── 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」高清画布人称分层两枚区标（钦定逐字录入）── */
+    moon_letter_guide_label: {
+      zh: '灵宠寄语',
+      en: 'Companion\'s Note',
+      fr: 'Mot de votre allié',
+      es: 'Nota de tu aliado',
+      th: 'ข้อความจากคู่หู',
+      vi: 'Lời Nhắn Từ Linh Thú',
+    },
+    moon_letter_send_label: {
+      zh: '可直接发送给对方的破冰私信',
+      en: 'Ready-to-Send Icebreaker',
+      fr: 'Message prêt à envoyer',
+      es: 'Mensaje listo para enviar',
+      th: 'ข้อความพร้อมส่งเพื่อคลายใจ',
+      vi: 'Lời Nhắn Phá Băng Gửi Đối Phương',
+    },
     soul_os_signature: {
       zh: SOUL_OS_SIGNATURE,
       en: SOUL_OS_SIGNATURE,

@@ -21,6 +21,8 @@ export interface AmuletRenderOptions {
   partnerName?: string;
   type?: string;
   hashId?: string;
+  /** 🆕 E167：「月相解冻密函」人称分层两枚区标（仅 apology 型；缺席 ⇒ 经典版式） */
+  moonLayers?: { guideLabel: string; sendLabel: string };
 }
 export const AMULET_DIMENSIONS: AmuletDimensions;
 export const GOLDEN_RATIO_TOLERANCE: number;
@@ -35,5 +37,7 @@ export function renderAmuletToCanvas(
   locale: string,
   options?: AmuletRenderOptions
 ): Promise<HTMLCanvasElement>;
+/** 🆕 E167：密函副标题——牌名 · 牌位 · 编号动态输出（zh/th/vi 态替换夹带英文牌名的模板副标题；其余语种原样返回） */
+export function composeMoonLetterSubtitle(template: Partial<AmuletTemplateContentRow> | null | undefined, locale: string): string;
 export function createAmuletCanvas(): HTMLCanvasElement;
 export function isGoldenRatioCanvas(canvas: { width: number; height: number }): boolean;

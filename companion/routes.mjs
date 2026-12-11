@@ -181,8 +181,18 @@ async function familiarChatHandler(req, res) {
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .slice(-60);
   const _e1641GeoSync = _e164 ? _e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History) : null;
+  // 🆕 E167（主公军令 2026-12-11）：出行目标日回看——最近 8 条更早的用户消息（新 → 旧）＋客户端当地日期（缺 ⇒ 服务端 UTC 日）
+  const _e167HistUser = _e1641History.filter((m) => m.role === 'user').slice(0, -1).reverse().slice(0, 8).map((m) => m.content);
+  const _e167ClientDate = String((body.clientTimeContext && body.clientTimeContext.localISO) || '').slice(0, 10);
   const _e164SenseP = _e164 ? _e164ResolveSense(_e164, req, auth, _e164LastUserText, lang,
-    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang), _e1641History, _e1641GeoSync) : Promise.resolve(null);
+    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang), _e1641History, _e1641GeoSync,
+    { historyTexts: _e167HistUser, clientDate: _e167ClientDate }) : Promise.resolve(null);
+  // 🆕 E167（主公军令 2026-12-11 · 首字提速）：地理生活区解析 / 会话首击节律检索 / 养生·财商引擎加载 与 星历真值、感知 **并行发起**
+  //    （原先在真值与感知之后逐个串行 await ⇒ 延迟累加；现统一在此起步，下方原位置只消费结果，异常 ⇒ null 零破坏）
+  const _e167GeoZoneP = Promise.resolve().then(() => _e126ResolveGeoZone(req, body)).catch(() => null);
+  const _e167LivingP = (body.sessionOpen === true) ? Promise.resolve().then(() => _e129LivingContext(auth)).catch(() => null) : Promise.resolve(null);
+  const _e137EngP = Promise.resolve().then(() => _e137WellnessEngine()).catch(() => null);
+  const _e139EngP = Promise.resolve().then(() => _e139WealthEngine()).catch(() => null);
   const truth = await resolveFamiliarChatTruth(body, auth, lang);
   let _e164Sense = await Promise.race([_e164SenseP, new Promise((r) => setTimeout(() => r(null), body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS))]);
   // 🆕 E164.1：网络段（IP/地名转译/气象）超时 ⇒ 以同步段地理态兜底——分支 A 的 stay/home 城市绝不因超时丢失（仅缺实时气象）；
@@ -211,6 +221,8 @@ async function familiarChatHandler(req, res) {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('X-No-Compression', '1'); // 🆕 E167（主公军令 2026-12-11）：流式响应一律绕过 gzip 缓冲压缩（防攒包），与其余四处 SSE 建流同款
+    res.setHeader('Connection', 'keep-alive');
     if (res.flushHeaders) res.flushHeaders();
     try { res.write(`data: ${JSON.stringify({ done: true, chars: 0, model: 'ritual-probe', ritual: null })}\n\n`); } catch { /* 客户端已断开 */ }
     return res.end();
@@ -305,7 +317,7 @@ async function familiarChatHandler(req, res) {
   //    解析（cf-ipcountry 标头 ＞ 客户端时区随行 ＞ 不注入回退语言区）。语言轨
   //    （怎么说话）与地理轨（推荐哪里的路/店/品牌/货币）彻底分离：在硅谷的
   //    华人用中文聊天 ⇒ 中文推荐北美实体。fail-closed：白名单外 ⇒ null 零破坏。
-  const geoZone = await _e126ResolveGeoZone(req, body);
+  const geoZone = await _e167GeoZoneP; // 🆕 E167 首字提速：此前已并行发起（前身＝同处的串行 geoZone 求值，已退役）
   // 🆕 E147-刀三（军令 2026-11-19）：所在地气候四级无感顺位解析（路由级——
   //    prompt 纪律块＋emitDelta 反季面料拦截＋E146 四维真值喂料三处共用）。
   //    L1 当轮 user 文本城市词典 → L2 cf-ipcountry/x-geo-country 国家码 →
@@ -362,7 +374,7 @@ async function familiarChatHandler(req, res) {
   const _e137LastUser = [...messages].reverse().find((m) => m.role === 'user') || null;
   let wellnessRx = null;
   if (_e137LastUser) {
-    const _e137Eng = await _e137WellnessEngine();
+    const _e137Eng = await _e137EngP; // 🆕 E167 首字提速：此前已并行发起
     if (_e137Eng && _e137Eng.detectWellnessTrigger(_e137LastUser.content)) {
       try {
         const _e137Signs = [truth.natal.sun, truth.natal.moon, truth.natal.asc, truth.natal.venus, truth.natal.mars]
@@ -391,7 +403,7 @@ async function familiarChatHandler(req, res) {
   let wealthRx = null;
   let wealthBlockText = null;
   if (_e137LastUser) {
-    const _e139Eng = await _e139WealthEngine();
+    const _e139Eng = await _e139EngP; // 🆕 E167 首字提速：此前已并行发起
     if (_e139Eng && _e139Eng.detectWealthIntent(_e137LastUser.content)) {
       try {
         const _e139Birth = String((body.birth && body.birth.date) || auth.userBirthDate || '').slice(0, 10) || null;
@@ -413,7 +425,7 @@ async function familiarChatHandler(req, res) {
   // 🆕 E129-刀二（军令 2026-11-09）：会话首击（body.sessionOpen===true 布尔严格
   //    判定）主动节律检索——≤48h 未决事件回溯 ＋ 新月/满月 ±24h 微仪式注入。
   //    非首击/检索失败 ⇒ null ⇒ LIVING_AGENT_CONTEXT 块不注入（零破坏）。
-  const livingContext = (body.sessionOpen === true) ? await _e129LivingContext(auth) : null;
+  const livingContext = (body.sessionOpen === true) ? await _e167LivingP : null; // 🆕 E167 首字提速：此前已并行发起（前身＝同处的生活语境串行求值，已退役）
   if (livingContext) {
     console.log(`[E129] 会话首击节律注入 user=${auth.userId} loop=${!!livingContext.loop} lunar=${livingContext.lunar ? livingContext.lunar.eventType : 'none'}`);
   }
@@ -429,7 +441,7 @@ async function familiarChatHandler(req, res) {
   if (_e163Rt) console.log(`[E163] realtime lock lang=${lang} tz=${_e163Rt.timezone} local=${_e163Rt.localISO} city=${_e163Rt.city || 'UNKNOWN'} travel=${_e163TravelAsk}`);
   const systemText = buildFamiliarChatSystemPrompt({
     ip, name, lang, mode, natal: truth.natal, fortune: truth.fortune,
-    tarot: _e109Tarot || truth.tarot, trine: truth.trine,
+    tarot: _e109Tarot || truth.tarot, dailyTarot: _e109Tarot ? truth.tarot : null, trine: truth.trine, // 🆕 E167：报告底牌 × 流日牌双层叙事
     recentReport: _e112Report,
     genderCtx: g115,
     displayName: _e118Name,
@@ -622,6 +634,11 @@ async function familiarChatHandler(req, res) {
             travel: _e1653TravelIp, // 🩹 E165.3
             // 🩹 E165.2：近 3 轮提过穿搭/配色 ⇒ 本轮提示词禁重复（根治「同一件外套连推三轮」）
             recentStyle: _e164.wxp.e164RecentStyleMentions(messages, lang),
+            // 🆕 E167（主公军令 2026-12-11）：目的地目标日预报（出行时间 × 目的地已锁定）⇒ 预报摘要顶替「实时天气」行＋作答铁令
+            forecastSummary: (_e164.e167 && _e164Sense && _e164Sense.forecast && _e164Sense.weather)
+              ? _e164.e167.e167ForecastSummaries(lang, [{ dateISO: _e164Sense.forecast.dateISO, w: _e164Sense.weather }].concat(
+                (_e164Sense.weather2 && _e164Sense.forecast.dateISO2) ? [{ dateISO: _e164Sense.forecast.dateISO2, w: _e164Sense.weather2 }] : [])) : '',
+            forecastLine: (_e164.e167 && _e164Sense && _e164Sense.forecast && _e164Sense.weather) ? _e164.e167.e167ForecastLine(lang, { city: _e164Sense.city, dateISO: _e164Sense.forecast.dateISO, dateISO2: _e164Sense.forecast.dateISO2 }) : '',
           });
           const _e164Late = !!(_e163Rt && (_e163Rt.hour >= 23 || _e163Rt.hour < 6));
           return '\n\n' + _e164Env
@@ -630,6 +647,23 @@ async function familiarChatHandler(req, res) {
             + (_e164Late ? '\n\n' + _e164.pb.buildLowNoiseBlock(lang) : '');
         } catch (e164) {
           console.warn('[E164] suffix block failed:', e164 && e164.message);
+          return '';
+        }
+      })()
+    // 🆕 E167（主公军令 2026-12-11）：「今日坐标与心境校准」首句锚定块——仅胶囊命中轮注入（路由内后缀拼接同形制；核缺席 ⇒ 零注入）
+    + (function () {
+        if (!_e164 || !_e164.e167) return '';
+        try {
+          if (!_e164.e167.e167IsDailyCalibration(_e164LastUserText)) return '';
+          return '\n\n' + _e164.e167.e167DailyCardBlock(lang, {
+            dateISO: _e1421Date,
+            card: (truth && truth.tarot && truth.tarot.name) || '',
+            upright: truth && truth.tarot ? !truth.tarot.reversed : null,
+            baseCard: (_e109Tarot && _e109Tarot.name) || '',
+            baseUpright: _e109Tarot ? !_e109Tarot.reversed : null,
+          });
+        } catch (e167) {
+          console.warn('[E167] daily card block failed:', e167 && e167.message);
           return '';
         }
       })()
@@ -739,7 +773,11 @@ async function familiarChatHandler(req, res) {
         const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];
         // 🆕 E164.1：zh 仅 IP 分支——英文 IP 地名不得原样夹进简体回复（须写成简体标准地名）
         if (_e1641IpEn && _e163Acc.includes(_e1641IpEn)) _e1641Hits.push(_e1641IpEn);
-        const _e163Drift = _e163Hits.length ? 'cliche' : (_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []) || (_e1641Hits.length ? 'e1641-cs' : ''));
+        // 🆕 E167（主公军令 2026-12-11 · 单语纯净）：zh 回复夹杂英文生活词（Outside / Weekend…）⇒ 与套话/语种偏移共用同一重试槽弃流重试一次
+        //    （仅当累计缓冲尾部 12 字内新出现拉丁字母才复检；末尾半截词不判，防把还没吐完的词误杀）
+        const _e167Leak = (lang === 'zh' && !_e163Hits.length && !_e1641Hits.length && _e164 && _e164.e167 && /[A-Za-z]/.test(_e163Acc.slice(-12)))
+          ? _e164.e167.e167ZhLatinLeaks(_e163Acc, _e118Name ? [_e118Name] : []) : [];
+        const _e163Drift = _e163Hits.length ? 'cliche' : (_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []) || (_e1641Hits.length ? 'e1641-cs' : (_e167Leak.length ? 'e167-latin' : '')));
         if (_e163Drift) {
           _e163Violated = true;
           _e163Kind = String(_e163Drift);
@@ -890,7 +928,7 @@ async function familiarChatHandler(req, res) {
         try {
           text = await streamFamiliarChatGemini({
             systemText: _e165System,
-            messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
+            messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? (_e163Kind === 'e167-latin' && _e164.e167 ? _e164.e167.e167LatinRetryHint(lang) : _e163.localeRetryHint(lang, _e163Kind)) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
             signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
@@ -976,6 +1014,15 @@ async function familiarChatHandler(req, res) {
           if (_e1641Stripped !== _e163Healed.text) {
             console.log(`[E164.1] final strip customer-service cliches lang=${lang} len=${_e163Healed.text.length}->${_e1641Stripped.length}`);
             _e163Healed.text = _e1641Stripped;
+            _e163Healed.changed = true;
+          }
+        }
+        // 🆕 E167（单语纯净）：zh 终文本英文生活词后置净化——流中守卫漏网的最后兜底（只删漏出词，CJK 不受影响、绝不清空）
+        if (lang === 'zh' && _e164 && _e164.e167) {
+          const _e167W = _e164.e167.e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : []);
+          if (_e167W.hits.length && _e167W.text && _e167W.text !== _e163Healed.text) {
+            console.log(`[E167] final strip zh latin leaks hits=${_e167W.hits.slice(0, 6).join('|')}`);
+            _e163Healed.text = _e167W.text;
             _e163Healed.changed = true;
           }
         }

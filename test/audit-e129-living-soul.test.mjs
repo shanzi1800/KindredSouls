@@ -140,7 +140,8 @@ test('E129-03 LIVING/LUNAR 双块内置函数体＋livingContext 签名尾参＋
   // 🆕 E149 后继化（2026-11-23）：emotionSignal（Plutchik 情绪信号）＋lastMicroAction
   //  （L1 行动回访标记）入签名 ⇒ 尾参 nameQuotaUsed→emotionSignal→lastMicroAction
   // 🔴 后继化（E163 入编）：+realtimeLock＋localeLockHead（两可选置顶锁块参数）⇒ 尾参 lastMicroAction→realtimeLock→localeLockHead
-  assert.ok(/localeLockHead\s*\}\s*\)\s*\{?\s*$/.test(sigLine.trim()), `签名尾参 localeLockHead（e115/e129/e137/e139/e142/e142.1/e149/E163 后继化；实为 ${sigLine.trim()})`);
+  // 🔴 后继化（E167 入编）：dailyTarot（流日牌——与报告底牌双层叙事）入签名 ⇒ 尾参 localeLockHead→dailyTarot
+  assert.ok(/dailyTarot\s*\}\s*\)\s*\{?\s*$/.test(sigLine.trim()), `签名尾参 dailyTarot（e115/e129/e137/e139/e142/e142.1/e149/E163/E167 后继化；实为 ${sigLine.trim()})`);
   // 双块内置函数体（VM 抽取式消费者铁律——块在 fnPrompt 切片内）
   assert.ok(fnPrompt.includes('【LIVING AGENT CONTEXT（E129 军令，违反即失败·会话首击主动回溯）】'), 'LIVING AGENT CONTEXT 块在函数体内');
   assert.ok(fnPrompt.includes('【LUNAR RITUAL（E129 军令，违反即失败·天象窗口主动微仪式）】'), 'LUNAR RITUAL 块在函数体内');
@@ -178,7 +179,7 @@ test('E129-04 loops CRUD＋mood-log：401 鉴权＋TABLE_PENDING 503＋represent
 
 /* ═══════════ E129-05 会话首击检索门 ═══════════ */
 test('E129-05 sessionOpen 严格判定＋_e129LivingContext 48h/±24h 检索窗', () => {
-  assert.ok(chatRoute.includes('const livingContext = (body.sessionOpen === true) ? await _e129LivingContext(auth) : null'), 'sessionOpen===true 布尔严格判定（首击一过）');
+  assert.ok(chatRoute.includes('const livingContext = (body.sessionOpen === true) ? await _e167LivingP : null'), 'sessionOpen===true 布尔严格判定（首击一过）') // 🔴 后继化（E167 入编）：生活语境改为此前并行发起的同一 Promise（首字提速）;
   assert.ok(chatRoute.includes('livingContext,'), 'chat prompt 装配随行 livingContext');
   // 检索窗真值
   assert.ok(server.includes('48 * 3600 * 1000'), '未决事件 ≤48h 窗');

@@ -18,7 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import { getAmuletTemplate } from '../../lib/amuletTemplates.mjs';
 import type { AmuletTemplateContentRow } from '../../lib/amuletTemplates.mjs';
-import { createAmuletCanvas, renderAmuletToCanvas, isGoldenRatioCanvas } from '../../lib/amuletCanvasRenderer.mjs';
+import { createAmuletCanvas, renderAmuletToCanvas, isGoldenRatioCanvas, composeMoonLetterSubtitle } from '../../lib/amuletCanvasRenderer.mjs';
 import { getMetaphysicsTerm } from '../../i18n/metaphysicsTruthTable';
 import type { SupportedLocale } from '../../i18n/metaphysicsTruthTable';
 
@@ -216,9 +216,18 @@ export const AmuletPreviewModal: React.FC<AmuletPreviewModalProps> = ({ type, la
         const tpl = slotTemplate(type, (lang as Lang));
         if (!tpl) throw new Error('template missing');
         const canvas = createAmuletCanvas();
-        await renderAmuletToCanvas(canvas, tpl, lang, {
+        /* 🆕 E167（主公军令 2026-12-11 · 密函人称分层）：「月相解冻密函」大图——上半区「灵宠寄语」／下半区「可直接发送给对方的破冰私信」
+         *   细金引文框；区标取玄学真值表（六语单源）；副标题牌名动态输出（zh/th/vi 态不再夹带英文牌名）。区标缺席 ⇒ 渲染器回退经典版式。 */
+        const moonLocale: SupportedLocale = (SLOT_UI as Record<string, unknown>)[lang] ? (lang as SupportedLocale) : 'en';
+        const isMoonLetter = type === 'apology';
+        const moonGuide = isMoonLetter ? getMetaphysicsTerm('ui', 'moon_letter_guide_label', moonLocale) : '';
+        const moonSend = isMoonLetter ? getMetaphysicsTerm('ui', 'moon_letter_send_label', moonLocale) : '';
+        const moonSub = isMoonLetter ? composeMoonLetterSubtitle(tpl, lang) : '';
+        const renderTpl = (isMoonLetter && moonSub) ? { ...tpl, subtitle: moonSub } : tpl;
+        await renderAmuletToCanvas(canvas, renderTpl, lang, {
           type,
           ...(hostName ? { hostName } : {}),
+          ...((isMoonLetter && moonGuide && moonSend) ? { moonLayers: { guideLabel: moonGuide, sendLabel: moonSend } } : {}),
         });
         if (!isGoldenRatioCanvas(canvas)) throw new Error('golden ratio lock failed');
         if (!alive) return;

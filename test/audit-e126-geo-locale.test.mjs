@@ -146,7 +146,7 @@ test('E126-06 server 接线锚：标头提取＋时区随行＋geoZone 入参＋
   // 单源映射（动态 import 缓存）
   assert.ok(src.includes("await import('../web/src/lib/geoLocaleResolver.mjs')"), 'geoLocaleResolver 单源动态 import 缺失');
   // geoZone 入参贯通
-  assert.ok(src.includes('const geoZone = await _e126ResolveGeoZone(req, body)'), 'endpoint geoZone 求值缺失');
+  assert.ok(src.includes('const geoZone = await _e167GeoZoneP;'), 'endpoint geoZone 求值缺失') // 🔴 后继化（E167 入编）：geoZone 求值改为此前并行发起的同一 Promise（首字提速）;
   assert.ok(/function buildFamiliarChatSystemPrompt\(\{[^}]*geoZone\b/.test(src), 'prompt 装配函数 geoZone 入参缺失');
   // 覆盖块注入（lifestyleGeoBlock 紧随 lifestyleBlock）
   assert.ok(src.includes('const lifestyleGeoBlock = (geoZone && LIFESTYLE_GEO_CONTEXT[geoZone]) || null'), 'geo 块 fail-closed 求值缺失');

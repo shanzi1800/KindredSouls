@@ -144,7 +144,7 @@ test('E1653-5 服务端接线：显式城市最高优先（不查 IP/不落档/�
   assert.ok(SERVER.includes('let stmt = g1.e1641ClassifyStatement(lastUserText, lang);') && SERVER.includes('if (core.g3.e1653ExplicitCityName(lastUserText, lang)) stmt = null;'), '裸 city 命中且属问句点名 ⇒ 不落档');
   // 感知段：显式城市先于 IP 解析返回
   const sense = SERVER.slice(SERVER.indexOf('async function _e164ResolveSense('), SERVER.indexOf('async function _e164ResolveSense(') + 9000);
-  assert.ok(sense.indexOf('const _exName = core.g3 ? core.g3.e1653ExplicitCityName(lastUserText, lang)') > 0, '显式城市提取');
+  assert.ok(sense.indexOf('const _exName = _e167Trip ? _e167Trip.city : (core.g3 ? core.g3.e1653ExplicitCityName(lastUserText, lang)') > 0, '显式城市提取'); // 🔴 后继化（E167 入编）：目标日出行 ⇒ 目的地优先于出发地
   assert.ok(sense.indexOf('core.hot.e1651LookupCity(_exName)') < sense.indexOf('core.weather.e164GeocodeCity(_exName, lang,'), '静态坐标表优先，Geocoding 兜底');
   assert.ok(sense.includes('if (core.g3.e1653ExplicitCityOk(_exTry, _exName)) _exGc = _exTry;'), 'Geocoding 结果须过形状校验');
   assert.ok(sense.indexOf('if (_e1653Ex) return _e1653Ex;') < sense.indexOf('const _e1651IpP = Promise.resolve()'), '显式城市命中 ⇒ 先于 IP 解析返回（IP 气温绝不张冠李戴）');

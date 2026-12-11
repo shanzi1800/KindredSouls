@@ -394,11 +394,11 @@ test('E158-9 零越界：沙盒态与定价不动；零新页面/零独立对话
   // 🔴 后继化（E161 实施于「体验收官与支付回跳排雷」军令 2026-12-02；下一役封存窗 e161→e162）
   // 🔴 后继化（E163 实施于「灵宠智商与时空引擎重塑 × 刀五缘分按盘持久化/塔罗独立出牌 × 刀七六语 1:1」军令 2026-12-04；下一役封存窗 e163→e164）
   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：E165 已立项执行，下一役封存窗顺延 e166/E166
-  // 🔴 后继化（E166.2 入编，主公军令 2026-12-10）：灵宠大脑搬家抽离落盘 server.js，下一役封存窗顺延 e167/E167
-  for (const bad of ['e167', 'E167', "'/resonance'", '/invite/', "window.open("]) {
+  // 🔴 后继化（E166.2 入编，主公军令 2026-12-10）：灵宠大脑搬家抽离落盘 server.js，下一役封存窗顺延 e168/E168（🔴 后继化 E167 入编）
+  for (const bad of ['e168', 'E168', "'/resonance'", '/invite/', "window.open("]) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
   }
-  for (const bad of ['e167', 'E167', "'/resonance'", '/invite/']) {
+  for (const bad of ['e168', 'E168', "'/resonance'", '/invite/']) {
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }
   // 既有管线不动（钉死字面抽检）

@@ -644,12 +644,12 @@ export const WELLNESS_TEMPLATE_COUNT = 12;
 
 export const RX_RITUAL_GUIDES = Object.freeze({
   elixir: Object.freeze({
-    zh: '睡前 45 分钟以约 60℃ 温水冲服或温泡——夜收时段人体吸收节律最佳；忌与浓茶咖啡同饮，连服三晚更见沉稳。',
-    en: 'Steep or take with warm water (about 60°C) 45 minutes before bed — the body absorbs best in the night-rest window; avoid strong tea or coffee, and three consecutive evenings bring deeper steadiness.',
-    fr: 'À prendre infusé dans de l’eau tiède (environ 60 °C) 45 minutes avant le coucher — l’assimilation est optimale dans la fenêtre nocturne ; éviter thé et café serrés, trois soirs de suite ancrent l’apaisement.',
-    es: 'Tomar en infusión con agua tibia (unos 60 °C) 45 minutos antes de dormir — la asimilación es óptima en la ventana nocturna; evitar té y café fuertes, y tres noches seguidas asientan la calma.',
-    th: 'ชงหรือดื่มกับน้ำอุ่นประมาณ 60 องศา 45 นาทีก่อนนอน — ร่างกายดูดซึมได้ดีที่สุดในช่วงพักตามค่ำ หลีกเลี่ยงชาและกาแฟเข้ม ดื่มต่อเนื่องสามคืนจะรู้สึกนิ่งขึ้น',
-    vi: 'Pha với nước ấm khoảng 60°C và dùng 45 phút trước khi ngủ — cơ thể hấp thu tốt nhất trong khung nghỉ đêm; tránh trà và cà phê đậm, dùng liền ba tối sẽ thấy an định sâu hơn.',
+    zh: '睡前 1.5–2 小时（约 20:30–21:30）以约 60℃ 温水冲服或温泡——夜收时段人体吸收节律最佳；忌与浓茶咖啡同饮，连服三晚更见沉稳。',
+    en: 'Steep or take with warm water (about 60°C) 1.5–2 hours before bed (around 8:30–9:30 pm) — the body absorbs best in the night-rest window; avoid strong tea or coffee, and three consecutive evenings bring deeper steadiness.',
+    fr: 'À prendre infusé dans de l’eau tiède (environ 60 °C) 1,5 à 2 heures avant le coucher (vers 20 h 30–21 h 30) — l’assimilation est optimale dans la fenêtre nocturne ; éviter thé et café serrés, trois soirs de suite ancrent l’apaisement.',
+    es: 'Tomar en infusión con agua tibia (unos 60 °C) de 1,5 a 2 horas antes de dormir (hacia las 20:30–21:30) — la asimilación es óptima en la ventana nocturna; evitar té y café fuertes, y tres noches seguidas asientan la calma.',
+    th: 'ชงหรือดื่มกับน้ำอุ่นประมาณ 60 องศา ก่อนนอน 1.5–2 ชั่วโมง (ประมาณ 20:30–21:30) — ร่างกายดูดซึมได้ดีที่สุดในช่วงพักตามค่ำ หลีกเลี่ยงชาและกาแฟเข้ม ดื่มต่อเนื่องสามคืนจะรู้สึกนิ่งขึ้น',
+    vi: 'Pha với nước ấm khoảng 60°C và dùng 1,5–2 tiếng trước khi ngủ (khoảng 20:30–21:30) — cơ thể hấp thu tốt nhất trong khung nghỉ đêm; tránh trà và cà phê đậm, dùng liền ba tối sẽ thấy an định sâu hơn.',
   }),
   scent: Object.freeze({
     zh: '晨间或入浴前 3 滴香薰扩散 15 分钟——嗅觉直连情绪脑区；配三息深呼吸，让香气先于思绪落定。',

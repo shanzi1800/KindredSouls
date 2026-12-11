@@ -222,3 +222,39 @@ export async function e164FetchWeather(lat, lon, opt) {
   if (cache && out) cache.set(key, out, E164_WX_TTL);
   return out;
 }
+
+/** E167：目的地目标日预报缓存（同一网格同一目标日 3h 内复用；失败不缓存） */
+export const E164_WXD_TTL = 3 * 60 * 60 * 1000;
+
+/**
+ * E167（主公军令 2026-12-11）：经纬度 ⇒ 某一天的日预报（Open-Meteo daily · start_date=end_date=目标日）。
+ * 归一化 ⇒ { dateISO, daily:true, code, kind, tmax, tmin, precipProb }；失败/超时/坏形状/日期越界 ⇒ null，绝不抛出。
+ * @param {number} lat @param {number} lon
+ * @param {string} dateISO 目标日 YYYY-MM-DD（须在未来 16 天预报窗内）
+ */
+export async function e164FetchDailyForecast(lat, lon, dateISO, opt) {
+  const o = opt || {};
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(dateISO || '')) ? String(dateISO) : '';
+  if (!day || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return null;
+  const key = `wxd:${e164WeatherGridKey(lat, lon)}:${day}`;
+  const cache = o.cache;
+  const hit = cache ? cache.get(key) : undefined;
+  if (hit !== undefined) return hit;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${Number(lat).toFixed(2)}&longitude=${Number(lon).toFixed(2)}`
+    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${day}&end_date=${day}`;
+  const j = await e164FetchJson(url, { fetchImpl: o.fetchImpl, timeoutMs: o.timeoutMs == null ? 2000 : o.timeoutMs });
+  const d = j && j.daily;
+  const okDay = !!(d && Array.isArray(d.time) && String(d.time[0] || '').slice(0, 10) === day);
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+  const out = okDay ? {
+    dateISO: day,
+    daily: true,
+    code: Array.isArray(d.weather_code) ? Number(d.weather_code[0]) : NaN,
+    kind: Array.isArray(d.weather_code) ? e164WeatherKeyOf(d.weather_code[0]) : null,
+    tmax: Array.isArray(d.temperature_2m_max) ? num(d.temperature_2m_max[0]) : null,
+    tmin: Array.isArray(d.temperature_2m_min) ? num(d.temperature_2m_min[0]) : null,
+    precipProb: Array.isArray(d.precipitation_probability_max) ? num(d.precipitation_probability_max[0]) : null,
+  } : null;
+  if (cache && out && out.tmax != null && out.tmin != null) cache.set(key, out, E164_WXD_TTL);
+  return (out && out.tmax != null && out.tmin != null) ? out : null;
+}

@@ -379,7 +379,8 @@ test('E115 S11 FINAL-刀二三阶接线：genderCtx 贯通 prompt 红线与输�
     server.indexOf('\n}\n', server.indexOf('function buildFamiliarChatSystemPrompt'))
   );
   // 🆕 E163 后继化：+realtimeLock+localeLockHead（两可选置顶锁块，undefined ⇒ 零变）
-  assert.ok(fn.includes('recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead }'), '构造器签名须带 genderCtx 三阶终值参数（🏆 E118 后继化：+displayName；🏆 E123 后继化：+activeMood；🏆 E126 后继化：+geoZone；🏆 E129 后继化：+livingContext；🏆 E137 后继化：+wellnessRx；🏆 E139 后继化：+wealthBlockText；🆕 E142 后继化：+clientTime；🆕 E149 后继化：+emotionSignal+lastMicroAction；🆕 E163 后继化：+realtimeLock+localeLockHead）');
+  // 🔴 后继化（E167 入编）：+dailyTarot（流日牌——与报告底牌双层叙事；undefined ⇒ 零变）⇒ 尾参 localeLockHead→dailyTarot
+  assert.ok(fn.includes('recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead, dailyTarot }'), '构造器签名须带 genderCtx 三阶终值参数（🏆 E118 后继化：+displayName；🏆 E123 后继化：+activeMood；🏆 E126 后继化：+geoZone；🏆 E129 后继化：+livingContext；🏆 E137 后继化：+wellnessRx；🏆 E139 后继化：+wealthBlockText；🆕 E142 后继化：+clientTime；🆕 E149 后继化：+emotionSignal+lastMicroAction；🆕 E163 后继化：+realtimeLock+localeLockHead）');
   assert.ok(fn.includes('const g115 = genderCtx || _e115ResolveGenderContext(mode)'), '构造器须 genderCtx 优先、第三阶兜底');
   // ② 红线块含违禁词显令（六语 forbidden 注入）
   const p = build('girlfriend', 'zh');

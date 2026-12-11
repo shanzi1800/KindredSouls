@@ -115,6 +115,18 @@ export function e1653ExplicitCityName(text, lang) {
   return segmentCandidate(s, l);
 }
 
+/** 剥掉通用词后的地名残片（不做出行/天气资格判定；E167 目的地提取在显式城市为空时的兜底，调用方须验真） */
+export function e1653SegmentCityName(text, lang) {
+  return segmentCandidate(String(text || ''), lang);
+}
+
+/** 「从 X 出发」起点子句原文（无 ⇒ ''；E167 目的地提取先剥掉它，避免把出发地当成目的地） */
+export function e1653FromClause(text, lang) {
+  const re = FROM_RE[loc(lang)];
+  const fr = re ? re.exec(String(text || '')) : null;
+  return fr && fr[0] ? fr[0] : '';
+}
+
 /** 回复是否已带「网络定位透明提示」（代理/定位/信号/坐标/飘移/不在此地等；六语） */
 const PROXY_HINT_RE = Object.freeze({
   zh: /代理|定位|信号|坐标|飘(?:到|了|去|偏|移)|VPN|网络|实际(?:在|是)|所在(?:地)?不|不在(?:那边|那里|这边|这儿)|人不在|要是.*(不在|别处|其他)|如果.*(不在|别处)/i,

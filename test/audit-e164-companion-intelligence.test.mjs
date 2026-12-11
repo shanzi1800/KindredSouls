@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 64000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000）
+  const ep = SERVER.slice(epIdx, epIdx + 68000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
@@ -479,7 +479,7 @@ test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源�
   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：分支 A 的 stay 态并行解析 IP 仅用于「IP 回常驻城自动解绑」与「跨天差旅核对」——
   //    IP 仍不参与分支 A 的城市裁决（ipGeo 仅分支 B 赋值），代理 IP 压制不破。
   assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await _e1651IpP;") && SERVER.includes("const _e1651IpP = Promise.resolve().then(() => core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS }));"), '仅分支 B 才以 IP 裁决城市（分支 A 的 stay 态仅并行取 IP 作回城/跨天核对，代理压制不破）');
-  assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试');
+  assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : (_e167Leak.length ? 'e167-latin' : ''))"), '流中客服腔守卫接入弃流重试'); // 🔴 后继化（E167 入编）：弃流重试链尾接 zh 英文漏词
   assert.ok(SERVER.includes('_e164.wp.e1641StripBanned(_e163Healed.text, lang, '), '终帧客服腔整句剔除');
   assert.ok(ep2.includes('_lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now())') && ep2.includes('patchWealthPlans(_uid, { companion_profile: _pay })'), '画像蒸馏（含历史回扫）变化才落盘');
   assert.ok(ep2.includes('const _e1641History = (Array.isArray(body.messages) ? body.messages : [])'), '历史回扫窗口取原始入参');

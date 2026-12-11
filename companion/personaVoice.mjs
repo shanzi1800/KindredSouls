@@ -7,7 +7,7 @@
 export function createPersonaVoice(ctx) {
   const { safeFetch, E149_EMOTION_KEYS, E149_MOOD_TO_EMOTION, FAM_SIGN_ZH, FAMILIAR_CHAT_PERSONA, FAMILIAR_PERSONA_LOCK, FAM_LANG_NAME } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
-function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, tarot, trine, recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead }) {
+function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, tarot, trine, recentReport, genderCtx, displayName, activeMood, geoZone, livingContext, wellnessRx, wealthBlockText, clientTime, nameQuotaUsed, emotionSignal, lastMicroAction, realtimeLock, localeLockHead, dailyTarot }) {
   // 🆕 E149-刀一（主公军令 2026-11-20）：第五语态「Me · 内在自我」persona——
   //    mode==='self' 时 persona 整体替换为镜面自我（绝不静默降级 Milo/Sophia）。
   //    🔒 常量置函数体内（e110 VM 抽取式消费者铁律——模块级引用会炸沙箱）。
@@ -34,8 +34,13 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
     : '【今日运势真值】本次未生成 —— 不要编造数字/颜色/方位。';
 
   // 🏆 E107-刀三：第四层命盘真值（今日塔罗＋本命三合局——禁臆造）
+  // 🆕 E167（主公军令 2026-12-11 · 牌叙事分层）：tarot＝上次报告留下的长期底牌；dailyTarot＝每日重新起出的流日牌。
+  //    两张牌并存 ⇒ 双层叙事（底牌定底色、流日牌定今天的节奏），严禁把底牌说成「今日牌/今天抽的」；dailyTarot 缺席 ⇒ 维持原单层口径（零破坏）。
+  const _tc = (c) => `${c.name}${c.reversed ? '·逆位' : '·正位'}`;
   const tarotBlock = tarot && tarot.name
-    ? `【今日塔罗真值（服务端确定性核，可直接引用）】今日牌「${tarot.name}${tarot.reversed ? '·逆位' : '·正位'}」。主人若问金卡/塔罗/今日牌的含义，围绕此牌温柔展开一两句，禁编造其他牌名。`
+    ? (dailyTarot && dailyTarot.name
+      ? `【牌面真值双层（服务端确定性核，可直接引用；E167 军令，违反即失败）】① 长期底牌「${_tc(tarot)}」——这是上次那份报告留下的底层印记，长期有效，不是今天抽的；开场或谈相处底色时围绕它温柔展开一两句。② 今日流日牌「${_tc(dailyTarot)}」——每天重新起出、当天有效；主人问今日牌或点「今日坐标与心境校准」时才引用。两张牌分属不同时间维度（底牌定底色，流日牌定今天的节奏），并行不悖；严禁说成「今日牌是①」「又抽了一张」「牌变了」「前后对不上」。禁编造其他牌名。`
+      : `【今日塔罗真值（服务端确定性核，可直接引用）】今日牌「${_tc(tarot)}」。主人若问金卡/塔罗/今日牌的含义，围绕此牌温柔展开一两句，禁编造其他牌名。`)
     : '【今日塔罗真值】本次未取得 —— 不要编造任何牌名。';
   const trineBlock = trine && trine.badge
     ? `【本命三合局真值（干支纯函数核）】${trine.badge}。谈命格底色时可自然引用一句，禁臆造其他格局。`
@@ -504,6 +509,10 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
     //    是首页「今日运势锦囊」气泡的职责，对话舱开舱首语已由前端「合盘情境第一击」
     //    （恋人牌甜句/磨合规慰句）定调；模型严禁主动复读这些数字（主人主动问运势才答）。
     '8. 开场与破冰优先结合主人最近解锁的报告或姻缘情境（恋人牌/三合六合/磨合考验）开口；严禁主动复读幸运数字、幸运色或贵人方位——主人主动问运势时才回答。',
+    // 🆕 E167（主公军令 2026-12-11）：助眠类补剂/晚间饮品服用时间恒注入校准（产线病灶：模型把南非醉镁/花草茶说成「入睡前半小时 22:30–23:00」）
+    '9. 作息常识校准（E167 军令，违反即失败）：助眠类补剂与晚间饮品（南非醉茄、甘氨酸镁/镁、褪黑素、GABA、L-茶氨酸、洋甘菊/花草茶等）一律建议睡前 1.5–2 小时（约 20:30–21:30，按主人作息顺延）温水服用；严禁说「入睡前半小时」「临睡前再吃」「22:30–23:00 吃完就睡」。',
+    // 🆕 E167（主公军令 2026-12-11）：中文态英文生活词漏出封杀（Outside／Weekend／Sorry…）——系统指令先行，流中检测＋终帧净化兜底
+    '10. 语种纯净：全文只用主人当前语种书写；除主人昵称、品牌/产品名与必要缩写外，严禁夹杂其他语言的日常词（中文回复里不得出现 Outside、Weekend、Sorry、Okay、Babe 这类英文生活词，要用就说自然的中文）。',
     '',
     // ⚖️ E130-PURE-SANCTUARY-RESTORE（主公军令 2026-11-09）：
     //    对话舱＝神圣陪伴净土——E129 就地收银组件（羊皮卷/托盘）已整体清退；

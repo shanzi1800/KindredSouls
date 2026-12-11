@@ -228,7 +228,13 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   ctx.fillText(template.title, CX, A.titleY);
   // 副题（小号金——间距 3px）
   trySet(ctx, 'letterSpacing', '3px');
-  ctx.font = fontOf(25, cfg.stack);
+  // 🆕 E167（主公军令 2026-12-11）：副标题单行缩字防溢出（画布无 CSS overflow-wrap ⇒ 泰文等长文案按实测宽度降到 17px 下限，零截断、零换行——副题基线 204 与落款 258 之间容不下第二行）
+  let _subSize = 25;
+  for (; _subSize > 17; _subSize -= 1) {
+    ctx.font = fontOf(_subSize, cfg.stack);
+    if (ctx.measureText(template.subtitle).width <= A.textMaxWidth - 40) break;
+  }
+  ctx.font = fontOf(_subSize, cfg.stack);
   ctx.fillStyle = GOLD;
   ctx.globalAlpha = 0.9;
   ctx.fillText(template.subtitle, CX, A.subtitleY);
@@ -249,6 +255,10 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   // 诗意正文＋灵宠密语（安全区自适应：超界等比降字号，下限 0.72——防溢出重叠）
   // 🏆 E125：折行走通用引擎（locale 感知）＋行宽军令 800；垂直方向动态居中
   //   （轻量下沉 clamp≤120px——短文案不压顶、长文案不悬空）
+  // 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」人称分层（仅 apology 型＋调用方传入两枚区标时启用；其余零破坏）
+  const _moon = (type === 'apology' && options.moonLayers && options.moonLayers.guideLabel && options.moonLayers.sendLabel)
+    ? drawMoonLetterLayers(ctx, cfg, A, template, locale, options.moonLayers) : null;
+  if (!_moon) {
   let proseSize = cfg.proseFontSize;
   let whisperSize = cfg.whisperFontSize;
   let proseLines;
@@ -287,6 +297,7 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
     y += whisperSize * cfg.lineHeight;
   }
   ctx.globalAlpha = 1;
+  } // end classic layout
 
   // 天文破冰吉时标牌（Y:1540 军令锚——等宽暗金）
   // E125 热修：宽度闸——先置字距再度量（Chromium measureText 含 letterSpacing，
@@ -370,6 +381,128 @@ function drawCornerStar(ctx, x, y) {
   ctx.stroke();
   ctx.globalAlpha = 1;
 }
+
+/** 密函副标题牌位词（与玄学真值表 tarot.upright 同源六语） */
+const MOON_UPRIGHT = Object.freeze({ zh: '正位', en: 'Upright', fr: 'À l\'endroit', es: 'Derecho', th: 'ตั้งตรง', vi: 'Xuôi' });
+
+/**
+ * 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」副标题——牌名 · 牌位 · 编号动态输出。
+ * zh/th/vi 态原模板副标题夹带英文牌名（TEMPERANCE ALIGNMENT / (TEMPERANCE)）⇒ 改取模板自身牌名逐字拼装；
+ * en/fr/es 态原副标题已是本语种 ⇒ 原样返回（零破坏）。坏形状 ⇒ 原样返回。
+ */
+export function composeMoonLetterSubtitle(template, locale) {
+  const t = template || {};
+  const sub = String(t.subtitle || '');
+  if (!(locale === 'zh' || locale === 'th' || locale === 'vi')) return sub;
+  const card = String(t.tarotCard || '').trim();
+  const num = String(t.tarotNumber || '').trim();
+  if (!card) return sub;
+  return [card, MOON_UPRIGHT[locale], num].filter(Boolean).join(' · ');
+}
+
+/** E167 分层版式常量：区标小字 / 区标后间距 / 两区间距 / 引文框内衬 */
+const MOON_LABEL_SIZE = 22;
+const MOON_LABEL_GAP = 26;
+const MOON_ZONE_GAP = 40;
+const MOON_BOX_PAD = 26;
+
+/**
+ * 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」人称分层排版（仅 apology 型且调用方传入 moonLayers 时启用）。
+ *   上半区：区标「灵宠寄语」＋灵宠密语（灵宠对主人说的话，companionWhisper 逐字）；
+ *   下半区：区标「可直接发送给对方的破冰私信」＋独立细金引文框装正文（主人可直接发给对方，prose 逐字）。
+ * 文案一字不改、不增不删，只重排版式；安全区内自适应降字号（下限比经典版式再低一档，容下两枚区标与引文框）。
+ * @returns {{ok:boolean, proseFontSize:number, whisperFontSize:number, boxBottom:number}}
+ */
+function drawMoonLetterLayers(ctx, cfg, A, template, locale, labels) {
+  const lhP = cfg.lineHeight;
+  const anchorTopY = A.proseTopY + cfg.topPaddingOffset;
+  const wrap = (text, size) => { ctx.font = fontOf(size, cfg.stack); return wrapLines(ctx, text, A.textMaxWidth, locale); };
+  // 版式试排：返回以 0 为首枚区标基线基准的各 Y（contentH ＝ 引文框下缘）
+  const layout = (ps, ws, zg, lg) => {
+    const proseLines = wrap(template.prose, ps);
+    const whisperLines = wrap(template.companionWhisper, ws);
+    const labelH = MOON_LABEL_SIZE * 1.4;
+    const guideY = 0;
+    const whisperY = guideY + lg + labelH;
+    const whisperH = whisperLines.length * ws * cfg.lineHeight;
+    const sendY = whisperY + whisperH + zg;
+    const boxTop = sendY + lg + labelH * 0.55;
+    const proseY = boxTop + MOON_BOX_PAD + ps * 0.85;
+    const proseH = proseLines.length * ps * lhP;
+    const boxBottom = proseY + proseH - ps * lhP + ps * 0.3 + MOON_BOX_PAD;
+    return { proseLines, whisperLines, guideY, whisperY, sendY, boxTop, proseY, boxBottom, contentH: boxBottom };
+  };
+  let ps = cfg.proseFontSize;
+  let ws = cfg.whisperFontSize;
+  let zg = MOON_ZONE_GAP;
+  let lg = MOON_LABEL_GAP;
+  const fits = () => L.contentH <= A.textSafeBottomY - anchorTopY;
+  let L = layout(ps, ws, zg, lg);
+  // 两级自适应：① 等比降字号（下限 24/20，比经典版式再低一档——容下两枚区标与引文框）；② 仍超界 ⇒ 收紧区间距/标后间距（文案一字不删）
+  for (let attempt = 0; attempt < 16 && !fits(); attempt += 1) {
+    ps = Math.max(24, Math.round(ps * 0.94));
+    ws = Math.max(20, Math.round(ws * 0.94));
+    L = layout(ps, ws, zg, lg);
+  }
+  for (let attempt = 0; attempt < 6 && !fits(); attempt += 1) {
+    zg = Math.max(16, zg - 6);
+    lg = Math.max(12, lg - 3);
+    L = layout(ps, ws, zg, lg);
+  }
+  const off = verticalCenteredStartY(L.contentH, anchorTopY, A.textSafeBottomY); // 绝对 Y：首枚区标顶端
+  ctx.textAlign = 'center';
+  trySet(ctx, 'letterSpacing', '3px');
+  ctx.font = fontOf(MOON_LABEL_SIZE, cfg.stack);
+  ctx.fillStyle = GOLD;
+  ctx.globalAlpha = 0.88;
+  ctx.fillText(labels.guideLabel, CX_OF(A), off + L.guideY + MOON_LABEL_SIZE);
+  ctx.fillText(labels.sendLabel, CX_OF(A), off + L.sendY + MOON_LABEL_SIZE);
+  trySet(ctx, 'letterSpacing', '0px');
+  ctx.globalAlpha = 1;
+  // 上半区：灵宠密语（香槟金细体）
+  ctx.font = fontOf(ws, cfg.stack);
+  ctx.fillStyle = WHISPER_COLOR;
+  ctx.globalAlpha = 0.92;
+  let y = off + L.whisperY + ws * 0.8;
+  for (const line of L.whisperLines) {
+    ctx.fillText(line, CX_OF(A), y);
+    y += ws * cfg.lineHeight;
+  }
+  ctx.globalAlpha = 1;
+  // 下半区：独立细金引文框（1.5px 细金描边＋极淡金底）＋正文
+  const boxX = CX_OF(A) - A.textMaxWidth / 2 - 20;
+  const boxW = A.textMaxWidth + 40;
+  const boxY = off + L.boxTop;
+  const boxH = L.boxBottom - L.boxTop;
+  ctx.fillStyle = 'rgba(212,175,55,0.05)';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = GOLD;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+  // 引文框四角细金短线饰（引文意味——非封闭方框的「摘句」感）
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2.5;
+  for (const [cx0, cy0, sx, sy] of [[boxX, boxY, 1, 1], [boxX + boxW, boxY, -1, 1], [boxX, boxY + boxH, 1, -1], [boxX + boxW, boxY + boxH, -1, -1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx0 + sx * 26, cy0);
+    ctx.lineTo(cx0, cy0);
+    ctx.lineTo(cx0, cy0 + sy * 26);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = fontOf(ps, cfg.stack);
+  ctx.fillStyle = PROSE_COLOR;
+  ctx.globalAlpha = 0.95;
+  y = off + L.proseY;
+  for (const line of L.proseLines) {
+    ctx.fillText(line, CX_OF(A), y);
+    y += ps * lhP;
+  }
+  ctx.globalAlpha = 1;
+  return { ok: off + L.boxBottom <= A.textSafeBottomY, proseFontSize: ps, whisperFontSize: ws, boxBottom: off + L.boxBottom };
+}
+const CX_OF = (A) => A.textMaxWidth / 2 + (1080 - A.textMaxWidth) / 2;
 
 /** 画布工厂（浏览器——离屏 1080×1748 锁死；军令刀三配套） */
 export function createAmuletCanvas() {

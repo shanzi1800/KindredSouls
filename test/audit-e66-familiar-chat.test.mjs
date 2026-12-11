@@ -86,7 +86,7 @@ test('E66 B1 后端端点骨架：/api/familiar/chat + Gemini 流式主通道 + 
   // 🔴 后继化（E164 刀二，主公军令 2026-12-07）：chat route 新增 IP 地理气象并行解析＋环境/协议/心法后缀块＋协议流过滤器（DeepSeek 降级实距后移）⇒ 窗口 38000→42000
   // 🔴 后继化（E165，主公军令 2026-12-08）：chat route 新增仪式判定＋探针直回＋回礼/心愿语义感应＋仪式提示词叠加（DeepSeek 降级实距见下）⇒ 窗口 46000→49000
   // 🔴 后继化（E165.2，主公军令 2026-12-09）：chat route 新增常规轮今日时间锚点注入＋差旅核对 6h 节流（DeepSeek 降级实距 49277，旧窗 49000 恰截）⇒ 窗口 49000→52000
-  const epBody = s.slice(epIdx, epIdx + 52000);
+  const epBody = s.slice(epIdx, epIdx + 56000); // 🔴 后继化 E167：感知并行发起＋目标日预报＋zh 漏词守卫入路由 ⇒ 52000 ⇒ 56000（DeepSeek 降级字面量须留在窗内）
   assert.ok(epBody.includes('streamFamiliarChatDeepSeek'), '端点内缺降级调用');
   assert.ok(/降级|fallback/.test(epBody), '端点内缺降级注释/逻辑');
 });

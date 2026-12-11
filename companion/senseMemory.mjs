@@ -140,6 +140,7 @@ let _e164PbMod = null;
 let _e164WxPbMod = null;
 let _e1641GeoMod = null;
 let _e1653GeoMod = null; // 🩹 E165.3：显式城市 × 代理防误判纯核
+let _e167Mod = null; // 🆕 E167（主公军令 2026-12-11）：首字提速 × 目的地目标日预报 × 每日牌叙事 × 单语纯净纯核
 let _e1641LpMod = null;
 let _e1641WpMod = null;
 // 🆕 E165（主公军令 2026-12-08）：全球六语节日与太阳回归仪式引擎纯核（核缺席 ⇒ 零破坏）
@@ -218,9 +219,11 @@ async function _e164Core() {
       _e1641LpMod = await import('../web/src/lib/e1641LivingProfile.mjs');
       _e1641WpMod = await import('../web/src/lib/e1641WisdomPrompt.mjs');
       _e1653GeoMod = await import('../web/src/lib/e1653GeoFix.mjs');
+      _e167Mod = await import('../web/src/lib/e167ConversationPolish.mjs'); // 🆕 E167
     }
     // 🩹 E165.2（真页血训 12-10）：感知核必须携带 hot（E165.1 急救纯核）——此前缺席 ⇒「IP 回常驻城自动解绑」与「跨自然日差旅核对」在感知链内恒不触发（死代码）
-    return { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod, g1: _e1641GeoMod, lp: _e1641LpMod, wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot(), g3: _e1653GeoMod };
+    const _e164CoreOut = { ..._e164Mod, weather: _e164WxMod, city: _e164CityMod, pb: _e164PbMod, wxp: _e164WxPbMod, g1: _e1641GeoMod, lp: _e1641LpMod, wp: _e1641WpMod, hot: _e1651HotMod || await _e1651Hot(), g3: _e1653GeoMod };
+    return _e167Mod ? { ..._e164CoreOut, e167: _e167Mod } : _e164CoreOut; // 🆕 E167：感知核携带 e167（核缺席 ⇒ 零破坏）
   } catch {
     return null;
   }
@@ -303,7 +306,18 @@ function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
   }
   return { geo, eff, stated };
 }
-async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, history, preSync) {
+// 🆕 E167（主公军令 2026-12-11）：非天气轮缺缓存 ⇒ 后台静默补齐气象（60s 负向冷却；绝不阻塞本轮，异常吞掉）
+const E167_WARMED = new Map();
+function e167WarmWeather(core, cache, lat, lon) {
+  try {
+    const key = `${lat},${lon}`;
+    if (Date.now() - (Number(E167_WARMED.get(key)) || 0) < 60000) return;
+    E167_WARMED.set(key, Date.now());
+    if (E167_WARMED.size > 500) E167_WARMED.delete(E167_WARMED.keys().next().value);
+    Promise.resolve(core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS })).catch(() => { /* fail-soft */ });
+  } catch { /* fail-soft */ }
+}
+async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, history, preSync, e167o) {
   try {
     const cache = E164_SENSE_CACHE || undefined;
     const g1 = core.g1;
@@ -313,12 +327,21 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     const t0 = Date.now();
     let geo = pre.geo;
     const stated = pre.stated;
+    // 🆕 E167（主公军令 2026-12-11 · 首字提速）：本轮不问天气/气温/穿衣/出行 ⇒ 气象与地名词典只读内存缓存，
+    //    绝不在调用大模型前同步等待 Open-Meteo（缺缓存 ⇒ 跳过并后台静默补齐）；核缺席 ⇒ 维持原行为零破坏。
+    const _e167 = core.e167 || null;
+    const _e167WxNeed = _e167 ? _e167.e167WeatherNeeded(lastUserText, lang) : true;
+    let geoChanged = false; // 🩹 E167 挂账清零：「IP 回常驻城自动解绑」分支此前引用的是另一函数内的变量（严格模式下必 ReferenceError）
+    // 🆕 E167（主公军令 2026-12-11 · 周末自驾）：出行时间 × 目的地已锁定 ⇒ 目的地「目标日」日预报（严禁拿出发地此刻天气糊弄周末穿搭）
+    const _e167Trip = _e167 ? _e167.e167TripTarget(
+      [lastUserText].concat(e167o && Array.isArray(e167o.historyTexts) ? e167o.historyTexts : []),
+      lang, e167o ? e167o.clientDate : '') : null;
     // 🩹 E165.3（主公军令 2026-12-10 · 产线实拍：问上海气温却答台湾代理地 18–25°C）：显式城市最高优先——
     //    问句点名的城市直接查该城实时气象（静态坐标表 → Geocoding 验真）；绝不拿 IP 城市气温张冠李戴，
     //    也不附带任何「挂了代理/实际不在 X」的反问；该城仅本轮有效（不写 home / stay，不消耗 IP 首答核对）。
     let _e1653Ex = null;
     try {
-      const _exName = core.g3 ? core.g3.e1653ExplicitCityName(lastUserText, lang) : '';
+      const _exName = _e167Trip ? _e167Trip.city : (core.g3 ? core.g3.e1653ExplicitCityName(lastUserText, lang) : ''); // 🆕 E167：目标日出行 ⇒ 目的地优先于出发地
       if (_exName) {
         let _exGc = core.hot ? core.hot.e1651LookupCity(_exName) : null;
         if (!_exGc) {
@@ -326,10 +349,22 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
           if (core.g3.e1653ExplicitCityOk(_exTry, _exName)) _exGc = _exTry;
         }
         if (_exGc) {
-          const _exW = await core.weather.e164FetchWeather(_exGc.lat, _exGc.lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+          // 🆕 E167：目标日出行 ⇒ 查目的地该日 daily 预报（非实时）；其余显式城市轮维持实时天气
+          let _exW = _e167Trip
+            ? await core.weather.e164FetchDailyForecast(_exGc.lat, _exGc.lon, _e167Trip.dateISO, { cache, timeoutMs: E164_NET_TIMEOUT_MS })
+            : await core.weather.e164FetchWeather(_exGc.lat, _exGc.lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+          if (_e167Trip && _exW) _exW = { ..._exW, kindLabel: core.weather.e164WeatherLabel(_exW.kind, lang) };
+          // 🆕 E167：「周末」未点明星期 ⇒ 周六＋周日两天都给（第二天失败 ⇒ 只答首日，零破坏）
+          let _exW2 = null;
+          if (_e167Trip && _e167Trip.dateISO2 && _exW) {
+            try {
+              const _w2 = await core.weather.e164FetchDailyForecast(_exGc.lat, _exGc.lon, _e167Trip.dateISO2, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+              if (_w2) _exW2 = { ..._w2, kindLabel: core.weather.e164WeatherLabel(_w2.kind, lang) };
+            } catch { _exW2 = null; }
+          }
           const _exLabel = String((lang === 'zh' && _exGc.zh) ? _exGc.zh : (_exGc.name || _exName)).slice(0, 40);
-          console.log(`[E165.3] explicit city=${_exLabel} static=${_exGc === (core.hot ? core.hot.e1651LookupCity(_exName) : null)} wx=${!!_exW}`);
-          _e1653Ex = { city: _exLabel, source: 'explicit', tier: 'explicit', branch: 'A', weather: _exW, stated: null, firstIpAnswer: false, geo,
+          console.log(`[E165.3] explicit city=${_exLabel} static=${_exGc === (core.hot ? core.hot.e1651LookupCity(_exName) : null)} wx=${!!_exW}${_e167Trip ? ` target-day=${_e167Trip.dateISO}` : ''}`);
+          _e1653Ex = { city: _exLabel, source: 'explicit', tier: 'explicit', branch: 'A', weather: _exW, stated: null, firstIpAnswer: false, geo, forecast: _e167Trip ? { dateISO: _e167Trip.dateISO, offset: _e167Trip.offset, dateISO2: _e167Trip.dateISO2 || '', offset2: _e167Trip.offset2 || 0 } : null, weather2: _exW2, // 🆕 E167：目标日预报随行（周末两天）
             eff: { city: _exLabel, tier: 'explicit', branch: 'A', stayExpired: false, stayNear: false }, ipRaw: '', ipGeo: null, stayCheck: false, explicit: true };
         }
       }
@@ -367,13 +402,22 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
     if (_e1651Static) { lat = _e1651Static.lat; lon = _e1651Static.lon; }
     let labelP = Promise.resolve(null);
     if (!ipGeo && !_e1651Static) {
-      labelP = core.weather.e164GeocodeCity(eff.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+      // 🆕 E167：非天气轮只读缓存（缺 ⇒ 不等待，城市名沿用已知标签）
+      labelP = _e167WxNeed
+        ? core.weather.e164GeocodeCity(eff.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS })
+        : Promise.resolve(_e167 ? _e167.e167CachedGeocode(cache, lang, eff.city) : null);
     } else if (lang !== 'en' && lang !== 'zh' && latinOnly(ipGeo.city)) {
       // 🆕 E164.1：英文 IP 城市名 ⇒ 当前语种转译（Open-Meteo 地名库 language=lang；未果 ⇒ 提示词转译规则兜底）
-      labelP = core.weather.e164GeocodeCity(ipGeo.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+      labelP = _e167WxNeed
+        ? core.weather.e164GeocodeCity(ipGeo.city, lang, { cache, timeoutMs: E164_NET_TIMEOUT_MS })
+        : Promise.resolve(_e167 ? _e167.e167CachedGeocode(cache, lang, ipGeo.city) : null);
     }
-    const weatherP = (Number.isFinite(lat) && Number.isFinite(lon))
-      ? core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : Promise.resolve(null);
+    // 🆕 E167（首字提速）：非天气轮气象只读内存缓存——有缓存就带，无缓存直接跳过（后台静默补齐），砍掉 1–2 秒无效首字等待
+    const _e167WxNet = (la, lo) => core.weather.e164FetchWeather(la, lo, { cache, timeoutMs: E164_NET_TIMEOUT_MS });
+    const _e167WxGet = (la, lo) => (_e167WxNeed
+      ? _e167WxNet(la, lo)
+      : Promise.resolve(_e167 ? _e167.e167CachedWeather(cache, la, lo) : null));
+    const weatherP = (Number.isFinite(lat) && Number.isFinite(lon)) ? _e167WxGet(lat, lon) : Promise.resolve(null);
     const [_gc0, weather] = await Promise.all([labelP, weatherP]);
     const gc = _gc0 || _e1651Static || null;
     if (gc && gc.zh && lang === 'zh') cityLabel = gc.zh; // 🩹 E165.1：静态表城市中文名直出
@@ -381,7 +425,14 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
       if (!ipGeo) { lat = gc.lat; lon = gc.lon; cityLabel = gc.name || cityLabel; }
       else if (gc.name && !latinOnly(gc.name)) cityLabel = gc.name;
     }
-    const wFinal = weather || ((Number.isFinite(lat) && Number.isFinite(lon)) ? await core.weather.e164FetchWeather(lat, lon, { cache, timeoutMs: E164_NET_TIMEOUT_MS }) : null);
+    let wFinal = weather;
+    if (!wFinal && Number.isFinite(lat) && Number.isFinite(lon)) {
+      if (_e167WxNeed) wFinal = await _e167WxNet(lat, lon);
+      else {
+        wFinal = _e167 ? _e167.e167CachedWeather(cache, lat, lon) : null; // 🆕 E167：非天气轮只读缓存（零等待）
+        if (!wFinal) e167WarmWeather(core, cache, lat, lon); // 缺缓存 ⇒ 后台静默补齐，下一轮即有
+      }
+    }
     // 🆕 E165（主公军令 2026-12-08）：地理归属元数据（时区/纬度/国别）随双层记忆落档——仪式引擎据此判定当地日期/南北半球/国别节日
     try {
       if (gc && (eff.tier === 'stay' || eff.tier === 'home')) {
@@ -404,7 +455,7 @@ async function _e164ResolveSense(core, req, auth, lastUserText, lang, markIp, hi
         _e1651StayCheck = core.hot.e1651CrossedDay(core.hot.e1651LocalDay(geo.stay.updated_at, _e1651Tz), core.hot.e1651LocalDay(now, _e1651Tz));
       }
     } catch { /* fail-soft */ }
-    console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? (gc.zh || gc.name) : '-'} wx=${!!wFinal} label=${cityLabel}${_e1651StayCheck ? ' stay-check=1' : ''}`);
+    console.log(`[E164] sense net done t+ ${Date.now() - t0}ms gc=${gc ? (gc.zh || gc.name) : '-'} wx=${!!wFinal} label=${cityLabel}${_e1651StayCheck ? ' stay-check=1' : ''}${geoChanged ? ' stay-unbound=1' : ''}${_e167WxNeed ? '' : ' wx=cache-only'}`);
     const uid = auth && auth.userId ? String(auth.userId) : '';
     let firstIpAnswer = false;
     if (eff.tier === 'ip') {
