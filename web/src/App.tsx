@@ -110,6 +110,8 @@ import { compatComboSigOf } from './lib/compatComboSig.mjs'; // 💳 E148-刀二
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131/e148 闸门守备）
 import { wealthChartSigOf } from './lib/wealthChartSig.mjs';
 import TarotDailyCard from './components/TarotDailyCard';
+// 🩹 E167.1：长期底牌分层角标（六语真值表取词）
+import TarotLayerBadge from './components/TarotLayerBadge';
 // ✦ E84（主公军令 2026-10-22）：Emoji 退役令——模式弹窗图标由 💞/💰 换成
 //    星芒微光 SVG 神秘学矢量（双星交汇星环 / 先天星盘金库），真源 EsotericIcons.tsx。
 import { IconTwinStars, IconNatalVault, IconStarYou, IconMoonTA } from './components/EsotericIcons';
@@ -2422,6 +2424,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
             <div className="ks-tarot-frame">
               <div className="ks-tarot-glyph" style={{ transform: tarotCard.isReversed ? 'rotate(180deg)' : 'none' }}>{tarotCard.emoji}</div>
               <div className="ks-tarot-name">{tarotCard.name}<span className="ks-tarot-orient"> · {tarotCard.orientation}</span></div>
+              {/* 🩹 E167.1：长期底牌角标——与下方「今日塔罗」（流日牌）分层，免误读为互相矛盾 */}
+              <TarotLayerBadge kind="anchor" lang={lang} />
             </div>
           )}
           {tarotLine && (

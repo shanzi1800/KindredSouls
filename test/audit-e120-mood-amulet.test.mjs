@@ -571,3 +571,81 @@ test('E123-12 体验四刀（置灰对比度/实体卡下载/✕关闭/情绪记
   }
   console.log('  [PASS] E123-12: 体验四刀（置灰对比度/实体卡下载/✕关闭/情绪记忆贯通）');
 });
+
+/* ═══════════ 🩹 E167.1（主公军令 2026-12-13）：解冻密函触发疏通 × 单自然日冷却 ═══════════ */
+test('E167.1-SCRIBE 解冻密函：中文冲突词面＋六语同义命中 apology ／ 任意日期可触发（零月相依赖）／ 同账号同自然日冷却', () => {
+  // ① 产线实弹：任意非峰值日输入「和女友闹矛盾了」须命中 apology（根因＝旧词表只有 zh 子串且不含「闹矛盾」）
+  for (const s of ['和女友闹矛盾了', '和男朋友闹别扭了', '我们吵架了', '在冷战', '惹她生气了', '惹他生气了', '哄不好', '怎么哄', '怎么道歉', '还能和好吗', '不理我了']) {
+    const hit = SCR.detectScribeIntent(s);
+    assert.ok(hit && hit.type === 'apology', `「${s}」须命中 apology（E167.1 触发疏通）`);
+  }
+  // 寒暄/日常 fail-closed 不得误伤
+  for (const s of ['你好呀', '今天天气不错', '早安，吃了吗', '周末想去安吉露营', '推荐几家约会餐厅']) {
+    assert.equal(SCR.detectScribeIntent(s), null, `「${s}」必须返回 null`);
+  }
+  // ② 六语同义表达（此前非中文五语种零覆盖）
+  const cases = [
+    ['en', 'We had a fight last night and she is not talking to me', 'apology'],
+    ['en', 'how do I apologize to him', 'apology'],
+    ['en', 'I really miss her', 'longing'],
+    ['fr', 'On s’est disputés et elle ne me parle plus', 'apology'],
+    ['fr', 'Je veux lui présenter des excuses', 'apology'],
+    ['fr', 'Elle me manque', 'longing'],
+    ['es', 'Tuvimos una discusión y no me habla', 'apology'],
+    ['es', 'No sé cómo pedirle perdón', 'apology'],
+    ['es', 'La extraño', 'longing'],
+    ['th', 'เราทะเลาะกันแล้วเขาไม่คุยกับฉัน', 'apology'],
+    ['th', 'อยากขอโทษเขา', 'apology'],
+    ['th', 'คิดถึงเขา', 'longing'],
+    ['vi', 'Chúng tôi cãi nhau và anh ấy không nói chuyện', 'apology'],
+    ['vi', 'Muốn làm hòa với cô ấy', 'apology'],
+    ['vi', 'Em nhớ anh ấy', 'longing'],
+  ];
+  for (const [l, s, type] of cases) {
+    const hit = SCR.detectScribeIntent(s);
+    assert.ok(hit && hit.type === type && hit.lang === l, `${l}「${s}」须命中 ${type}（实为 ${JSON.stringify(hit)}）`);
+  }
+  for (const s of ['Hello, how are you today', 'Nice weather today, right?', 'Bonjour, comment ça va ?', 'Hola, ¿qué tal hoy?', 'สวัสดี วันนี้อากาศดี', 'Chào bạn, hôm nay thời tiết đẹp']) {
+    assert.equal(SCR.detectScribeIntent(s), null, `六语寒暄「${s}」必须返回 null`);
+  }
+  // 复合句 apology 优先于 longing
+  assert.equal(SCR.detectScribeIntent('吵架了，但今天很想她').type, 'apology');
+  // ③ 任意日期可触发：触发器零日期/月相入参（纯文本函数）；消费端接线零仪式/月相门控
+  assert.equal(SCR.detectScribeIntent.length, 1, '触发器只吃文本——不存在月相峰值日限制');
+  const chat = read('web/src/components/FamiliarChatSheet.tsx');
+  const wire = chat.slice(chat.indexOf('const scribeHit = detectScribeIntent(text);'), chat.indexOf('setScribeSlot(scribeIntent ?'));
+  assert.ok(wire.length > 200 && wire.length < 1200, '消费端接线段可定位');
+  assert.equal(/ritual|lunar|moonPeak|peakDay/i.test(wire), false, '密函触发链零月相/仪式依赖');
+  // ④ 单自然日幂等冷却：同账号同日第二次拦截、跨日恢复；他账号/他类型不受牵连
+  const mk = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+  const store = mk();
+  const day1 = new Date(2026, 11, 13, 22, 30).getTime();
+  const day1b = new Date(2026, 11, 13, 23, 50).getTime();
+  const day2 = new Date(2026, 11, 14, 0, 10).getTime(); // 仅 20 分钟后，但已跨自然日
+  const T = SCR.SCRIBE_COOLDOWN_TYPE;
+  assert.equal(T, 'apology');
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', T, day1), false, '当日首次：未冷却');
+  SCR.scribeMarkShown(store, 'acct-A', T, day1);
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', T, day1b), true, '同账号同日第二次：冷却拦截');
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-B', T, day1b), false, '他账号不受牵连');
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', 'longing', day1b), false, '仅 apology 受冷却');
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', T, day2), false, '跨自然日恢复可触发');
+  SCR.scribeMarkShown(store, 'acct-A', T, day2);
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', T, day2 + 3600 * 1000), true, '隔日出卡后当日再冷却');
+  // fail-soft：存储不可用/坏值 ⇒ 不冷却（宁可多出一次卡，也不吞掉情感急救）
+  assert.equal(SCR.scribeIsCoolingDown(null, 'acct-A', T, day1), false);
+  assert.equal(SCR.scribeIsCoolingDown({ getItem() { throw new Error('denied'); } }, 'acct-A', T, day1), false);
+  assert.equal(SCR.scribeIsCoolingDown(store, 'acct-A', T, NaN), false);
+  assert.doesNotThrow(() => SCR.scribeMarkShown(null, 'acct-A', T, day1));
+  assert.equal(SCR.scribeDayKey(new Date(2026, 0, 5, 9, 0).getTime()), '2026-01-05');
+  // ⑤ 账号分档：登录令牌 sub 优先 ⇒ 设备档 ks_user_id ⇒ anon
+  const jwt = 'h.' + Buffer.from(JSON.stringify({ sub: 'uid-9f3', email: 'a@b.co' })).toString('base64url') + '.s';
+  assert.equal(SCR.scribeAccountId({ getItem: (k) => (k === 'ks_access_token' ? jwt : null) }, { getItem: () => 'dev-1' }), 'uid-9f3');
+  assert.equal(SCR.scribeAccountId({ getItem: () => 'not-a-jwt' }, { getItem: () => 'dev-1' }), 'dev-1');
+  assert.equal(SCR.scribeAccountId(null, null), 'anon');
+  // ⑥ 消费端接线：冷却判定＋出卡落档（仅 apology）
+  assert.ok(chat.includes("scribeHit.type === 'apology' && scribeIsCoolingDown(_scribeLs, _scribeAcct, 'apology', Date.now())"), '冷却判定接线');
+  assert.ok(chat.includes("scribeIntent.type === 'apology') scribeMarkShown(_scribeLs, _scribeAcct, 'apology', Date.now())"), '出卡落档接线');
+  assert.ok(/setScribeSlot\(\s*scribeIntent\s*\?\s*\{\s*aid\b/.test(chat), '插槽仍绑定本轮消息 ID');
+  console.log('  [PASS] E167.1-SCRIBE: 触发词库六语 × 任意日期可触发 × 同账号同自然日冷却');
+});

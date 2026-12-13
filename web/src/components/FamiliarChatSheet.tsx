@@ -46,7 +46,7 @@ import { FAMILIAR_LS_KEY } from './FamiliarPicker';
 // 🏆 E121-SCRIBE-SLOT（主公军令 2026-11-03 · 任务 #701 销项）：破冰密函插槽
 //    消费端接线——detectScribeIntent（E120-刀四触发器）＋微缩插槽/大图预览弹层。
 // @ts-ignore —— companionScribeTrigger.mjs 纯 JS 逻辑核（形状由 E120/E121 闸门守备）
-import { detectScribeIntent } from '../lib/companionScribeTrigger.mjs';
+import { detectScribeIntent, scribeAccountId, scribeIsCoolingDown, scribeMarkShown } from '../lib/companionScribeTrigger.mjs';
 // 🏆 E124-LIFESTYLE-MUSE 刀二（主公军令 2026-11-05）：生活方式意图网——密函
 //    静默时接管（STYLE/ROADTRIP 六语捕获；fail-closed 寒暄一律 null）。
 // @ts-ignore —— detectLifestyleIntent.mjs 纯 JS 逻辑核（形状由 E124 闸门守备）
@@ -1256,7 +1256,13 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
        * 文本 detectScribeIntent 命中（apology 优先于 longing）⇒ 激活微缩密函
        * 插槽（绑定本轮 aid，紧随该条 assistant 气泡下方渲染）；未命中 ⇒ null
        * （fail-closed 严禁无意图强推——寒暄一律普通气泡）。 */
-      const scribeIntent = detectScribeIntent(text);
+      /* 🩹 E167.1（主公军令 2026-12-13）：情感急救类解冻密函（apology）同账号同自然日幂等冷却——
+       * 任何日期均可触发（本链路从不挂月相峰值日限制），仅当日已出过卡 ⇒ 不再重复刷屏；隔日再遇矛盾照常出卡。 */
+      const scribeHit = detectScribeIntent(text);
+      const _scribeLs = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+      const _scribeAcct = scribeAccountId((typeof window !== 'undefined' && window.sessionStorage) ? window.sessionStorage : null, _scribeLs);
+      const scribeIntent = (scribeHit && scribeHit.type === 'apology' && scribeIsCoolingDown(_scribeLs, _scribeAcct, 'apology', Date.now())) ? null : scribeHit;
+      if (scribeIntent && scribeIntent.type === 'apology') scribeMarkShown(_scribeLs, _scribeAcct, 'apology', Date.now());
       setScribeSlot(scribeIntent ? { aid, type: (scribeIntent.type as ScribeAmuletType) } : null);
       /* 🏆 E124-LIFESTYLE-MUSE 刀二：密函静默 ⇒ 生活方式意图网接管（STYLE/
        * ROADTRIP 六语捕获；fail-closed 未命中一律 null 严禁强推）。两槽互斥：

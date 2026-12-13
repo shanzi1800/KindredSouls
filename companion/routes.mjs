@@ -773,11 +773,12 @@ async function familiarChatHandler(req, res) {
         const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];
         // 🆕 E164.1：zh 仅 IP 分支——英文 IP 地名不得原样夹进简体回复（须写成简体标准地名）
         if (_e1641IpEn && _e163Acc.includes(_e1641IpEn)) _e1641Hits.push(_e1641IpEn);
-        // 🆕 E167（主公军令 2026-12-11 · 单语纯净）：zh 回复夹杂英文生活词（Outside / Weekend…）⇒ 与套话/语种偏移共用同一重试槽弃流重试一次
-        //    （仅当累计缓冲尾部 12 字内新出现拉丁字母才复检；末尾半截词不判，防把还没吐完的词误杀）
-        const _e167Leak = (lang === 'zh' && !_e163Hits.length && !_e1641Hits.length && _e164 && _e164.e167 && /[A-Za-z]/.test(_e163Acc.slice(-12)))
-          ? _e164.e167.e167ZhLatinLeaks(_e163Acc, _e118Name ? [_e118Name] : []) : [];
-        const _e163Drift = _e163Hits.length ? 'cliche' : (_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []) || (_e1641Hits.length ? 'e1641-cs' : (_e167Leak.length ? 'e167-latin' : '')));
+        // 🩹 E167.1（主公军令 2026-12-13）：zh 英文漏词「流中弃流守卫」退役——旧守卫对白名单外一切拉丁词弃流重试
+        //    （推荐餐厅带 Bistro / Omakase / Jean-Georges 店名即误杀 ⇒ 弃流重试失败落 CHAT_FAILED 系统故障）。
+        //    现仅由终帧静默替换口癖黑名单词（见下方 e167StripZhLatin），流中零 abort；表外拉丁字符（专名/缩写/楼层/货币）一律放行。
+        //    🔴 后继化：严禁恢复任何以「出现拉丁字母」为条件的 ctrl.abort()
+        const _e163Drift = _e163Hits.length ? 'cliche' : (_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : []) || (_e1641Hits.length ? 'e1641-cs' : ''));
+        //    （E167.1 退役占位：原 _e167Leak 流中检测两行，行数占位保锚窗）
         if (_e163Drift) {
           _e163Violated = true;
           _e163Kind = String(_e163Drift);
@@ -928,7 +929,7 @@ async function familiarChatHandler(req, res) {
         try {
           text = await streamFamiliarChatGemini({
             systemText: _e165System,
-            messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? (_e163Kind === 'e167-latin' && _e164.e167 ? _e164.e167.e167LatinRetryHint(lang) : _e163.localeRetryHint(lang, _e163Kind)) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
+            messages: [...messages, { role: 'user', content: _e1641CityVio ? _e164.wp.e1641CityRetryHint(lang, _e1641IpEn) : (_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind) : (_e1421IsNameVio ? _e1421NameRetryHint(lang, _e118Name, _e1421QuotaLeft) : _e115RetryHint(lang, g115))) }],
             signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
@@ -1017,11 +1018,12 @@ async function familiarChatHandler(req, res) {
             _e163Healed.changed = true;
           }
         }
-        // 🆕 E167（单语纯净）：zh 终文本英文生活词后置净化——流中守卫漏网的最后兜底（只删漏出词，CJK 不受影响、绝不清空）
+        // 🆕 E167（单语纯净）＋ 🩹 E167.1：zh 终文本口癖漏词静默替换——唯一净化口（黑名单词 ⇒ 自然中文；表外拉丁词放行；
+        //    CJK 不受影响、绝不清空、绝不抛出、绝不弃流）
         if (lang === 'zh' && _e164 && _e164.e167) {
           const _e167W = _e164.e167.e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : []);
           if (_e167W.hits.length && _e167W.text && _e167W.text !== _e163Healed.text) {
-            console.log(`[E167] final strip zh latin leaks hits=${_e167W.hits.slice(0, 6).join('|')}`);
+            console.log(`[E167] final silent fix zh tic words hits=${_e167W.hits.slice(0, 6).join('|')}`);
             _e163Healed.text = _e167W.text;
             _e163Healed.changed = true;
           }

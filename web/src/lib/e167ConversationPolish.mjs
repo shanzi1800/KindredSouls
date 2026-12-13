@@ -8,7 +8,7 @@
  *   · e167DestinationName           —— 出行/穿搭问句里的目的地（「从上海出发去安吉」取安吉，不取出发地）
  *   · e167ForecastSummary / e167ForecastLine —— 目的地目标日预报摘要与作答铁令（六语）
  *   · e167IsDailyCalibration / e167DailyCardBlock —— 「今日坐标与心境校准」胶囊命中判定与首句锚定块（六语）
- *   · e167ZhLatinLeaks / e167StripZhLatin / e167LatinRetryHint —— zh 回复英文生活词漏出：流中检测 / 后置净化 / 纠偏重试句
+ *   · e167ZhLatinLeaks / e167StripZhLatin —— zh 回复中英夹杂口癖漏词：精准黑名单检测 / 终帧静默替换（E167.1：绝不弃流重试）
  * 🔴 纪律：规则按句式形态通用化，严禁写死任何城市；坏形状 ⇒ false / null / []，绝不抛出。
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -479,48 +479,47 @@ export function e167DailyCardBlock(lang, o) {
   return (T[l] || T.en)();
 }
 
-/* ═══════════════ 五、zh 回复英文生活词漏出（单语纯净加固） ═══════════════ */
+/* ═══════════════ 五、zh 回复中英夹杂口癖漏词（E167.1 重构：精准黑名单 · 静默替换 · 绝不弃流） ═══════════════ */
+/* 🩹 E167.1（主公军令 2026-12-13）：旧守卫＝「白名单之外一切拉丁词一律判漏」⇒ 推荐餐厅带店名（Bistro / Omakase /
+ *    Jean-Georges…）即被弃流重试 ⇒ 重试失败落 CHAT_FAILED 系统故障。现改为**口癖黑名单**：表外拉丁字符一律放行
+ *    （餐厅/咖啡馆/酒馆外文专名、商圈缩写 K11/BFC/iapm、楼层门牌 B1/No.、货币单位 RMB/km/h…），命中黑名单也只在
+ *    终帧静默替换成自然中文——本核零抛出，调用方不得据此弃流。 */
 
-/** zh 行文里可保留拉丁字母的常用词（单位、通用缩写小写形、常见专名；全大写 ≤6 字母缩写与单字母默认放行） */
-const ZH_LATIN_KEEP = new Set(('ok ph vs cc db px mg ml mm cm km kg kcal kwh mah hz ppm lux omega pdf ppt app vip dna gdp cpu gpu gps led usb ceo cfo coo kpi okr atm qr mri id ip ui '
-  + 'iphone ipad mac airpods apple icloud ios ipados macos watchos appstore apps '
-  + 'whatsapp instagram facebook google youtube netflix spotify linkedin notion slack zoom gmail excel powerpoint outlook teams figma github gitlab jira kindle switch playstation xbox tesla '
-  + 'chatgpt deepseek gemini claude cursor copilot midjourney photoshop lightroom procreate strava telegram snapchat chrome safari windows android linux edge '
-  + 'store maps docs sheets meet translate photos starbucks nike adidas uniqlo').split(' ').filter(Boolean));
-/** 需要整词保护的英文专名短语（先遮蔽再扫描；大小写不敏感） */
-const ZH_LATIN_PHRASES = /\b(?:App\s?Store|Google\s?(?:Maps|Drive|Docs|Sheets|Meet|Earth|Pay|Translate|Photos)|Apple\s?(?:Watch|Pay|Music|Health)|YouTube\s?Music|Final\s?Cut|Stable\s?Diffusion|South\s?Africa|New\s?York|San\s?Francisco|Los\s?Angeles|United\s?Kingdom|Costa\s?Rica|New\s?Zealand|Las\s?Vegas|Hong\s?Kong|Sri\s?Lanka|Burkina\s?Faso|El\s?Paso)\b/gi;
+/** 中英夹杂口癖黑名单（整词命中、大小写不敏感）——仅这些词判漏；表外一律放行 */
+const ZH_TIC_WORDS = new Set(('outside weekend actually honestly maybe vibe mood energy okay sorry really '
+  + 'babe baby honey darling cute nice cool lovely amazing perfect hmm hey wow lol oh yeah').split(' ').filter(Boolean));
+/** 口癖 ⇒ 自然中文（缺称呼类词条 ⇒ 删除；称呼随关系模式而异，机械替换反而穿帮） */
+const ZH_TIC_FIX = Object.freeze({
+  outside: '户外', weekend: '周末', actually: '其实', honestly: '说真的', maybe: '也许', vibe: '氛围', mood: '心情', energy: '能量',
+  okay: '好', sorry: '抱歉', really: '真的', cute: '可爱', nice: '不错', cool: '酷', lovely: '美好', amazing: '惊艳', perfect: '完美',
+  hmm: '嗯', hey: '嘿', wow: '哇', lol: '哈哈', oh: '哦', yeah: '嗯',
+});
+/** 专名语境（先遮蔽再扫描）：引号/书名号内、多词大写拉丁串（Jean Georges / Maybe Tapas）、口癖词紧邻店类通名（Mood 餐厅） */
+const ZH_TIC_PROPER_SPAN = /「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|‘[^’\n]*’|"[^"\n]*"|《[^》\n]*》|[A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+)+/g;
+const ZH_TIC_SHOP_TAIL = /^\s*(?:餐厅|咖啡|咖啡馆|酒吧|酒馆|小馆|小酒馆|料理|烘焙|甜品|甜点|茶室|书店|俱乐部|酒店|宾馆|药房|画廊|剧场|音乐厅|厅|居|楼|轩|阁|吧|店|馆|屋|坊|堂)/;
 const ZH_LATIN_TOKEN = /(?<![A-Za-z0-9])(?<!\d-)[A-Za-z]+(?:[-'’][A-Za-z]+)*(?![A-Za-z0-9])/g;
 
 /**
- * zh 文本里的英文生活词漏出检测（流中累计缓冲 / 终文本共用；宁窄勿宽）。
- * 放行：单字母（T 恤／B 超）、全大写 ≤6 字母缩写（OK／VPN／PDF）、单位与专名白名单、主人昵称、链接与邮箱。
+ * zh 文本里的中英夹杂口癖漏词检测（终帧后置净化用；宁窄勿宽——表外拉丁词一律放行）。
  * @param {string} text 待检文本
  * @param {string[]} [keepNames] 逐字保留的昵称
- * @param {boolean} [final] true＝终文本（末尾词已完整，须参检）；缺省＝流式（末尾词可能只是半截，不判）
- * @returns {string[]} 漏出词（去重，按出现序）；[] ＝ 合格
+ * @param {boolean} [final] true＝终文本；缺省＝流式（末尾词可能只是半截，不判）
+ * @returns {string[]} 命中的口癖词（原大小写，去重，按出现序）；[] ＝ 合格
  */
 export function e167ZhLatinLeaks(text, keepNames, final) {
   let s = String(text || '');
   if (!s || !/[A-Za-z]/.test(s)) return [];
   const names = (Array.isArray(keepNames) ? keepNames : []).filter((n) => typeof n === 'string' && n.length >= 2);
   for (const n of names) s = s.split(n).join(' ');
-  for (const n of names) {
-    for (let k = n.length - 1; k >= 2; k -= 1) {
-      if (s.endsWith(n.slice(0, k))) { s = s.slice(0, Math.max(0, s.length - k)); break; }
-    }
-  }
-  s = s.replace(/https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gi, ' ');
-  s = s.replace(ZH_LATIN_PHRASES, ' ');
   if (!final) s = s.replace(/[A-Za-z]+(?:[-'’][A-Za-z]+)*$/, ' ');
+  s = s.replace(/https?:\/\/\S+|www\.\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gi, ' ');
+  s = s.replace(ZH_TIC_PROPER_SPAN, ' ');
   const out = [];
   for (const m of s.matchAll(ZH_LATIN_TOKEN)) {
-    const w = m[0];
-    if (w.length === 1) continue;
-    if (w === w.toUpperCase() && w.length <= 6) continue;
-    const lw = w.toLowerCase();
-    if (w.length === 2 && !ZH_LATIN_KEEP.has(lw)) { out.push(w); continue; }
-    if (ZH_LATIN_KEEP.has(lw)) continue;
-    out.push(w);
+    const lw = m[0].toLowerCase();
+    if (!ZH_TIC_WORDS.has(lw)) continue; // 表外拉丁词（专名/缩写/单位/楼层/货币…）一律放行
+    if (ZH_TIC_SHOP_TAIL.test(s.slice(m.index + m[0].length, m.index + m[0].length + 6))) continue; // 「Mood 餐厅」＝店名
+    out.push(m[0]);
   }
   return Array.from(new Set(out));
 }
@@ -528,7 +527,8 @@ export function e167ZhLatinLeaks(text, keepNames, final) {
 const escRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * 后置净化：删除 zh 终文本里漏出的英文生活词并收拾空格标点（全部命中也不会清空原文——CJK 不受影响）。
+ * 终帧静默净化：把 zh 终文本里的口癖漏词替换成自然中文（无对应词 ⇒ 删除）并收拾空格标点。
+ * 全部命中也不会清空原文（CJK 不受影响）；零抛出。
  * @returns {{text:string, hits:string[]}}
  */
 export function e167StripZhLatin(text, keepNames) {
@@ -536,21 +536,19 @@ export function e167StripZhLatin(text, keepNames) {
   const hits = e167ZhLatinLeaks(s0, keepNames, true);
   if (!hits.length) return { text: s0, hits: [] };
   let s = s0;
-  for (const w of hits) s = s.replace(new RegExp(`(?<![A-Za-z0-9])${escRe(w)}(?![A-Za-z0-9])`, 'g'), ' ');
+  for (const w of hits) {
+    const fix = ZH_TIC_FIX[w.toLowerCase()];
+    s = s.replace(new RegExp(`(?<![A-Za-z0-9])${escRe(w)}(?![A-Za-z0-9])`, 'g'), fix ? ` ${fix} ` : ' ');
+  }
   if (!/[\u4e00-\u9fff]/.test(s)) return { text: s0, hits };
   s = s.replace(/[ \t]+([\n，。！？、；：）」』”…])/g, '$1')
-    .replace(/([（「『“])[ \t]+/g, '$1')
+    .replace(/([（「『“《])[ \t]+/g, '$1')
+    .replace(/([，。！？、；：）」』”])[ \t]+(?=[\u4e00-\u9fff「“《]|$)/gm, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/([\u4e00-\u9fff])[ \t]+(?=[\u4e00-\u9fff])/g, '$1')
     .replace(/[，、；：][ \t]*(?=[。！？，、；：）」』”]|$)/gm, '')
-    .split('\n').map((ln) => ln.trim()).join('\n')
+    .split('\n').map((ln) => ln.trim().replace(/^[，、；：]+/, '')).join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   return { text: s || s0, hits };
-}
-
-/** 弃流重试纠偏句（仅 zh 启用；其余语种 ⇒ 空串） */
-export function e167LatinRetryHint(lang) {
-  if (loc(lang) !== 'zh') return '';
-  return '（书写修正：上一稿在中文回复里夹杂了英文单词。请重新作答：全文只用简体中文书写，像 Outside、Weekend、Sorry 这类英文生活词一律换成自然的中文说法，只保留主人的昵称和必要的专有名词缩写；其余口吻与格式要求照旧。）';
 }

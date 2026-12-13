@@ -417,6 +417,23 @@ export const METAPHYSICS_TRUTH_TABLE: MetaphysicsTruthTableSchema = {
       th: 'ข้อความพร้อมส่งเพื่อคลายใจ',
       vi: 'Lời Nhắn Phá Băng Gửi Đối Phương',
     },
+    /* ── 🆕 E167.1（主公军令 2026-12-13）：一次性报告页「长期底牌 × 今日流日塔罗」六语分层角标（钦定逐字录入）── */
+    tarot_report_anchor_badge: {
+      zh: '关系长期底牌',
+      en: 'Relationship Anchor Card',
+      fr: 'Arcane de Fond',
+      es: 'Arcano de Fondo',
+      th: 'ไพ่พื้นดวงความสัมพันธ์',
+      vi: 'Lá Bài Nền Mối Quan Hệ',
+    },
+    tarot_daily_transit_badge: {
+      zh: '今日流日塔罗 · 每日零点更新',
+      en: 'Daily Transit Tarot · Refreshes Midnight',
+      fr: 'Arcane du Jour · Renouvelé à minuit',
+      es: 'Arcano del Día · Renovado a medianoche',
+      th: 'ไพ่ประจำวัน · อัปเดตเที่ยงคืน',
+      vi: 'Bài Tarot Hôm Nay · Làm mới 0 giờ',
+    },
     soul_os_signature: {
       zh: SOUL_OS_SIGNATURE,
       en: SOUL_OS_SIGNATURE,

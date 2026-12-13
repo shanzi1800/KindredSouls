@@ -19,6 +19,8 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载文案（军令逐字六语）
+// 🩹 E167.1：流日塔罗分层角标（六语真值表取词）
+import TarotLayerBadge from './TarotLayerBadge';
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131/e148 闸门守备）
 import { wealthChartSigOf } from '../lib/wealthChartSig.mjs';
 // @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
@@ -175,6 +177,8 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
       <div style={{ fontSize: '13px', color: '#F5D08A', fontWeight: 700, marginBottom: '10px' }}>
         {L_TITLE[lang] || L_TITLE.en}
       </div>
+      {/* 🩹 E167.1：流日塔罗角标——与上方报告塔罗主牌（长期底牌）分层，免误读为互相矛盾 */}
+      <TarotLayerBadge kind="transit" lang={lang} style={{ marginTop: '-2px', marginBottom: '10px' }} />
 
       {phase === 'probe' && (
         // 🤝 E161-刀二/刀五：付讫回跳后零点击自动翻牌的加载态文案（auto_gen_tarot 军令词条；泰语 overflow-wrap 全局规则覆盖）

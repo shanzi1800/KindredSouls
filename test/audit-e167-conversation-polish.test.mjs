@@ -8,7 +8,7 @@
  *  刀二 目的地目标日预报：周末/周六/明天 × 目的地 ⇒ 目的地该日 daily 预报（禁出发地实时天气）；「周末」未点明星期 ⇒ 周六＋周日。
  *  刀三 补剂/晚间饮品服用时间：助眠类恒睡前 1.5–2 小时；养生引擎六语文案同步。
  *  刀四 牌叙事分层：报告底牌 × 流日牌双层；胶囊首句锚定当日日期与流日牌；开场白六语改「上次那份报告留下的底牌」。
- *  刀五 zh 英文漏词封杀：系统指令＋流中检测＋终帧净化。
+ *  刀五 zh 英文漏词封杀：系统指令＋终帧静默净化（🩹 E167.1：流中弃流守卫退役——白名单外拉丁词误杀餐厅店名 ⇒ 改精准口癖黑名单）。
  *  刀六 密函画布人称分层：上半区「灵宠寄语」／下半区细金引文框「可直接发送给对方的破冰私信」；中文态副标题零 TEMPERANCE ALIGNMENT。
  *  刀七 挂账清零：geoChanged 自动解绑（行为级）／sandbox reset-familiar 补 SB_URL/SB_KEY／RAILWAY_DEPLOY.md 退役。
  *  🔴 纪律：零 DDL、零网络、零本机大模型；纯核＋VM 抽函数＋Mock Canvas；本文件不启任何服务。
@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import * as E167 from '../web/src/lib/e167ConversationPolish.mjs';
@@ -412,38 +413,95 @@ test('E167-4c 开场白六语：报告牌表述为「上次那份报告留下的
 
 /* ═══════════════ 刀五 · zh 英文漏词 ═══════════════ */
 
-test('E167-5a zh 英文生活词漏出检测与净化：Outside/Weekend 被删，昵称/缩写/单字母/白名单/链接邮箱保留', () => {
+test('E167-5a zh 中英夹杂口癖漏词检测与静默替换：黑名单词 ⇒ 自然中文；昵称/链接邮箱/表外拉丁词放行', () => {
   const leak = (t, names, final) => E167.e167ZhLatinLeaks(t, names, final);
   assert.deepEqual(leak('今天心情 Outside。', [], true), ['Outside']);
   assert.deepEqual(leak('这个 Weekend 去 Outside 走走，记得带 T 恤和 iPhone，开 VPN。', [], true), ['Weekend', 'Outside']);
   assert.deepEqual(leak('这个 Weekend 去 Outside 走走，记得带 T 恤和 iPhone，开 VPN，Alex 说 OK', ['Alex'], true), ['Weekend', 'Outside']);
-  assert.deepEqual(leak('Alex，今天 OK 的，带好 iPhone 和充电器，开 VPN，穿 T 恤，B 超也约了。', ['Alex'], true), [], '白名单/缩写/单字母/昵称放行');
+  assert.deepEqual(leak('Alex，今天 OK 的，带好 iPhone 和充电器，开 VPN，穿 T 恤，B 超也约了。', ['Alex'], true), [], '昵称/缩写/单字母放行');
   assert.deepEqual(leak('详情见 https://kindredsouls.online/x?a=1 或给 me@test.com 发邮件。', [], true), [], '链接邮箱放行');
-  assert.deepEqual(leak('文件是 report-final.pdf 和 notes', [], true), ['report-final', 'notes'], '连字符词整体判漏；.pdf 不计入词');
-  assert.deepEqual(leak('数据 3D 打印 OK', [], true), [], '数字紧邻单字母/全大写缩写放行');
+  assert.deepEqual(leak('文件是 report-final.pdf 和 notes', [], true), [], '表外拉丁词放行（E167.1：黑名单之外一律不判漏）');
   assert.deepEqual(leak('今天 really', [], false), [], '流式：末尾半截词不判');
   assert.deepEqual(leak('', [], true), [], '空文本');
   assert.deepEqual(leak('今天 really', [], true), ['really']);
   const strip = E167.e167StripZhLatin('这个 Weekend 去 Outside 走走，记得带 T 恤。', []);
   assert.deepEqual(strip.hits.sort(), ['Outside', 'Weekend']);
-  assert.equal(strip.text, '这个去走走，记得带 T 恤。');
-  assert.equal(E167.e167StripZhLatin('Outside Weekend', []).text, 'Outside Weekend', '全拉丁文本不清空（守卫不做全文替换）');
+  assert.equal(strip.text, '这个周末去户外走走，记得带 T 恤。', '口癖词静默替换为自然中文，中英混排空格收拾干净');
+  assert.equal(E167.e167StripZhLatin('Outside Weekend', []).text, 'Outside Weekend', '全拉丁文本不改写（守卫不做全文替换）');
   assert.deepEqual(E167.e167StripZhLatin('今天很好', []).hits, []);
-  assert.ok(E167.e167LatinRetryHint('zh').includes('夹杂了英文单词'), 'zh 纠偏句');
-  assert.equal(E167.e167LatinRetryHint('en'), '');
-  assert.equal(E167.e167LatinRetryHint('th'), '');
 });
 
-test('E167-5b zh 漏词三层防线接线：系统指令（规则 10）＋流中守卫接弃流重试＋终帧后置净化', () => {
+test('E167.1-5c 餐厅推荐零误杀：外文店名/商圈缩写/楼层门牌/货币单位零判漏零改写；口癖词仍被静默替换', () => {
+  const s = '约会的话推荐去外滩的 Jean-Georges，或者「Ultraviolet by Paul Pairet」，人均 RMB 3000；轻松一点可以去新天地的 Bistro、'
+    + '静安寺的 Cafe、Tapas 小馆、Omakase 吧台、Lounge Bar。K11 的 B1 有家 Bistro，BFC 3F 的 No. 5 也不错，离地铁约 2 km，'
+    + '步行 15 min，今晚气温约 12 ℃。VIP 座位在 2F，CBD 那家 Starbucks 也行，TX 淮海那边有一家 Maybe Tapas。';
+  assert.deepEqual(E167.e167ZhLatinLeaks(s, [], true), [], '专名/缩写/楼层/门牌/货币/单位一律放行');
+  assert.deepEqual(E167.e167StripZhLatin(s, []), { text: s, hits: [] }, '原文逐字不改写');
+  // 专名语境：引号内、多词大写拉丁串、口癖词紧邻店类通名 ⇒ 不判
+  assert.deepEqual(E167.e167ZhLatinLeaks('去「Mood」坐坐，再去 Vibe 餐厅 和 Energy 咖啡馆。', [], true), []);
+  assert.deepEqual(E167.e167ZhLatinLeaks('「Sorry」是他家招牌甜品名，Weekend Bistro 在 9F。', [], true), []);
+  // 口癖黑名单精准命中（大小写混写、紧贴汉字）⇒ 静默替换为自然中文；称呼类删除
+  const a = E167.e167StripZhLatin('Sorry，Honestly 这个周末的 Vibe 很 Okay，Maybe 去 Outside 走走，Babe 别难过。', []);
+  assert.deepEqual(a.hits.sort(), ['Babe', 'Honestly', 'Maybe', 'Okay', 'Outside', 'Sorry', 'Vibe']);
+  assert.equal(a.text, '抱歉，说真的这个周末的氛围很好，也许去户外走走，别难过。');
+  assert.equal(E167.e167StripZhLatin('真的really不错', []).text, '真的真的不错', '紧贴汉字的口癖词同样替换');
+});
+
+test('E167-5b zh 漏词两层防线接线：系统指令（规则 10）＋终帧静默替换；流中零弃流（E167.1）', () => {
   const P = PERSONA();
   assert.ok(P.includes("'10. 语种纯净："), '系统指令：规则 10');
   assert.ok(P.includes('Outside、Weekend、Sorry、Okay、Babe'), '系统指令须点名产线漏词');
-  assert.ok(ROUTES.includes("const _e167Leak = (lang === 'zh'"), '流中守卫');
-  assert.ok(ROUTES.includes("_e167Leak.length ? 'e167-latin' : ''"), '漏词接入弃流重试链');
-  assert.ok(ROUTES.includes("_e163Kind === 'e167-latin' && _e164.e167 ? _e164.e167.e167LatinRetryHint(lang)"), '重试纠偏句走专用句');
-  assert.ok(ROUTES.includes('e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : [])'), '终帧后置净化');
+  assert.ok(ROUTES.includes('e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : [])'), '终帧静默替换');
   const fin = ROUTES.slice(ROUTES.indexOf('e167StripZhLatin(_e163Healed.text'));
-  assert.ok(fin.indexOf('_e163Healed.changed = true') > 0, '净化有改动 ⇒ 触发 reset 帧重发');
+  assert.ok(fin.indexOf('_e163Healed.changed = true') > 0, '替换有改动 ⇒ 触发 reset 帧重发');
+  // 🩹 E167.1：流中弃流链路退役（旧 _e167Leak / e167-latin / 纠偏重试句三件套零残留）
+  assert.equal(ROUTES.includes('e167ZhLatinLeaks('), false, '流中弃流检测已退役');
+  assert.equal(ROUTES.includes('e167-latin'), false, '弃流标签已退役');
+  assert.equal(ROUTES.includes('e167LatinRetryHint'), false, '弃流纠偏句已退役');
+  const dg = ROUTES.slice(ROUTES.indexOf('const deltaGuard = (t) => {'), ROUTES.indexOf('const _e164Filter = _e164 ?'));
+  assert.ok(dg.length > 500, 'deltaGuard 源码段可定位');
+  const dgCode = dg.replace(/\/\/[^\n]*/g, ''); // 剔除注释后看代码本体
+  assert.equal(dgCode.includes('e167'), false, 'deltaGuard 代码内零 e167 引用');
+  assert.equal(dgCode.includes('[A-Za-z]'), false, '守卫代码零「出现拉丁字母即违规」条件');
+});
+
+test('E167.1-5d 行为级：流中守卫实跑——餐厅英文名/Bistro/K11/RMB/B1 回复 0 弃流 0 报错；套话/语种偏移守卫仍在岗', async () => {
+  const E163 = await import('../web/src/lib/e163ChatIntellect.mjs');
+  const a0 = ROUTES.indexOf('const deltaGuard = (t) => {');
+  const a1 = ROUTES.indexOf('// 🆕 E164（主公军令 2026-12-07）：回复尾协议');
+  const src = ROUTES.slice(a0, a1);
+  const mk = () => {
+    const st = { aborted: 0, out: '' };
+    const ctx = {
+      g115: null, pronRetried: false, pronViolated: false, pronAcc: '',
+      _e118Name: null, _e1421NameRetried: false, _e1421NameQuotaLeft: 1, _e1421NameAcc: '', _e1421NameViolated: false,
+      _e163: E163, _e163Acc: '', _e163Violated: false, _e163Kind: '', _e164: { e167: E167, wp: { e1641BannedHits: () => [] } },
+      _e1641IpEn: '', lang: 'zh', mode: 'girlfriend',
+      ctrl: { abort: () => { st.aborted += 1; } }, console: { warn: () => {}, log: () => {} },
+      res: { write: () => true }, JSON,
+      emitDelta: (t) => { st.out += t; },
+      _e144BreathingSplitSync: (x) => x, _e144Rhythm: null, _e147OutWashSync: (x) => x, _e147Guard: null, _e1421BrandWash: (x) => x, _e143VeilWashSync: (x) => x, _e143Veil: null, _e147ColdClimate: null,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(src + '\nthis.dg = deltaGuard;', ctx);
+    return { st, dg: ctx.dg, ctx };
+  };
+  // ① 餐厅推荐（含上海外文店名/商圈缩写/楼层/货币）逐字流出：零 abort、零违规
+  const r = mk();
+  for (const ch of '约会推荐去外滩 Jean-Georges，人均 RMB 3000；轻松点可以去 K11 的 Bistro（B1），BFC 3F 的 Tapas 小馆也行，Omakase 吧台记得提前订。') r.dg(ch);
+  assert.equal(r.st.aborted, 0, '餐厅回复零弃流');
+  assert.equal(r.ctx._e163Violated, false, '餐厅回复零违规');
+  assert.equal(r.st.out.includes('Jean-Georges') && r.st.out.includes('K11') && r.st.out.includes('RMB') && r.st.out.includes('B1'), true, '店名/缩写/货币/楼层逐字保留');
+  // ② 口癖词混入餐厅回复：同样零 abort（只在终帧静默替换）
+  const r2 = mk();
+  for (const ch of '这个 Weekend 去 Outside 走走，Maybe 去 K11 的 Bistro。Sorry，人均 RMB 300。') r2.dg(ch);
+  assert.equal(r2.st.aborted, 0, '口癖词不弃流');
+  assert.equal(r2.ctx._e163Violated, false);
+  assert.deepEqual(E167.e167StripZhLatin(r2.st.out, []).hits.sort(), ['Maybe', 'Outside', 'Sorry', 'Weekend'], '终帧静默替换照常命中');
+  // ③ 既有守卫在岗：zh 回复整段英文（语种偏移）仍弃流重试
+  const r3 = mk();
+  for (const ch of 'This is a pure english reply from the companion tonight.') r3.dg(ch);
+  assert.equal(r3.st.aborted, 1, 'zh 纯英文回复仍须弃流（E163 localeDrift 在岗）');
 });
 
 /* ═══════════════ 刀六 · 密函画布人称分层 ═══════════════ */
@@ -574,4 +632,50 @@ test('E167-7c 根目录 RAILWAY_DEPLOY.md 退役（0 字节零引用）', () => 
   assert.equal(fs.existsSync(path.join(ROOT, 'RAILWAY_DEPLOY.md')), false, '文件须删除');
   const tracked = execFileSync('git', ['ls-files', 'RAILWAY_DEPLOY.md'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(tracked.trim(), '', '须移出版本库');
+});
+
+/* ═══════════════ 🩹 E167.1 · 报告页双塔罗六语分层角标 ═══════════════ */
+
+test('E167.1-7 报告页双塔罗六语分层角标：真值表钦定逐字 ＋ 主牌区/今日塔罗区挂载 ＋ 图标锁宽与泰语折行护栏 ＋ 单语纯净', () => {
+  const anchor = uiTerm('tarot_report_anchor_badge');
+  const transit = uiTerm('tarot_daily_transit_badge');
+  assert.deepEqual(anchor, { zh: '关系长期底牌', en: 'Relationship Anchor Card', fr: 'Arcane de Fond', es: 'Arcano de Fondo', th: 'ไพ่พื้นดวงความสัมพันธ์', vi: 'Lá Bài Nền Mối Quan Hệ' });
+  assert.deepEqual(transit, {
+    zh: '今日流日塔罗 · 每日零点更新', en: 'Daily Transit Tarot · Refreshes Midnight', fr: 'Arcane du Jour · Renouvelé à minuit',
+    es: 'Arcano del Día · Renovado a medianoche', th: 'ไพ่ประจำวัน · อัปเดตเที่ยงคืน', vi: 'Bài Tarot Hôm Nay · Làm mới 0 giờ',
+  });
+  // 单语纯净：zh 零拉丁字母；en/fr/es/vi 零汉字零泰文；th 泰文在场
+  for (const txt of [anchor.zh, transit.zh]) assert.equal(/[A-Za-z]/.test(txt), false, `zh 角标须零拉丁字母：${txt}`);
+  for (const l of ['en', 'fr', 'es', 'vi']) {
+    for (const txt of [anchor[l], transit[l]]) assert.equal(/[\u4e00-\u9fff\u0e00-\u0e7f]/.test(txt), false, `${l} 角标须零汉字零泰文：${txt}`);
+  }
+  for (const txt of [anchor.th, transit.th]) assert.ok(/[\u0e00-\u0e7f]/.test(txt) && !/[\u4e00-\u9fff]/.test(txt), `th 角标须泰文且零汉字：${txt}`);
+  // 挂载：一次性报告塔罗主牌区（.ks-tarot-frame 内、牌名之下）＋ 今日塔罗区（标题之下）
+  const BADGE = read('web/src/components/TarotLayerBadge.tsx');
+  const APP = read('web/src/App.tsx');
+  const CARD = read('web/src/components/TarotDailyCard.tsx');
+  const iFrame = APP.indexOf('className="ks-tarot-frame"');
+  const iName = APP.indexOf('className="ks-tarot-name"', iFrame);
+  const iBadge = APP.indexOf('<TarotLayerBadge kind="anchor" lang={lang} />');
+  const iLine = APP.indexOf('className="ks-tarot-line"', iFrame);
+  assert.ok(iFrame > 0 && iName > iFrame && iBadge > iName && iLine > iBadge, '长期底牌角标须落在塔罗主牌区（牌名之下、解读行之上）');
+  assert.equal(count(APP, '<TarotLayerBadge'), 1, '报告主牌区恰一枚');
+  assert.ok(CARD.includes('<TarotLayerBadge kind="transit" lang={lang}'), '今日塔罗区须挂流日角标');
+  assert.equal((CARD.match(/<TarotLayerBadge/g) || []).length, 1, '今日塔罗区恰一枚');
+  assert.ok(APP.includes("import TarotLayerBadge from './components/TarotLayerBadge'") && CARD.includes("import TarotLayerBadge from './TarotLayerBadge'"), '两处导入在位');
+  // 文案单一真源＝玄学真值表（零 i18n 键扰动）
+  assert.ok(BADGE.includes("getMetaphysicsTerm('ui', BADGE_KEY[kind], locale)") && BADGE.includes("anchor: 'tarot_report_anchor_badge'") && BADGE.includes("transit: 'tarot_daily_transit_badge'"), '角标按真值表取词');
+  assert.equal(BADGE.includes("t('"), false, '角标不得走 i18n 键（146 基准不动）');
+  // 防溢出：图标列锁死宽度 ＋ 泰语 anywhere 折行 ＋ 禁 nowrap/ellipsis
+  assert.ok(BADGE.includes("flex: '0 0 14px', width: '14px', minWidth: '14px', maxWidth: '14px'"), '图标列锁死 14px');
+  assert.ok(BADGE.includes("overflowWrap: 'anywhere'") && BADGE.includes("whiteSpace: 'normal'") && BADGE.includes("maxWidth: '100%'"), '受控折行');
+  assert.equal(/nowrap|textOverflow|ellipsis/.test(BADGE), false, '严禁 nowrap / 省略号截断');
+  assert.ok(BADGE.includes('data-testid={`e1671-tarot-badge-${kind}`}'), '双 testid（视口验真用）');
+  assert.ok(/lineHeight: 1.55/.test(BADGE), '行距 1.55（泰语声调不削顶）');
+  // 零 i18n 键扰动：六语 locale 文件不得出现角标文案（角标只走玄学真值表，146 键基准不动）
+  for (const l of LANGS) {
+    const raw = read(`web/src/i18n/locales/${l}.json`);
+    assert.equal(raw.includes(anchor[l]) || raw.includes(transit[l]), false, `${l} locale 不得新增角标键`);
+  }
+  console.log('  [PASS] E167.1-7: 双塔罗六语分层角标');
 });
