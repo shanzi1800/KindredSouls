@@ -159,7 +159,7 @@ export const CitySearchInput: React.FC<CitySearchInputProps> = ({
   };
 
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
+    <div ref={ref} style={{ position: 'relative', minWidth: 0, maxWidth: '100%' }}>
       {/* 🛠️ V117c: 单个带边框容器,搜索输入 + 选中后坐标/时区 都在内部 */}
       <div style={{
         position: 'relative',
@@ -187,6 +187,7 @@ export const CitySearchInput: React.FC<CitySearchInputProps> = ({
           autoComplete="off"
           style={{
             width: '100%',
+            minWidth: 0, /* 🔴 E168：flex 列子项显式可缩，长城市名不顶开容器（文本在框内原生滚动） */
             border: 'none',
             background: 'transparent',
             color: '#D4AF37',
@@ -275,12 +276,13 @@ export const CitySearchInput: React.FC<CitySearchInputProps> = ({
                 }}
                 onMouseEnter={() => setHighlighted(i)}
               >
-                <div>
-                  <div style={{ fontSize: '12px', color: '#D4AF37', fontWeight: 500 }}>
+                {/* 🔴 E168：候选项文本层 min-width:0 ＋ overflowWrap:anywhere —— 无空格长城市名（泰/中等）在浮层内折行，不再把浮层顶出屏幕右界 */}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '12px', color: '#D4AF37', fontWeight: 500, overflowWrap: 'anywhere' }}>
                     {displayName}
                   </div>
                   {subs.length > 0 && (
-                    <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>
+                    <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', overflowWrap: 'anywhere' }}>
                       {subs.join(' · ')}
                     </div>
                   )}

@@ -21,8 +21,7 @@ export interface AmuletRenderOptions {
   partnerName?: string;
   type?: string;
   hashId?: string;
-  /** 🆕 E167：「月相解冻密函」人称分层两枚区标（仅 apology 型；缺席 ⇒ 经典版式） */
-  moonLayers?: { guideLabel: string; sendLabel: string };
+  /** E168（主公军令 2026-12-13）：apology 型恒走「纯净信笺」版式——画布内仅标题 / 牌名副标 / 第一人称正文 / 收尾短句；灵宠密语、区标、吉时标牌、宿主落款一律不入画（moonLayers 已退役） */
 }
 export const AMULET_DIMENSIONS: AmuletDimensions;
 export const GOLDEN_RATIO_TOLERANCE: number;

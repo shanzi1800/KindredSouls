@@ -1697,6 +1697,12 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   flex-direction: column;
   gap: 8px;
   padding-top: 10px;
+  /* 🔴 E168（主公军令 2026-12-13）：双人表单防右溢加固——折叠内层显式 min-width:0（flex 子项默认
+     min-width:auto 会被长城市名最小内容宽顶开）＋ max-width:100% ＋ border-box。严禁在此加任何非
+     visible 的 overflow 值（E71c/E84：落定态 overflow:visible 放行城市下拉，见下方规则）。 */
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* 金牌提示容器：星卡间距收口 */

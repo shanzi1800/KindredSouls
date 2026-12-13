@@ -16129,6 +16129,32 @@ function enforceRiskThreshold(report, lang) {
 }
 
 // ── /api/wealth-oracle ──
+// 🩹 P0（主公军令 2026-12-13 · 真机聚会实锤）：四卡「灵魂释义」真星盘驱动 ——
+//   病灶：八字 / 星座 / 易经 三卡释义曾是前端写死常量 ⇒ 任意生日逐字雷同（仅塔罗按 22 张牌分桶才不同）。
+//   治法：释义由 SwissEph 本命盘因子拼装（纯核 wealthInsightEngine，与浏览器端同源）；
+//   缺出生分钟 ⇒ 不臆造上升与宫位；本命盘缺席 ⇒ 日期派生＋显式待校准声明。永不套用写死模板。
+let _wealthInsightModP = null;
+async function _attachWealthInsights(meta, birthDate, lang, natalMeta) {
+  try {
+    if (!_wealthInsightModP) _wealthInsightModP = import('./web/src/lib/wealthInsightEngine.mjs');
+    const { composeWealthInsights } = await _wealthInsightModP;
+    const out = composeWealthInsights({ birthDate, natalMeta: natalMeta || null, lang });
+    if (out && meta && meta.result && meta.result.data) {
+      meta.result.data.insights = { bazi: out.bazi, zodiac: out.zodiac, iching: out.iching };
+    }
+  } catch (e) { console.warn('[wealth-meta] insights compose failed: ' + (e && e.message)); }
+  return meta;
+}
+// 本命盘 meta 取数（进程内按完整命盘指纹缓存；失败 ⇒ null，绝不阻断四卡）
+async function _wealthNatalMeta(birthDate, birthTime, lat, lon, tz, reportType) {
+  try {
+    const _m = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType: reportType || 'monthly' });
+    return (_m && _m.meta && typeof _m.meta === 'object') ? _m.meta : null;
+  } catch (e) { console.warn('[wealth-meta] natal meta unavailable: ' + (e && e.message)); return null; }
+}
+async function _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType) {
+  return _attachWealthInsights(buildWealthMetaFull(birthDate, lang), birthDate, lang, await _wealthNatalMeta(birthDate, birthTime, lat, lon, tz, reportType));
+}
 // ── V427: 命理元数据计算（MISS + HIT 路径共用，杜绝逻辑重复）──
 function buildWealthMetaFull(birthDate, lang) {
     const TIANGAN = { zh:['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'], en:['Jia','Yi','Bing','Ding','Wu','Ji','Geng','Xin','Ren','Gui'], es:['Jia','Yi','Bing','Ding','Wu','Ji','Geng','Xin','Ren','Gui'], fr:['Jia','Yi','Bing','Ding','Wu','Ji','Geng','Xin','Ren','Gui'], th:['เจีย','อี้','ปิง','ติง','อู๋','จี','เกิง','ซิน','เหริน','กุ่ย'], vi:['Giáp','Ất','Bính','Đinh','Mậu','Kỷ','Canh','Tân','Nhâm','Quý'] };
@@ -16318,7 +16344,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
     //   病灶（主公产线实锤）：会员换新生日 ⇒ 挂载月报请求走真实生成（60~180s）⇒ 四卡在此之前恒为「--」白板。
     if (req.body && req.body.basic === true) {
       let _e1625Basic = null;
-      try { _e1625Basic = buildWealthMetaFull(birthDate, lang).result.data; } catch (e) { console.warn('[E162.5] basic preview build failed:', e.message); }
+      try { _e1625Basic = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'monthly')).result.data; } catch (e) { console.warn('[E162.5] basic preview build failed:', e.message); }
       if (!_e1625Basic) return res.status(500).json({ success: false, error: 'basic preview failed' });
       return res.json({ success: true, birthDate, lang, data: _e1625Basic, insight: '', preview: true, basic: true, referrer: 'standalone' });
     }
@@ -16351,7 +16377,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
       if (!_entRes.ok) {
         console.log(`[E24⑥] entitlement DENIED reason=${_entRes.reason} type=${reportType} date=${birthDate}`);
         let _previewData = null;
-        try { _previewData = buildWealthMetaFull(birthDate, lang).result.data; } catch (e) { console.warn('[E24⑥] preview build failed:', e.message); }
+        try { _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; } catch (e) { console.warn('[E24⑥] preview build failed:', e.message); }
         return res.status(402).json({
           error: 'Payment required',
           code: 'ENTITLEMENT_REQUIRED',
@@ -16443,7 +16469,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
           try { _hitMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType }); } catch (e) { console.warn('[E18/R11k] HIT matrix fetch failed: ' + e.message); }
           const _hitFinal = stdCached;
           // 🛠️ V427: HIT 路径补 data 字段(让前端 4 卡片能渲染，与 MISS 路径对称)
-          const _hitMeta = buildWealthMetaFull(birthDate, lang);
+          const _hitMeta = await _attachWealthInsights(buildWealthMetaFull(birthDate, lang), birthDate, lang, _hitMatrix && _hitMatrix.meta ? _hitMatrix.meta : null);
           // 🛡️ E17/R11j ⑤-a: 高纬告知改由 JSON meta 返回（正文不再拼接，前端顶部单独渲染）
           return res.json({ ..._hitMeta.result, cached: true, report: _hitFinal, highLatitudeNotice: buildHighLatitudeMeta(_hitMatrix, lang) });
         }
@@ -16473,9 +16499,9 @@ app.post('/api/wealth-oracle', async (req, res) => {
         });
         if (_rt) {
           console.log(`[E47] guard bypass via read-through (${_lock.locked ? 'periodLock' : 'dailyLimit'}) key=${_rt.cacheKey}`);
-          const _rtMeta = buildWealthMetaFull(birthDate, lang);
           let _rtMatrix = null;
           try { _rtMatrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType }); } catch (e) { /* 高纬告知失败不阻断 */ }
+          const _rtMeta = await _attachWealthInsights(buildWealthMetaFull(birthDate, lang), birthDate, lang, _rtMatrix && _rtMatrix.meta ? _rtMatrix.meta : null);
           return res.json({ ..._rtMeta.result, cached: true, report: _rt.insight, highLatitudeNotice: buildHighLatitudeMeta(_rtMatrix, lang) });
         }
         if (!isSandboxPaymentMode(process.env)) {
@@ -16522,6 +16548,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
       } catch (e) {
         console.warn('[Wealth Oracle] [V69] Fetch failed:', e.message);
       }
+      await _attachWealthInsights(_meta, birthDate, lang, astroMatrix && astroMatrix.meta ? astroMatrix.meta : null); // 🩹 P0：四卡释义随真星盘回填
 
       try {
         console.log('[Wealth Oracle] Generating report:', { birthDate, lang, reportType });
@@ -17976,7 +18003,7 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
   if (!(await _e143AstralGate(req, 'report'))) {
     console.log("[E143] astral rate limit report ip=" + _e143ClientIpOf(req));
     return res.status(429).json(wealthGuardBody("ASTRAL_RATE_LIMIT_EXCEEDED"));
-  } _previewData = buildWealthMetaFull(birthDate, lang).result.data; } catch (e) { console.warn('[E24⑥] (stream) preview build failed:', e.message); }
+  } _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; } catch (e) { console.warn('[E24⑥] (stream) preview build failed:', e.message); }
       return res.status(402).json({
         error: 'Payment required',
         code: 'ENTITLEMENT_REQUIRED',
@@ -18261,9 +18288,9 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
       if (_rtG) {
         console.log(`[E47] (stream) guard bypass via read-through (${_lockG.locked ? 'periodLock' : 'dailyLimit'}) key=${_rtG.cacheKey}`);
         try {
-          const _rtMetaG = buildWealthMetaFull(birthDate, lang);
           let _rtMatrixG = null;
           try { _rtMatrixG = await getAstroMatrix(birthDate, birthTime, lat, lon, tz, { reportType, window: e162FyWindow(_e162WyS) }); } catch (e) { /* noop */ } // ✦ E162-刀六：回捞路径窗透传同源
+          const _rtMetaG = await _attachWealthInsights(buildWealthMetaFull(birthDate, lang), birthDate, lang, _rtMatrixG && _rtMatrixG.meta ? _rtMatrixG.meta : null);
           // ⚠️ SSE header 早在 16552 行已 setHeader + flushHeaders ⇒ 此处**绝不可**再 setHeader（抛 ERR_HTTP_HEADERS_SENT）。
           res.write(Buffer.from('data: ' + JSON.stringify({ ..._rtMetaG.result, cached: true, report: _rtG.insight, highLatitudeNotice: buildHighLatitudeMeta(_rtMatrixG, lang) }) + '\n\n', 'utf-8'));
           res.write('data: [DONE]\n\n');
@@ -19487,7 +19514,7 @@ app.post('/api/wealth-oracle/v2', async (req, res) => {
   if (!(await _e143AstralGate(req, 'report'))) {
     console.log("[E143] astral rate limit report ip=" + _e143ClientIpOf(req));
     return res.status(429).json(wealthGuardBody("ASTRAL_RATE_LIMIT_EXCEEDED"));
-  } _v2Preview = buildWealthMetaFull(birthDate, lang).result.data; } catch (e) { /* noop */ }
+  } _v2Preview = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'yearly')).result.data; } catch (e) { /* noop */ }
     return res.status(402).json({
       error: 'Payment required',
       code: 'ENTITLEMENT_REQUIRED',

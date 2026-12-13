@@ -600,3 +600,179 @@ describe('V426 法语 natal+transit 真值双锁（治本命盘混入 transit �
     assert.strictEqual(out, inc, '月初入驻当月星座时不得改写：' + out);
   });
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// E168-P0（主公军令 2026-12-13 · 真机聚会实锤）：财富四卡「灵魂释义」真星盘驱动 · 双生日反证
+//   病灶：同一账号依次测算 1977-10-02 与 1989-12-13 ⇒ 除「今日塔罗」外三卡洞察文案逐字雷同。
+//   根因：三枚 oneLiner 是 WealthReportPage.tsx 写死常量（与命盘零关联）；非缓存串盘
+//        （前后端缓存键均已含完整命盘指纹）。
+//   真值轴：因子全部取自 astro/astro_matrix.py（SwissEph 实算）——不手写期望盘。
+// ═══════════════════════════════════════════════════════════════════════════
+const WI = await import('../web/src/lib/wealthInsightEngine.mjs');
+const WI_LEX = await import('../web/src/lib/wealthInsightLexicon.mjs');
+const { indexDecls } = await import('./tools/extract_decls.mjs');
+const E168_LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
+const E168_KEYS = ['bazi', 'zodiac', 'iching'];
+const E168_PERSON_A = { birthDate: '1977-10-02', birthTime: '12:00', lat: 31.2304, lon: 121.4737, tz: 'Asia/Shanghai' };
+const E168_PERSON_B = { birthDate: '1989-12-13', birthTime: '12:00', lat: 31.2304, lon: 121.4737, tz: 'Asia/Shanghai' };
+const E168_matrixOf = async (p, birthTime) => {
+  // birthTime === null ⇒ 显式「缺出生分钟」（传 undefined 触发 Solar House 降级）
+  const m = await getAstroMatrix(p.birthDate, birthTime === null ? undefined : p.birthTime, p.lat, p.lon, p.tz, { reportType: 'monthly' });
+  if (!m || !m.meta) throw new Error('SwissEph matrix unavailable');
+  return m.meta;
+};
+const E168_anySame = (a, b) => E168_KEYS.some((k) => a[k] === b[k]);
+const E168_signIdx = (en) => WI.SIGN_EN.indexOf(String(en).trim());
+
+describe('E168-P0 财富四卡释义真星盘驱动（同一会话依次测算两个生日）', () => {
+  let metaA; let metaB; let noTimeB;
+  before(async () => {
+    [metaA, metaB, noTimeB] = await Promise.all([E168_matrixOf(E168_PERSON_A), E168_matrixOf(E168_PERSON_B), E168_matrixOf(E168_PERSON_B, null)]);
+  });
+
+  test('E168-P0-1 双生日反证：六语 × 三卡（八字/星座/易经）文案互不雷同；卡面数值亦互不相同；同盘重算幂等', () => {
+    for (const l of E168_LANGS) {
+      const a = WI.composeWealthInsights({ birthDate: E168_PERSON_A.birthDate, natalMeta: metaA, lang: l });
+      const b = WI.composeWealthInsights({ birthDate: E168_PERSON_B.birthDate, natalMeta: metaB, lang: l });
+      for (const k of E168_KEYS) {
+        assert.ok(a[k].length >= 12 && b[k].length >= 12, `${l}/${k} 文案非空`);
+        assert.notEqual(a[k], b[k], `${l}/${k} 两人生日文案必须不同（雷同即 P0 复发）`);
+      }
+      assert.equal(E168_anySame(a, b), false, `${l} 三卡零雷同`);
+      // 同一账号「换人再换回」：A 的文案逐字复原（无状态泄漏）
+      const a2 = WI.composeWealthInsights({ birthDate: E168_PERSON_A.birthDate, natalMeta: metaA, lang: l });
+      assert.deepEqual(a2, a, `${l} 同盘重算幂等`);
+      // 单语纯净
+      for (const k of E168_KEYS) {
+        if (l === 'zh') assert.equal(/[A-Za-z]/.test(a[k]), false, `zh/${k} 零拉丁字母`);
+        if (l === 'th') { assert.equal(/[\u4e00-\u9fff]/.test(a[k]), false, `th/${k} 零汉字`); assert.equal(/[A-Za-z]/.test(a[k]), false, `th/${k} 零拉丁字母`); }
+        if (['en', 'fr', 'es', 'vi'].includes(l)) assert.equal(/[\u4e00-\u9fff\u0e00-\u0e7f]/.test(a[k]), false, `${l}/${k} 零汉字零泰文`);
+      }
+    }
+    // 反证检测器自检：三卡全同 ⇒ 必须被判雷同（防「检测器恒绿」）
+    const c = WI.composeWealthInsights({ birthDate: E168_PERSON_A.birthDate, natalMeta: metaA, lang: 'zh' });
+    assert.equal(E168_anySame(c, c), true, '检测器须能识别雷同');
+  });
+
+  test('E168-P0-2 释义匹配各自真实星盘：太阳 / 上升 / 2 宫 / 8 宫 / 木星 / 土星 六因子逐项对盘（zh）', () => {
+    const zh = WI_LEX.NAMES.zh.sign;
+    const expect = (meta, p) => {
+      const out = WI.composeWealthInsights({ birthDate: p.birthDate, natalMeta: meta, lang: 'zh' });
+      const ch = meta.computed_houses; const hf = meta.house_cusps_full;
+      assert.ok(out.zodiac.includes(`太阳${zh[E168_signIdx(meta.sun_sign)]}：`), `太阳须为 ${meta.sun_sign}`);
+      assert.ok(out.zodiac.includes(`上升${zh[E168_signIdx(meta.rising_sign)]}：`), `上升须为 ${meta.rising_sign}`);
+      assert.ok(out.zodiac.includes(`木星${zh[E168_signIdx(ch.Jupiter.sign)]}：`), `木星须为 ${ch.Jupiter.sign}`);
+      assert.ok(out.iching.includes(`第 8 宫落${zh[E168_signIdx(hf.house_8.sign)]}：`), `8 宫须为 ${hf.house_8.sign}`);
+      assert.ok(out.iching.includes(`土星${zh[E168_signIdx(ch.Saturn.sign)]}：`), `土星须为 ${ch.Saturn.sign}`);
+      assert.ok(out.bazi.includes(`第 2 宫落${zh[E168_signIdx(hf.house_2.sign)]}：`), `2 宫须为 ${hf.house_2.sign}`);
+      return out;
+    };
+    const a = expect(metaA, E168_PERSON_A); const b = expect(metaB, E168_PERSON_B);
+    assert.equal(a.source, 'natal'); assert.equal(b.source, 'natal');
+    assert.equal(a.risingKnown, true); assert.equal(b.risingKnown, true);
+    // 丰盛底色护栏：零暴富 / 零收益承诺 / 零投资指令话术
+    for (const txt of [...Object.values(a), ...Object.values(b)]) {
+      assert.equal(/稳赚|必赚|暴富|保证收益|稳赚不赔|无风险|买入|卖出|加仓|梭哈/.test(txt), false, `违规话术：${txt}`);
+    }
+  });
+
+  test('E168-P0-3 显式降级：缺出生分钟 ⇒ 不臆造上升与宫位；本命盘缺席 ⇒ 日期派生＋待校准声明（两人仍不同）', () => {
+    for (const l of E168_LANGS) {
+      const nt = WI.composeWealthInsights({ birthDate: E168_PERSON_B.birthDate, natalMeta: noTimeB, lang: l });
+      assert.equal(nt.risingKnown, false, `${l} 缺出生分钟 ⇒ risingKnown=false`);
+      assert.equal(nt.source, 'natal', `${l} 盘在 ⇒ 仍为 natal 源`);
+      const names = WI_LEX.NAMES[l].sign;
+      for (const s of names) {
+        assert.equal(nt.zodiac.includes(`${names.indexOf(s) === 8 ? '上升' : ''}`) && nt.zodiac.includes(`上升${s}`), false, `${l} 不得出具上升`);
+      }
+      assert.equal(/上升|House 2|Maison 2|Casa 2|Cung 2|บ้านที่ 2|2nd house/.test(nt.bazi), false, `${l} 缺分钟 ⇒ 2 宫不出具`);
+      assert.equal(/8 宫|8th house|Maison 8|Casa 8|Cung 8|บ้านที่ 8/.test(nt.iching), false, `${l} 缺分钟 ⇒ 8 宫不出具`);
+      assert.ok(nt.zodiac.length > 10, `${l} 降级后仍有释义`);
+      // 本命盘整体缺席
+      const nm = WI.composeWealthInsights({ birthDate: E168_PERSON_B.birthDate, natalMeta: null, lang: l });
+      const nmA = WI.composeWealthInsights({ birthDate: E168_PERSON_A.birthDate, natalMeta: null, lang: l });
+      assert.equal(nm.source, 'date-only'); assert.equal(nm.risingKnown, false);
+      assert.equal(E168_anySame(nm, nmA), false, `${l} 日期派生下两人仍不同（绝不套用写死模板）`);
+      // 非法生日 fail-closed
+      assert.equal(WI.composeWealthInsights({ birthDate: '1989-13-40', natalMeta: metaB, lang: l }), null);
+    }
+  });
+
+  test('E168-P0-4 前端解析器：服务端 insights 优先；旧响应缺 insights ⇒ 浏览器端同源退回（仍逐人不同）；非法生日 ⇒ 空', () => {
+    const served = { birthDate: E168_PERSON_B.birthDate, data: { insights: { bazi: 'SERVER-BAZI', zodiac: 'SERVER-ZODIAC' } } };
+    assert.equal(WI.resolveWealthInsight(served, 'bazi', 'zh'), 'SERVER-BAZI');
+    assert.equal(WI.resolveWealthInsight(served, 'iching', 'zh'), WI.composeWealthInsights({ birthDate: E168_PERSON_B.birthDate, lang: 'zh' }).iching, '缺键 ⇒ 退回');
+    const staleA = { birthDate: E168_PERSON_A.birthDate, data: { bazi: { display: 'x' } } };
+    const staleB = { birthDate: E168_PERSON_B.birthDate, data: { bazi: { display: 'y' } } };
+    for (const k of E168_KEYS) assert.notEqual(WI.resolveWealthInsight(staleA, k, 'en'), WI.resolveWealthInsight(staleB, k, 'en'), `旧响应 ${k} 两人不同`);
+    assert.equal(WI.resolveWealthInsight({ birthDate: 'bad', data: {} }, 'bazi', 'zh'), '', '非法生日 ⇒ 空（卡片不出释义）');
+    assert.equal(WI.resolveWealthInsight(null, 'bazi', 'zh'), '');
+    assert.equal(WI.resolveWealthInsight(served, 'tarot', 'zh'), '', '白名单外键 ⇒ 空');
+  });
+
+  test('E168-P0-5 前端源码：三枚写死释义常量零残留，改走 resolveWealthInsight；缓存键补全命盘指纹', () => {
+    for (const dead of ['水星动态', '量子转折', '五行雷达', 'Mercury Dynamic', 'The Quantum Pivot', 'Element Radar', '比 95% 的人更快']) {
+      assert.equal(PAGE_SRC_E168.includes(dead), false, `写死释义残留：${dead}`);
+    }
+    assert.equal((PAGE_SRC_E168.match(/resolveWealthInsight\(reportData, '(bazi|zodiac|iching)', currentLang\)/g) || []).length, 3, '三卡释义统一经 resolveWealthInsight');
+    assert.ok(PAGE_SRC_E168.includes("import { resolveWealthInsight } from '../lib/wealthInsightEngine.mjs';"), '引擎同源 import');
+    // 内存缓存键（两处）＋ basic 预览去重键：生日 + 出生时间 + 坐标 + 时区 + 语种
+    assert.ok(PAGE_SRC_E168.includes('const _memKey = `${birth}_${lang}_${_stableTime}_${_stableLat}_${_stableLon}_${_stableTz}_monthly`;'), 'loadWealthData memKey 含出生时间');
+    assert.ok(PAGE_SRC_E168.includes('const _memKey = `${_stableBirth}_${_stableLang}_${_stableTime}_${_stableLat}_${_stableLon}_${_stableTz}_${type}`;'), 'generateWealthReport memKey 含出生时间');
+    assert.ok(PAGE_SRC_E168.includes('const key = `${birth}|${lang}|${_bp.birthTime}|${_bp.lat}|${_bp.lon}|${_bp.tz}`;'), 'basic 预览去重键＝完整命盘指纹');
+    assert.equal(PAGE_SRC_E168.includes("const key = birth + '|' + lang;"), false, '旧二维去重键退役');
+  });
+
+  test('E168-P0-6 服务端九处出口接线（结构级）＋ 运行时装配冒烟（行为级，真 SwissEph）', async () => {
+    const S = SRC_E168;
+    for (const fn of ['async function _attachWealthInsights(', 'async function _wealthNatalMeta(', 'async function _wealthMetaWithInsights(']) {
+      assert.ok(S.includes(fn), `缺 ${fn}`);
+    }
+    assert.equal(/e168|E168/.test(S), false, 'server.js 不得含 E168 字面量（封存守卫窗）');
+    // basic 快通道 / 非流式 402 / 流式 402 / v2 402
+    for (const lit of [
+      "try { _e1625Basic = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'monthly')).result.data; }",
+      "try { _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; }",
+      "} _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; }",
+      "} _v2Preview = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'yearly')).result.data; }",
+    ]) assert.ok(S.includes(lit), `出口未接线：${lit.slice(0, 60)}…`);
+    // HIT / 非流式回捞 / 流式回捞：复用已取矩阵
+    assert.equal((S.match(/_attachWealthInsights\(buildWealthMetaFull\(birthDate, lang\), birthDate, lang, _rtMatrix/g) || []).length + (S.match(/await _attachWealthInsights\(buildWealthMetaFull\(birthDate, lang\), birthDate, lang, _hitMatrix/g) || []).length, 3, 'HIT＋两处回捞须带矩阵回填释义');
+    assert.ok(S.includes('await _attachWealthInsights(_meta, birthDate, lang, astroMatrix && astroMatrix.meta ? astroMatrix.meta : null);'), 'MISS 路径矩阵到手后回填');
+    // 服务端缓存键：完整命盘指纹（生日＋时间＋经纬度＋时区＋语种＋类型）——既有真值，锁死防回退
+    assert.ok(S.includes('let cacheKey = `wealth:v545:${birthDate}:${_ckTime}:${_ckLat}:${_ckLon}:${_ckTz}:${lang}:${reportType}`;'), '服务端缓存键须含完整命盘指纹');
+
+    // ── 行为级：抽 server.js 真函数源码实跑（防「文本在位、运行时静默 undefined」——E166.2 血训）──
+    const decls = indexDecls(S);
+    const sliceOf = (name) => { const d = decls.get(name); assert.ok(d, `server.js 顶层声明缺失：${name}`); return d; };
+    const enginePromise = Promise.resolve(WI);
+    const helpers = ['_attachWealthInsights', '_wealthNatalMeta', '_wealthMetaWithInsights'].map(sliceOf)
+      .join('\n')
+      .replace("import('./web/src/lib/wealthInsightEngine.mjs')", '__enginePromise');
+    assert.ok(helpers.includes('__enginePromise'), '动态 import 替身须生效');
+    const factory = new Function('getAstroMatrix', 'buildWealthMetaFull', '__enginePromise', '_wealthInsightModP',
+      `${helpers}\nreturn { _attachWealthInsights, _wealthNatalMeta, _wealthMetaWithInsights };`);
+    const buildFull = new Function('buildActionableArtefact', `${sliceOf('buildWealthMetaFull')}\nreturn buildWealthMetaFull;`)(() => false);
+    const H = factory(getAstroMatrix, buildFull, enginePromise, null);
+    const runA = await H._wealthMetaWithInsights(E168_PERSON_A.birthDate, 'zh', E168_PERSON_A.birthTime, E168_PERSON_A.lat, E168_PERSON_A.lon, E168_PERSON_A.tz, 'monthly');
+    const runB = await H._wealthMetaWithInsights(E168_PERSON_B.birthDate, 'zh', E168_PERSON_B.birthTime, E168_PERSON_B.lat, E168_PERSON_B.lon, E168_PERSON_B.tz, 'monthly');
+    for (const r of [runA, runB]) {
+      assert.ok(r.result.data.insights && E168_KEYS.every((k) => typeof r.result.data.insights[k] === 'string' && r.result.data.insights[k].length > 10), '四卡 data.insights 三键齐备');
+      assert.ok(r.result.data.bazi && r.result.data.bazi.sizhu.dayPillar, '既有四卡数值零破坏');
+    }
+    assert.equal(E168_anySame(runA.result.data.insights, runB.result.data.insights), false, '同一会话依次测算两人：三卡释义零雷同');
+    assert.equal(runA.result.data.insights.zodiac.includes(`太阳${WI_LEX.NAMES.zh.sign[E168_signIdx(metaA.sun_sign)]}：`), true, 'A 释义匹配 A 真盘');
+    assert.equal(runB.result.data.insights.zodiac.includes(`太阳${WI_LEX.NAMES.zh.sign[E168_signIdx(metaB.sun_sign)]}：`), true, 'B 释义匹配 B 真盘');
+    // 卡面数值本身两人不同（八字日柱 / 太阳 / 卦号 / 塔罗）
+    assert.notEqual(runA.result.data.bazi.sizhu.dayPillar, runB.result.data.bazi.sizhu.dayPillar, '八字日柱不同');
+    assert.notEqual(runA.result.data.zodiac.sunSign, runB.result.data.zodiac.sunSign, '太阳星座不同');
+    assert.notEqual(runA.result.data.iching.hexNum, runB.result.data.iching.hexNum, '卦号不同');
+    // 星历失败 ⇒ 日期派生＋待校准声明（绝不抛、绝不空）
+    const Hfail = factory(async () => { throw new Error('ephemeris down'); }, buildFull, enginePromise, null);
+    const r = await Hfail._wealthMetaWithInsights(E168_PERSON_B.birthDate, 'en', '12:00', 31.23, 121.47, 'Asia/Shanghai', 'monthly');
+    assert.ok(r.result.data.insights.zodiac.includes('Natal chart pending calibration'), '星历失败 ⇒ 显式待校准声明');
+    assert.ok(r.result.data.insights.zodiac.includes('Sun in Sagittarius'), '星历失败 ⇒ 太阳退回日期派生');
+  });
+});
+const PAGE_SRC_E168 = fs.readFileSync(path.join(__dirname, '..', 'web/src/pages/WealthReportPage.tsx'), 'utf8');
+const SRC_E168 = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');

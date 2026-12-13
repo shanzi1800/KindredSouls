@@ -18,7 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import { getAmuletTemplate } from '../../lib/amuletTemplates.mjs';
 import type { AmuletTemplateContentRow } from '../../lib/amuletTemplates.mjs';
-import { createAmuletCanvas, renderAmuletToCanvas, isGoldenRatioCanvas, composeMoonLetterSubtitle } from '../../lib/amuletCanvasRenderer.mjs';
+import { createAmuletCanvas, renderAmuletToCanvas, isGoldenRatioCanvas } from '../../lib/amuletCanvasRenderer.mjs';
 import { getMetaphysicsTerm } from '../../i18n/metaphysicsTruthTable';
 import type { SupportedLocale } from '../../i18n/metaphysicsTruthTable';
 
@@ -103,7 +103,7 @@ export const AmuletScribeSlotCard: React.FC<AmuletScribeSlotCardProps> = ({ type
    *     根治 zh 态「Best C…」英文泄漏）；其余三型沿用模板真源（zh 行吉时窗前缀已本地化）。 */
   const isMoon = type === 'apology';
   const mtLocale: SupportedLocale = (SLOT_UI as Record<string, unknown>)[lang] ? (lang as SupportedLocale) : 'en';
-  const mt = (k: 'moon_letter_title' | 'moon_letter_cta' | 'moon_letter_timing_label' | 'moon_letter_subtitle') =>
+  const mt = (k: 'moon_letter_title' | 'moon_letter_cta' | 'moon_letter_timing_label' | 'moon_letter_subtitle' | 'moon_letter_forward_hint') =>
     (isMoon ? getMetaphysicsTerm('ui', k, mtLocale) : '');
   const mtTitle = mt('moon_letter_title');
   const title = mtTitle ? `✦ ${mtTitle} ✦` : String(tpl.title || '');
@@ -216,18 +216,13 @@ export const AmuletPreviewModal: React.FC<AmuletPreviewModalProps> = ({ type, la
         const tpl = slotTemplate(type, (lang as Lang));
         if (!tpl) throw new Error('template missing');
         const canvas = createAmuletCanvas();
-        /* 🆕 E167（主公军令 2026-12-11 · 密函人称分层）：「月相解冻密函」大图——上半区「灵宠寄语」／下半区「可直接发送给对方的破冰私信」
-         *   细金引文框；区标取玄学真值表（六语单源）；副标题牌名动态输出（zh/th/vi 态不再夹带英文牌名）。区标缺席 ⇒ 渲染器回退经典版式。 */
-        const moonLocale: SupportedLocale = (SLOT_UI as Record<string, unknown>)[lang] ? (lang as SupportedLocale) : 'en';
-        const isMoonLetter = type === 'apology';
-        const moonGuide = isMoonLetter ? getMetaphysicsTerm('ui', 'moon_letter_guide_label', moonLocale) : '';
-        const moonSend = isMoonLetter ? getMetaphysicsTerm('ui', 'moon_letter_send_label', moonLocale) : '';
-        const moonSub = isMoonLetter ? composeMoonLetterSubtitle(tpl, lang) : '';
-        const renderTpl = (isMoonLetter && moonSub) ? { ...tpl, subtitle: moonSub } : tpl;
-        await renderAmuletToCanvas(canvas, renderTpl, lang, {
+        /* E168（主公军令 2026-12-13 · 真机实拍纠偏）：「月相解冻密函」大图＝100% 纯净可转发信物——
+         *   画布内只有 标题 / 本语种牌名副标 / 第一人称破冰信 / 克制收尾（＋品牌印记）。
+         *   E167 的「灵宠寄语 · 可直接发送…」人称分层与军师台词属穿帮，整体退役；
+         *   副标题（牌名 · 牌位 · 编号）与版式一律由渲染器统一裁决（六语同构）。 */
+        await renderAmuletToCanvas(canvas, tpl, lang, {
           type,
           ...(hostName ? { hostName } : {}),
-          ...((isMoonLetter && moonGuide && moonSend) ? { moonLayers: { guideLabel: moonGuide, sendLabel: moonSend } } : {}),
         });
         if (!isGoldenRatioCanvas(canvas)) throw new Error('golden ratio lock failed');
         if (!alive) return;
@@ -313,6 +308,22 @@ export const AmuletPreviewModal: React.FC<AmuletPreviewModalProps> = ({ type, la
           ✕ {l.close}
         </button>
       </div>
+      {/* E168：极轻引导语——仅显示在弹层按钮旁（页面 DOM），严禁绘制进保存的 PNG 大图 */}
+      {type === 'apology' && dataUrl && (
+        <div
+          data-testid="moon-letter-forward-hint"
+          style={{
+            marginTop: 12, maxWidth: 420, textAlign: 'center',
+            fontSize: 11.5, lineHeight: 1.55, letterSpacing: 0.3, overflowWrap: 'anywhere',
+            color: 'rgba(232,217,168,0.62)',
+          }}
+        >
+          {(() => {
+            const hintLocale: SupportedLocale = (SLOT_UI as Record<string, unknown>)[lang] ? (lang as SupportedLocale) : 'en';
+            return getMetaphysicsTerm('ui', 'moon_letter_forward_hint', hintLocale);
+          })()}
+        </div>
+      )}
     </div>
   );
 };

@@ -156,7 +156,10 @@ test('E162.5-4 刀二 · 服务端 /api/wealth-oracle basic=true 快通道：先
   assert.ok(basicAt > 0, 'handler 内须有 basic===true 快通道分支');
   const ret = "return res.json({ success: true, birthDate, lang, data: _e1625Basic, insight: '', preview: true, basic: true, referrer: 'standalone' });";
   assert.ok(handler.includes(ret), '快通道回执字面量须逐字在位（insight 空 ⇒ 不触发深报语义）');
-  assert.ok(handler.slice(basicAt, basicAt + 900).includes('buildWealthMetaFull(birthDate, lang).result.data'), '快通道数据须直取 buildWealthMetaFull（本地星历即时算）');
+  // 后继化（财富密码撞文案根治）：快通道数据须经 _wealthMetaWithInsights ＝ buildWealthMetaFull ＋ 命盘指纹释义 insights；本地星历即时算不变
+  const basicSlice = handler.slice(basicAt, basicAt + 900);
+  assert.ok(basicSlice.includes("_wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'monthly')"), '快通道数据须经 _wealthMetaWithInsights（含出生时间/经纬度/时区完整命盘指纹）');
+  assert.ok(!basicSlice.includes('buildWealthMetaFull(birthDate, lang).result.data'), '快通道不得再裸取 buildWealthMetaFull（释义须随命盘差异化）');
   // 快通道之前不得出现 402 / 权益闸 / LLM 调用
   const before = stripComments(handler.slice(0, basicAt));
   for (const forbidden of ['status(402)', 'e162ReportAccess', 'e162ReportAccessFor', 'callAI', 'generateText', 'ENTITLEMENT_REQUIRED', 'wealthEntitledFor', 'e162_quota_consume']) {

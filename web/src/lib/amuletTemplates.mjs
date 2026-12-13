@@ -49,6 +49,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: '今晚月相趋于平静，水星柔和能量正在抚平褶皱。最好的破冰无需长篇大论，在 20:30 前后给对方发一句：「今天辛苦啦，晚上喝杯温水早点休息」，冰雪便会悄然消融。',
       bestWindowPrefix: '破冰契机', // 🩹 E165.3（主公军令 2026-12-10）：吉时窗前缀按语种本地化（zh 行旧为英文 ⇒ 对话舱卡片与高清密函同时泄漏英文；道歉密函六语逐字取钦定字典）
       tarotCard: '节制',
+      closing: '今晚忙完，我们好好聊聊吧。', // E168（主公军令 2026-12-13）：纯净信物收尾短句——第一人称、可直接转发
       tarotNumber: 'NO. 14',
       defaultTiming: '20:00 - 21:15（北京时间）', // 🩹 E165.3：中文态零拉丁字母（卡片吉时行与高清密函同源）
     }),
@@ -59,6 +60,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: 'The lunar sphere rests in tranquility tonight as Mercury\'s grace softens the air. True reconciliation demands no complex arguments — simply send: "Hope your day wasn\'t too exhausting, stay warm tonight" around 8:30 PM to let the warmth return.',
       bestWindowPrefix: 'Best Window',
       tarotCard: 'Temperance',
+      closing: 'When you\u2019re done for the night, let\u2019s really talk.', // E168: pure-letter closing line
       tarotNumber: 'NO. 14',
       defaultTiming: '20:00 - 21:15 UTC+8',
     }),
@@ -69,6 +71,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: 'La lune retrouve son calme ce soir, et la douce énergie de Mercure apaise les tensions. La plus belle réconciliation ne demande aucun grand discours : vers 20h30, envoie-lui simplement : « J\'espère que ta journée n\'a pas été trop éprouvante, prends un verre d\'eau tiède et repose-toi bien ce soir ». La glace fondra sans bruit.',
       bestWindowPrefix: 'Moment clé',
       tarotCard: 'Tempérance',
+      closing: 'Ce soir, quand tu auras fini, parlons-nous vraiment.', // E168 : ligne de clôture pure
       tarotNumber: 'N° 14',
       defaultTiming: '20:00 - 21:15 UTC+8',
     }),
@@ -79,6 +82,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: 'La luna entra en calma esta noche y la energía serena de Mercurio suaviza el aire. La mejor reconciliación no necesita grandes discursos: alrededor de las 20:30, envíale: «Espero que tu día no haya sido tan pesado, toma un té caliente y descansa». El hielo se irá sin dejar rastro.',
       bestWindowPrefix: 'Momento ideal',
       tarotCard: 'La Templanza',
+      closing: 'Esta noche, cuando acabes, hablamos de verdad.', // E168: cierre de carta pura
       tarotNumber: 'N.º 14',
       defaultTiming: '20:00 - 21:15 UTC+8',
     }),
@@ -89,6 +93,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: 'คืนนี้ดวงจันทร์เข้าสู่ความสงบ และพลังอันนุ่มนวลของดาวพุธกำลังช่วยคลี่คลายรอยร้าว การคืนดีที่ดีที่สุดไม่จำเป็นต้องใช้คำพูดยืดยาว ช่วงเวลาราว 20:30 น. ลองส่งข้อความหาเธอว่า: «วันนี้เหนื่อยไหม อย่าลืมดื่มน้ำอุ่นๆ แล้วพักผ่อนเร็วๆ นะ» แล้วความเย็นชาจะละลายหายไปเอง',
       bestWindowPrefix: 'ช่วงเวลาคลายใจ',
       tarotCard: 'คนโทเทน้ำ',
+      closing: 'คืนนี้เมื่อว่างแล้ว มาคุยกันดี ๆ นะ', // E168: บรรทัดปิดฉบับบริสุทธิ์
       tarotNumber: 'หมายเลข 14',
       defaultTiming: '20:00 - 21:15 น. (UTC+8)',
     }),
@@ -99,6 +104,7 @@ export const AMULET_TEMPLATES_24 = Object.freeze({
       companionWhisper: 'Đêm nay vầng trăng dần tĩnh lặng, năng lượng êm dịu của sao Thủy đang xoa dịu những nốt thắt trong lòng. Sự hòa giải tuyệt vời nhất chẳng cần hoa mỹ: khoảng 20:30, hãy gửi cho người ấy một câu: «Hôm nay vất vả rồi, tối nay uống một cốc nước ấm rồi nghỉ ngơi sớm nhé». Băng giá rồi sẽ lặng lẽ tan biến.',
       bestWindowPrefix: 'Thời Điểm Phá Băng',
       tarotCard: 'Tiết Độ',
+      closing: 'Tối nay khi rảnh rồi, mình nói chuyện tử tế nhé.', // E168: dòng kết thư tinh khiết
       tarotNumber: 'SỐ 14',
       defaultTiming: '20:00 - 21:15 UTC+8',
     }),

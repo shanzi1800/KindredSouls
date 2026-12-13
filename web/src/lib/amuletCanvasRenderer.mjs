@@ -9,8 +9,8 @@
  *          双层几何细金框 #D4AF37/#F3E5AB + 四角星芒饰）；
  *   Layer 2 韦特大阿卡纳正统矢量线稿（goldCardTotems.mjs cardId 分发：
  *          恋人 6 / 节制 14 / 星星 17 / 太阳 19——金卡 E107 资产复用，防过度工程化）；
- *   Layer 3 灵宠代写文案排版（六语自适应 LOCALE_CANVAS_CONFIG＋折行引擎＋
- *          天文破冰吉时标牌 Y:1540）；
+ *   Layer 3 文案排版（六语自适应 LOCALE_CANVAS_CONFIG＋折行引擎＋天文破冰吉时标牌 Y:1540；
+ *          E168 起 apology 型走「纯净信笺」：正文＋收尾，密语/区标/标牌不入画）；
  *   Layer 4 底部权威防伪水印（Y:1640 细金分隔线 / Y:1680 居中
  *          kindredsouls.online / 右下 KS-AMULET-{TYP}-{LOCALE} 22px 等宽字）。
  * 性能军令：整张高清图离屏绘制导出 < 200ms、体积 < 1.2MB（PNG）。
@@ -144,6 +144,12 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   }
   const cfg = LOCALE_CANVAS_CONFIG[locale] || LOCALE_CANVAS_CONFIG.en;
   const A = AMULET_LAYOUT_ANCHORS;
+  // E168（主公军令 2026-12-13 · 真机实拍）：「月相解冻密函」纯净信物版式——画布内只有四要素：
+  //   ① 标题 ② 本语种牌名副标（牌名 · 牌位 · 编号）③ 第一人称破冰信正文 ④ 克制收尾短句（＋底部品牌印记）。
+  //   🔴 灵宠密语 / 人称区标 / 吉时标牌 / 宿主落款一律不入画——此图供用户直接保存转发给对方，
+  //   任何「军师指导痕迹」（建议几点发、给对方发一句…）出现在画布即穿帮。
+  const isPureLetter = options.type === 'apology';
+  const T = isPureLetter ? { ...template, subtitle: composeMoonLetterSubtitle(template, locale) } : template;
 
   // ① 尺寸锁死（军令断言 2：width=1080 / height=1748 / |ratio-1.618|<0.001）
   canvas.width = AMULET_DIMENSIONS.width;
@@ -168,7 +174,7 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
     ctx.fillRect(90, 200, W - 180, 760);
   }
   // 确定性星轨星点（seed=模板字符码——同参数恒出同图）
-  const seed = [...`${locale}:${template.title}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const seed = [...`${locale}:${T.title}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rand = mulberry32(seed);
   ctx.fillStyle = CHAMPAGNE;
   for (let i = 0; i < 64; i++) {
@@ -225,24 +231,24 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   ctx.font = fontOf(48, cfg.stack);
   ctx.fillStyle = CHAMPAGNE;
   ctx.globalAlpha = 0.96;
-  ctx.fillText(template.title, CX, A.titleY);
+  ctx.fillText(T.title, CX, A.titleY);
   // 副题（小号金——间距 3px）
   trySet(ctx, 'letterSpacing', '3px');
   // 🆕 E167（主公军令 2026-12-11）：副标题单行缩字防溢出（画布无 CSS overflow-wrap ⇒ 泰文等长文案按实测宽度降到 17px 下限，零截断、零换行——副题基线 204 与落款 258 之间容不下第二行）
   let _subSize = 25;
   for (; _subSize > 17; _subSize -= 1) {
     ctx.font = fontOf(_subSize, cfg.stack);
-    if (ctx.measureText(template.subtitle).width <= A.textMaxWidth - 40) break;
+    if (ctx.measureText(T.subtitle).width <= A.textMaxWidth - 40) break;
   }
   ctx.font = fontOf(_subSize, cfg.stack);
   ctx.fillStyle = GOLD;
   ctx.globalAlpha = 0.9;
-  ctx.fillText(template.subtitle, CX, A.subtitleY);
+  ctx.fillText(T.subtitle, CX, A.subtitleY);
   // 宿主落款（E118 称谓插值——有名字才渲染，无名字零破坏）
   trySet(ctx, 'letterSpacing', '1px');
   const host = String(options.hostName || '').trim();
   const partner = String(options.partnerName || '').trim();
-  if (host || partner) {
+  if (!isPureLetter && (host || partner)) {
     ctx.font = fontOf(27, cfg.stack);
     ctx.fillStyle = PROSE_COLOR;
     ctx.globalAlpha = 0.78;
@@ -255,10 +261,9 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   // 诗意正文＋灵宠密语（安全区自适应：超界等比降字号，下限 0.72——防溢出重叠）
   // 🏆 E125：折行走通用引擎（locale 感知）＋行宽军令 800；垂直方向动态居中
   //   （轻量下沉 clamp≤120px——短文案不压顶、长文案不悬空）
-  // 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」人称分层（仅 apology 型＋调用方传入两枚区标时启用；其余零破坏）
-  const _moon = (type === 'apology' && options.moonLayers && options.moonLayers.guideLabel && options.moonLayers.sendLabel)
-    ? drawMoonLetterLayers(ctx, cfg, A, template, locale, options.moonLayers) : null;
-  if (!_moon) {
+  // E168（主公军令 2026-12-13）：「月相解冻密函」纯净信笺（正文＋收尾；灵宠密语不入画）；其余三型走经典版式零变
+  const _pure = isPureLetter ? drawPureLetter(ctx, cfg, A, T, locale) : null;
+  if (!_pure) {
   let proseSize = cfg.proseFontSize;
   let whisperSize = cfg.whisperFontSize;
   let proseLines;
@@ -268,9 +273,9 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   const anchorTopY = A.proseTopY + cfg.topPaddingOffset;
   for (let attempt = 0; attempt < 8; attempt++) {
     ctx.font = fontOf(proseSize, cfg.stack);
-    proseLines = wrapLines(ctx, template.prose, A.textMaxWidth, locale);
+    proseLines = wrapLines(ctx, T.prose, A.textMaxWidth, locale);
     ctx.font = fontOf(whisperSize, cfg.stack);
-    whisperLines = wrapLines(ctx, template.companionWhisper, A.textMaxWidth, locale);
+    whisperLines = wrapLines(ctx, T.companionWhisper, A.textMaxWidth, locale);
     totalHeight = proseLines.length * proseSize * cfg.lineHeight
       + gapBetween
       + whisperLines.length * whisperSize * cfg.lineHeight;
@@ -302,7 +307,8 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   // 天文破冰吉时标牌（Y:1540 军令锚——等宽暗金）
   // E125 热修：宽度闸——先置字距再度量（Chromium measureText 含 letterSpacing，
   // 严防「度量不含字距、绘制增宽」逃逸），自适应缩字号，触底仍超宽走引擎折行兜底
-  const windowPlate = `${template.bestWindowPrefix}: ${template.defaultTiming}`;
+  const windowPlate = `${T.bestWindowPrefix}: ${T.defaultTiming}`;
+  if (!isPureLetter) { // E168：纯净信物不绘吉时标牌（「破冰契机 20:00-21:15」属军师指导痕迹）
   ctx.font = fontOf(28, MONO_STACK);
   trySet(ctx, 'letterSpacing', '1px');
   const plateFit = shrinkPlateFontSize(
@@ -323,6 +329,7 @@ export async function renderAmuletToCanvas(canvas, template, locale, options = {
   }
   ctx.globalAlpha = 1;
   trySet(ctx, 'letterSpacing', '0px');
+  } // end 非纯净信物标牌
 
   /* ══ Layer 4：底部权威防伪水印（军令 Y 轴绝对锚）══ */
   // Y:1640 维多利亚细金分隔横线（Alpha 0.3）
@@ -386,123 +393,77 @@ function drawCornerStar(ctx, x, y) {
 const MOON_UPRIGHT = Object.freeze({ zh: '正位', en: 'Upright', fr: 'À l\'endroit', es: 'Derecho', th: 'ตั้งตรง', vi: 'Xuôi' });
 
 /**
- * 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」副标题——牌名 · 牌位 · 编号动态输出。
- * zh/th/vi 态原模板副标题夹带英文牌名（TEMPERANCE ALIGNMENT / (TEMPERANCE)）⇒ 改取模板自身牌名逐字拼装；
- * en/fr/es 态原副标题已是本语种 ⇒ 原样返回（零破坏）。坏形状 ⇒ 原样返回。
+ * E168（主公军令 2026-12-13）：「月相解冻密函」副标题——六语统一「牌名 · 牌位 · 编号」动态输出。
+ * 旧模板副标题是法器口吻（TEMPERANCE ALIGNMENT / ALIGNEMENT DE LA TEMPÉRANCE…）⇒ 一律改取模板自身牌名逐字拼装，
+ * 六语同构（zh「节制 · 正位 · NO. 14」/ en「Temperance · Upright · NO. 14」…）。坏形状 ⇒ 原样返回。
  */
 export function composeMoonLetterSubtitle(template, locale) {
   const t = template || {};
   const sub = String(t.subtitle || '');
-  if (!(locale === 'zh' || locale === 'th' || locale === 'vi')) return sub;
+  if (!MOON_UPRIGHT[locale]) return sub;
   const card = String(t.tarotCard || '').trim();
   const num = String(t.tarotNumber || '').trim();
   if (!card) return sub;
   return [card, MOON_UPRIGHT[locale], num].filter(Boolean).join(' · ');
 }
 
-/** E167 分层版式常量：区标小字 / 区标后间距 / 两区间距 / 引文框内衬 */
-const MOON_LABEL_SIZE = 22;
-const MOON_LABEL_GAP = 26;
-const MOON_ZONE_GAP = 40;
-const MOON_BOX_PAD = 26;
+/** E168 纯净信笺版式常量：收尾行字号比 / 正文与收尾行间距 */
+const PURE_LETTER_CLOSING_RATIO = 0.78;
+const PURE_LETTER_CLOSING_GAP = 64;
 
 /**
- * 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」人称分层排版（仅 apology 型且调用方传入 moonLayers 时启用）。
- *   上半区：区标「灵宠寄语」＋灵宠密语（灵宠对主人说的话，companionWhisper 逐字）；
- *   下半区：区标「可直接发送给对方的破冰私信」＋独立细金引文框装正文（主人可直接发给对方，prose 逐字）。
- * 文案一字不改、不增不删，只重排版式；安全区内自适应降字号（下限比经典版式再低一档，容下两枚区标与引文框）。
- * @returns {{ok:boolean, proseFontSize:number, whisperFontSize:number, boxBottom:number}}
+ * E168（主公军令 2026-12-13）：「月相解冻密函」纯净信笺排版（仅 apology 型）。
+ *   画布内只有：第一人称破冰信正文（prose 逐字）＋ 克制收尾短句（closing 逐字，香槟金小一号）。
+ *   🔴 不绘灵宠密语、不绘人称区标、不绘引文框、不绘吉时标牌——此图供用户直接保存转发给对方。
+ *   安全区内自适应降字号（下限与经典版式一致），垂直方向动态居中。
+ * @returns {{ok:boolean, proseFontSize:number, closingFontSize:number}}
  */
-function drawMoonLetterLayers(ctx, cfg, A, template, locale, labels) {
-  const lhP = cfg.lineHeight;
+function drawPureLetter(ctx, cfg, A, template, locale) {
+  const CX = AMULET_DIMENSIONS.width / 2;
   const anchorTopY = A.proseTopY + cfg.topPaddingOffset;
+  const bottomY = A.windowPlateY - 28; // 吉时标牌位让给信笺（标牌不入画，留呼吸边距）
+  const closing = String(template.closing || '').trim();
   const wrap = (text, size) => { ctx.font = fontOf(size, cfg.stack); return wrapLines(ctx, text, A.textMaxWidth, locale); };
-  // 版式试排：返回以 0 为首枚区标基线基准的各 Y（contentH ＝ 引文框下缘）
-  const layout = (ps, ws, zg, lg) => {
-    const proseLines = wrap(template.prose, ps);
-    const whisperLines = wrap(template.companionWhisper, ws);
-    const labelH = MOON_LABEL_SIZE * 1.4;
-    const guideY = 0;
-    const whisperY = guideY + lg + labelH;
-    const whisperH = whisperLines.length * ws * cfg.lineHeight;
-    const sendY = whisperY + whisperH + zg;
-    const boxTop = sendY + lg + labelH * 0.55;
-    const proseY = boxTop + MOON_BOX_PAD + ps * 0.85;
-    const proseH = proseLines.length * ps * lhP;
-    const boxBottom = proseY + proseH - ps * lhP + ps * 0.3 + MOON_BOX_PAD;
-    return { proseLines, whisperLines, guideY, whisperY, sendY, boxTop, proseY, boxBottom, contentH: boxBottom };
-  };
   let ps = cfg.proseFontSize;
-  let ws = cfg.whisperFontSize;
-  let zg = MOON_ZONE_GAP;
-  let lg = MOON_LABEL_GAP;
-  const fits = () => L.contentH <= A.textSafeBottomY - anchorTopY;
-  let L = layout(ps, ws, zg, lg);
-  // 两级自适应：① 等比降字号（下限 24/20，比经典版式再低一档——容下两枚区标与引文框）；② 仍超界 ⇒ 收紧区间距/标后间距（文案一字不删）
-  for (let attempt = 0; attempt < 16 && !fits(); attempt += 1) {
-    ps = Math.max(24, Math.round(ps * 0.94));
-    ws = Math.max(20, Math.round(ws * 0.94));
-    L = layout(ps, ws, zg, lg);
+  let cs = Math.round(ps * PURE_LETTER_CLOSING_RATIO);
+  let proseLines;
+  let closingLines;
+  let totalHeight;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    proseLines = wrap(template.prose, ps);
+    closingLines = closing ? wrap(closing, cs) : [];
+    totalHeight = proseLines.length * ps * cfg.lineHeight
+      + (closingLines.length ? PURE_LETTER_CLOSING_GAP + closingLines.length * cs * cfg.lineHeight : 0);
+    if (anchorTopY + totalHeight <= bottomY) break;
+    ps = Math.max(30, Math.round(ps * 0.94));
+    cs = Math.max(24, Math.round(cs * 0.94));
   }
-  for (let attempt = 0; attempt < 6 && !fits(); attempt += 1) {
-    zg = Math.max(16, zg - 6);
-    lg = Math.max(12, lg - 3);
-    L = layout(ps, ws, zg, lg);
-  }
-  const off = verticalCenteredStartY(L.contentH, anchorTopY, A.textSafeBottomY); // 绝对 Y：首枚区标顶端
+  const topY = verticalCenteredStartY(totalHeight, anchorTopY, bottomY);
   ctx.textAlign = 'center';
-  trySet(ctx, 'letterSpacing', '3px');
-  ctx.font = fontOf(MOON_LABEL_SIZE, cfg.stack);
-  ctx.fillStyle = GOLD;
-  ctx.globalAlpha = 0.88;
-  ctx.fillText(labels.guideLabel, CX_OF(A), off + L.guideY + MOON_LABEL_SIZE);
-  ctx.fillText(labels.sendLabel, CX_OF(A), off + L.sendY + MOON_LABEL_SIZE);
   trySet(ctx, 'letterSpacing', '0px');
-  ctx.globalAlpha = 1;
-  // 上半区：灵宠密语（香槟金细体）
-  ctx.font = fontOf(ws, cfg.stack);
-  ctx.fillStyle = WHISPER_COLOR;
-  ctx.globalAlpha = 0.92;
-  let y = off + L.whisperY + ws * 0.8;
-  for (const line of L.whisperLines) {
-    ctx.fillText(line, CX_OF(A), y);
-    y += ws * cfg.lineHeight;
-  }
-  ctx.globalAlpha = 1;
-  // 下半区：独立细金引文框（1.5px 细金描边＋极淡金底）＋正文
-  const boxX = CX_OF(A) - A.textMaxWidth / 2 - 20;
-  const boxW = A.textMaxWidth + 40;
-  const boxY = off + L.boxTop;
-  const boxH = L.boxBottom - L.boxTop;
-  ctx.fillStyle = 'rgba(212,175,55,0.05)';
-  ctx.fillRect(boxX, boxY, boxW, boxH);
-  ctx.strokeStyle = GOLD;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(boxX, boxY, boxW, boxH);
-  // 引文框四角细金短线饰（引文意味——非封闭方框的「摘句」感）
-  ctx.globalAlpha = 0.9;
-  ctx.lineWidth = 2.5;
-  for (const [cx0, cy0, sx, sy] of [[boxX, boxY, 1, 1], [boxX + boxW, boxY, -1, 1], [boxX, boxY + boxH, 1, -1], [boxX + boxW, boxY + boxH, -1, -1]]) {
-    ctx.beginPath();
-    ctx.moveTo(cx0 + sx * 26, cy0);
-    ctx.lineTo(cx0, cy0);
-    ctx.lineTo(cx0, cy0 + sy * 26);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
   ctx.font = fontOf(ps, cfg.stack);
   ctx.fillStyle = PROSE_COLOR;
   ctx.globalAlpha = 0.95;
-  y = off + L.proseY;
-  for (const line of L.proseLines) {
-    ctx.fillText(line, CX_OF(A), y);
-    y += ps * lhP;
+  let y = topY;
+  for (const line of proseLines) {
+    ctx.fillText(line, CX, y);
+    y += ps * cfg.lineHeight;
+  }
+  if (closingLines.length) {
+    y += PURE_LETTER_CLOSING_GAP - ps * cfg.lineHeight + cs * cfg.lineHeight * 0.35;
+    trySet(ctx, 'letterSpacing', '2px');
+    ctx.font = fontOf(cs, cfg.stack);
+    ctx.fillStyle = WHISPER_COLOR;
+    ctx.globalAlpha = 0.92;
+    for (const line of closingLines) {
+      ctx.fillText(line, CX, y);
+      y += cs * cfg.lineHeight;
+    }
+    trySet(ctx, 'letterSpacing', '0px');
   }
   ctx.globalAlpha = 1;
-  return { ok: off + L.boxBottom <= A.textSafeBottomY, proseFontSize: ps, whisperFontSize: ws, boxBottom: off + L.boxBottom };
+  return { ok: y <= bottomY + 1, proseFontSize: ps, closingFontSize: cs };
 }
-const CX_OF = (A) => A.textMaxWidth / 2 + (1080 - A.textMaxWidth) / 2;
 
 /** 画布工厂（浏览器——离屏 1080×1748 锁死；军令刀三配套） */
 export function createAmuletCanvas() {

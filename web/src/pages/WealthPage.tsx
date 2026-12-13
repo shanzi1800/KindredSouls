@@ -203,7 +203,15 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
   const LABEL_CITY = { zh: '出生城市（可选）', en: 'Birth City (optional)', es: 'Ciudad de nacimiento (opcional)', fr: 'Ville de naissance (optionnel)', th: 'เมืองเกิด (เลือกได้)', vi: 'Thành phố sinh (tùy chọn)' }[lang] || 'Birth City (optional)';
 
   return (
-    <div style={{
+    // 🔴 E168（主公军令 2026-12-13）：手机端表单居中修正。旧病灶：本层是 .app（display:flex;
+    //    justify-content:center）的 flex 子项，按内容适配宽度（fit-content）⇒ 内层 width:100% 对着
+    //    自适应宽度的父级解析，恒取 maxWidth 420px ⇒ 390 手机两侧各溢出 22.5px、页面可横向滚动（实测
+    //    375 可视宽下卡宽 420 / scrollWidth 414）。改为 w-full max-w-md mx-auto px-4 box-border 同构：
+    //    width:100% 对 .app 内容盒解析，border-box 把 16px 内距算进宽度 ⇒ 任意视口左右边距恒 16px 对称。
+    <div
+      data-testid="e168-wealth-form-shell"
+      style={{
+      width: '100%', maxWidth: '448px', minWidth: 0, margin: '0 auto', boxSizing: 'border-box',
       minHeight: '100vh',
       background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
       display: 'flex', flexDirection: 'column', alignItems: 'center',

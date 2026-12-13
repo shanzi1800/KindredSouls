@@ -55,7 +55,11 @@
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
-  border-inline: 1px solid var(--border);
+  /* 🔴 E168（主公军令 2026-12-13）：起步模板遗留的 border-inline: 1px solid var(--border)
+     （--border: #e5e4e7 近白）挂在 1126px 居中根容器左右外沿 ⇒ 暗黑页面上两条贯穿全屏的白竖线
+     （1440 宽实测 x=150 / x=1275 全高近白列）。改 transparent 保宽切除：#root 为 border-box，
+     保留 1px 透明边框 ⇒ 内容区几何逐像素不变，金边卡片布局零波及。严禁改回实色。 */
+  border-inline: 1px solid transparent;
   min-height: 100svh;
   display: flex;
   flex-direction: column;

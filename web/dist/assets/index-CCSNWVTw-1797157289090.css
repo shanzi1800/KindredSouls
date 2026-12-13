@@ -55,7 +55,11 @@
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
-  border-inline: 1px solid var(--border);
+  /* 🔴 E168（主公军令 2026-12-13）：起步模板遗留的 border-inline: 1px solid var(--border)
+     （--border: #e5e4e7 近白）挂在 1126px 居中根容器左右外沿 ⇒ 暗黑页面上两条贯穿全屏的白竖线
+     （1440 宽实测 x=150 / x=1275 全高近白列）。改 transparent 保宽切除：#root 为 border-box，
+     保留 1px 透明边框 ⇒ 内容区几何逐像素不变，金边卡片布局零波及。严禁改回实色。 */
+  border-inline: 1px solid transparent;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -2036,6 +2040,12 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   flex-direction: column;
   gap: 8px;
   padding-top: 10px;
+  /* 🔴 E168（主公军令 2026-12-13）：双人表单防右溢加固——折叠内层显式 min-width:0（flex 子项默认
+     min-width:auto 会被长城市名最小内容宽顶开）＋ max-width:100% ＋ border-box。严禁在此加任何非
+     visible 的 overflow 值（E71c/E84：落定态 overflow:visible 放行城市下拉，见下方规则）。 */
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* 金牌提示容器：星卡间距收口 */

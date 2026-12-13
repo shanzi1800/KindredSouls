@@ -520,32 +520,34 @@ function uiTerm(key) {
   return out;
 }
 
-test('E167-6a 密函区标六语官方字典（钦定逐字）＋泰语长文案换行护栏', () => {
-  assert.deepEqual(uiTerm('moon_letter_guide_label'), {
-    zh: '灵宠寄语', en: "Companion's Note", fr: 'Mot de votre allié', es: 'Nota de tu aliado', th: 'ข้อความจากคู่หู', vi: 'Lời Nhắn Từ Linh Thú',
-  });
-  assert.deepEqual(uiTerm('moon_letter_send_label'), {
-    zh: '可直接发送给对方的破冰私信', en: 'Ready-to-Send Icebreaker', fr: 'Message prêt à envoyer', es: 'Mensaje listo para enviar', th: 'ข้อความพร้อมส่งเพื่อคลายใจ', vi: 'Lời Nhắn Phá Băng Gửi Đối Phương',
+test('E168-6a 密函区标退役 ＋ 弹窗外围引导语六语官方字典（钦定逐字）', () => {
+  // E167 的两枚人称区标随画布纯净重构整体退役（真值表零残留）
+  for (const gone of ['moon_letter_guide_label', 'moon_letter_send_label']) {
+    assert.equal(TRUTH.includes(`${gone}: {`), false, `真值表须移除 ${gone}`);
+  }
+  assert.deepEqual(uiTerm('moon_letter_forward_hint'), {
+    zh: '纯净破冰信笺 · 可直接保存发给对方', en: 'Pure Peace-Offering Card · Save & Send Directly', fr: 'Lettre d\'apaisement · Prête à enregistrer et envoyer',
+    es: 'Carta de reconciliación · Guarda y envíala directamente', th: 'การ์ดสานสัมพันธ์ · บันทึกแล้วส่งให้คนสำคัญได้เลย', vi: 'Thư Hóa Giải Tinh Tế · Lưu Và Gửi Trực Tiếp Cho Đối Phương',
   });
   const SLOT = read('web/src/components/companion/AmuletScribeSlot.tsx');
-  assert.ok(SLOT.includes("getMetaphysicsTerm('ui', 'moon_letter_guide_label', moonLocale)") && SLOT.includes("getMetaphysicsTerm('ui', 'moon_letter_send_label', moonLocale)"), '组件按语种取两枚区标');
-  assert.ok(SLOT.includes('moonLayers: { guideLabel: moonGuide, sendLabel: moonSend }'), '区标传入渲染器');
+  assert.ok(SLOT.includes("getMetaphysicsTerm('ui', 'moon_letter_forward_hint', hintLocale)"), '弹层按语种取外围引导语');
+  assert.ok(SLOT.includes('data-testid="moon-letter-forward-hint"'), '外围引导语须是页面 DOM（带探针锚点）');
+  assert.equal(SLOT.includes('moonLayers'), false, '人称分层入参退役');
+  const REN_SRC = read('web/src/lib/amuletCanvasRenderer.mjs');
+  assert.equal(REN_SRC.includes('moonLayers'), false, '渲染器零区标入参');
+  assert.equal(REN_SRC.includes('moon_letter_guide_label') || REN_SRC.includes('moon_letter_send_label'), false, '渲染器零区标字面量');
   const subEl = SLOT.slice(SLOT.indexOf('data-testid="amulet-slot-subtitle"'), SLOT.indexOf('data-testid="amulet-slot-subtitle"') + 320);
   assert.ok(subEl.includes("overflowWrap: 'anywhere'"), '副标题 DOM 泰语长文案 overflow-wrap: anywhere');
 });
 
-test('E167-6b 密函副标题中文化：zh/th/vi 动态输出「牌名 · 牌位 · 编号」，零 TEMPERANCE ALIGNMENT；en/fr/es 原样', () => {
-  const zh = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'zh'), 'zh');
-  assert.equal(zh, '节制 · 正位 · NO. 14');
-  assert.equal(/TEMPERANCE|ALIGNMENT/i.test(zh), false, 'zh 副标题零英文牌名');
-  const th = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'th'), 'th');
-  assert.equal(th, 'คนโทเทน้ำ · ตั้งตรง · หมายเลข 14');
-  assert.equal(/TEMPERANCE/i.test(th), false);
-  const vi = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', 'vi'), 'vi');
-  assert.equal(vi, 'Tiết Độ · Xuôi · SỐ 14');
-  assert.equal(/TEMPERANCE/i.test(vi), false);
-  for (const l of ['en', 'fr', 'es']) {
-    assert.equal(REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', l), l), getAmuletTemplate('apology', l).subtitle, `${l} 原样返回`);
+test('E168-6b 密函副标题六语同构：「牌名 · 牌位 · 编号」动态输出，零法器口吻', () => {
+  const want = { zh: '节制 · 正位 · NO. 14', en: 'Temperance · Upright · NO. 14', fr: 'Tempérance · À l\'endroit · N° 14', es: 'La Templanza · Derecho · N.º 14', th: 'คนโทเทน้ำ · ตั้งตรง · หมายเลข 14', vi: 'Tiết Độ · Xuôi · SỐ 14' };
+  for (const l of LANGS) {
+    const got = REN.composeMoonLetterSubtitle(getAmuletTemplate('apology', l), l);
+    assert.equal(got, want[l], `${l} 副标题`);
+    assert.equal(/ALIGNEMENT|ALIGNMENT/i.test(got), false, `${l} 副标题零法器口吻（ALIGNMENT 类）`);
+    // 军令钦定 zh 形态＝「节制 · 正位 · NO. 14」（编号保留 NO. 拉丁字）；th 须零拉丁字母
+    if (l === 'th') assert.equal(/[A-Za-z]/.test(got), false, `${l} 副标题零拉丁字母`);
   }
   assert.equal(REN.composeMoonLetterSubtitle({ subtitle: 'X · Y' }, 'zh'), 'X · Y', '坏形状 ⇒ 原样返回');
   assert.equal(REN.composeMoonLetterSubtitle(null, 'zh'), '');
@@ -569,50 +571,61 @@ function mockCanvas() {
 }
 const squeeze = (x) => String(x).replace(/\s+/g, '');
 
-test('E167-6c 密函画布人称分层渲染：上半区「灵宠寄语」＋密语，下半区「可直接发送…」＋细金引文框装正文；文案逐字、不出安全区（zh/fr/th）', async () => {
+/** 六语穿帮/指导文案黑名单（画布导出文本 0 命中） */
+const MOON_LEAK_TOKENS = ['灵宠寄语', '可直接发送', '20:30', '给对方发一句', '破冰契机', 'Best Window', 'around 8:30', 'vers 20h30', 'las 20:30', '20:30 น.', 'khoảng 20:30', 'Thời Điểm Phá Băng'];
+
+test('E168-6c 密函画布纯净性（六语）：四要素逐字在场；灵宠密语 / 区标 / 吉时标牌 / 宿主落款 0 入画；不出安全区', async () => {
   const A = REN.AMULET_LAYOUT_ANCHORS;
-  const cases = [
-    ['zh', '灵宠寄语', '可直接发送给对方的破冰私信'],
-    ['fr', 'Mot de votre allié', 'Message prêt à envoyer'],
-    ['th', 'ข้อความจากคู่หู', 'ข้อความพร้อมส่งเพื่อคลายใจ'],
-  ];
-  for (const [l, guide, send] of cases) {
+  for (const l of LANGS) {
     const tpl = getAmuletTemplate('apology', l);
+    assert.ok(tpl.closing && tpl.closing.length >= 8, `${l} 模板须有收尾短句 closing`);
     const cv = mockCanvas();
-    await REN.renderAmuletToCanvas(cv, tpl, l, { type: 'apology', moonLayers: { guideLabel: guide, sendLabel: send } });
+    await REN.renderAmuletToCanvas(cv, tpl, l, { type: 'apology', hostName: 'Host-Name-X', partnerName: 'Partner-Name-Y' });
     const T = cv.rec.texts;
-    const at = (t) => { const hit = T.find((x) => x.t === t); assert.ok(hit, `${l} 画布缺文本：${t}`); return hit; };
-    const yGuide = at(guide).y;
-    const ySend = at(send).y;
-    const box = cv.rec.boxes.find((b) => b.w === A.textMaxWidth + 40);
-    assert.ok(box, `${l} 细金引文框（宽＝行宽＋内衬）`);
-    // 上半区：区标与灵宠密语都在寄语区标之下、私信区标之上
-    const upper = T.filter((x) => x.y > yGuide && x.y < ySend).map((x) => x.t).join('');
-    assert.equal(squeeze(upper), squeeze(tpl.companionWhisper), `${l} 上半区＝灵宠密语逐字`);
-    assert.ok(yGuide >= A.proseTopY && ySend > yGuide, `${l} 两枚区标落正文区且上先下后`);
-    // 下半区：引文框罩住私信区标之下的正文，逐字
-    const inBox = T.filter((x) => x.y > box.y && x.y < box.y + box.h).map((x) => x.t).join('');
-    assert.equal(squeeze(inBox), squeeze(tpl.prose), `${l} 引文框内＝正文逐字`);
-    assert.ok(ySend < box.y, `${l} 私信区标在引文框之上`);
-    assert.ok(box.y + box.h <= A.textSafeBottomY, `${l} 引文框不得越过文本安全区下界（实为 ${box.y + box.h} > ${A.textSafeBottomY}？）`);
-    assert.ok(T.filter((x) => x.y > A.proseTopY && x.y < A.windowPlateY).every((x) => x.y <= A.textSafeBottomY), `${l} 正文区全部文本不出安全区`);
+    const all = T.map((x) => x.t).join('\n');
+    // ① 四要素：标题 / 牌名副标 / 第一人称正文 / 收尾短句 —— 逐字
+    assert.ok(T.some((x) => x.t === tpl.title && x.y === A.titleY), `${l} 顶部标题`);
+    const subs = T.filter((x) => x.y === A.subtitleY);
+    assert.equal(subs.length, 1, `${l} 牌名副标恰好一行`);
+    assert.equal(subs[0].t, REN.composeMoonLetterSubtitle(tpl, l), `${l} 牌名副标逐字`);
+    const body = T.filter((x) => x.y > A.hostLineY && x.y < A.separatorY).map((x) => x.t).join('');
+    assert.equal(squeeze(body), squeeze(tpl.prose) + squeeze(tpl.closing), `${l} 正文区＝破冰信逐字＋收尾逐字（不多不少）`);
+    // ② 穿帮 0 入画
+    for (const bad of MOON_LEAK_TOKENS) assert.equal(all.includes(bad), false, `${l} 画布不得出现「${bad}」`);
+    assert.equal(squeeze(all).includes(squeeze(tpl.companionWhisper)), false, `${l} 灵宠密语不得入画`);
+    assert.equal(all.includes(tpl.bestWindowPrefix), false, `${l} 吉时标牌前缀不得入画`);
+    assert.equal(all.includes(tpl.defaultTiming), false, `${l} 吉时窗不得入画`);
+    assert.equal(all.includes('Host-Name-X') || all.includes('Partner-Name-Y'), false, `${l} 宿主/对象落款不得入画`);
+    // ③ 版面：正文区全部落在安全区内；无引文框；品牌印记与防伪章仍在
+    assert.ok(T.filter((x) => x.y > A.hostLineY && x.y < A.separatorY).every((x) => x.y >= A.proseTopY + REN.LOCALE_CANVAS_CONFIG[l].topPaddingOffset && x.y <= A.windowPlateY - 28), `${l} 正文区不出安全区`);
+    assert.equal(cv.rec.boxes.some((b) => b.w === A.textMaxWidth + 40), false, `${l} 不画引文框`);
+    assert.ok(all.includes('kindredsouls.online'), `${l} 品牌印记仍在`);
+    assert.ok(T.some((x) => x.t.startsWith('KS-AMULET-APL-')), `${l} 防伪章仍在`);
   }
-  // 无区标 ⇒ 经典版式（零破坏）：不画区标、不画引文框
-  const cv = mockCanvas();
-  await REN.renderAmuletToCanvas(cv, getAmuletTemplate('apology', 'zh'), 'zh', { type: 'apology' });
-  assert.equal(cv.rec.texts.some((x) => x.t === '灵宠寄语'), false, '无区标 ⇒ 经典版式');
-  assert.equal(cv.rec.boxes.some((b) => b.w === A.textMaxWidth + 40), false, '无区标 ⇒ 不画引文框');
 });
 
-test('E167-6d 密函副标题单行防溢出：泰文长副标题按实测宽度缩字，不截断、不换行', async () => {
+test('E168-6d 其余三型零破坏：经典版式（密语＋吉时标牌＋宿主落款）照旧', async () => {
+  const A = REN.AMULET_LAYOUT_ANCHORS;
+  for (const type of ['longing', 'support', 'weather']) {
+    const tpl = getAmuletTemplate(type, 'zh');
+    const cv = mockCanvas();
+    await REN.renderAmuletToCanvas(cv, tpl, 'zh', { type, hostName: '山子' });
+    const all = cv.rec.texts.map((x) => x.t).join('\n');
+    assert.ok(squeeze(all).includes(squeeze(tpl.companionWhisper)), `${type} 灵宠密语仍在`);
+    assert.ok(all.includes(tpl.bestWindowPrefix), `${type} 吉时标牌仍在`);
+    assert.ok(all.includes('山子'), `${type} 宿主落款仍在`);
+    assert.ok(cv.rec.texts.some((x) => x.t === tpl.subtitle), `${type} 副标题原样`);
+  }
+});
+
+test('E168-6e 密函副标题单行防溢出：泰文长副标题按实测宽度缩字，不截断、不换行', async () => {
   const A = REN.AMULET_LAYOUT_ANCHORS;
   const tpl = getAmuletTemplate('apology', 'th');
   const cv = mockCanvas();
-  await REN.renderAmuletToCanvas(cv, tpl, 'th', { type: 'apology', moonLayers: { guideLabel: 'ข้อความจากคู่หู', sendLabel: 'ข้อความพร้อมส่งเพื่อคลายใจ' } });
+  await REN.renderAmuletToCanvas(cv, tpl, 'th', { type: 'apology' });
   const subs = cv.rec.texts.filter((x) => x.y === A.subtitleY);
   assert.equal(subs.length, 1, '副标题恰好一行');
-  assert.equal(subs[0].t, tpl.subtitle, '副标题逐字（零截断）');
-  assert.ok(cv.rec.boxes.length >= 0);
+  assert.equal(subs[0].t, REN.composeMoonLetterSubtitle(tpl, 'th'), '副标题逐字（零截断）');
 });
 
 /* ═══════════════ 刀七 · 挂账清零 ═══════════════ */
@@ -641,8 +654,8 @@ test('E167.1-7 报告页双塔罗六语分层角标：真值表钦定逐字 ＋ 
   const transit = uiTerm('tarot_daily_transit_badge');
   assert.deepEqual(anchor, { zh: '关系长期底牌', en: 'Relationship Anchor Card', fr: 'Arcane de Fond', es: 'Arcano de Fondo', th: 'ไพ่พื้นดวงความสัมพันธ์', vi: 'Lá Bài Nền Mối Quan Hệ' });
   assert.deepEqual(transit, {
-    zh: '今日流日塔罗 · 每日零点更新', en: 'Daily Transit Tarot · Refreshes Midnight', fr: 'Arcane du Jour · Renouvelé à minuit',
-    es: 'Arcano del Día · Renovado a medianoche', th: 'ไพ่ประจำวัน · อัปเดตเที่ยงคืน', vi: 'Bài Tarot Hôm Nay · Làm mới 0 giờ',
+    zh: '你的个人今日流日 · 每日零点更新', en: 'Your Personal Daily Transit · Refreshes Midnight', fr: 'Votre Arcane Personnel du Jour · Mis à jour à minuit',
+    es: 'Tu Arcano Personal del Día · Renovado a medianoche', th: 'ไพ่ประจำวันส่วนตัวของคุณ · อัปเดตเที่ยงคืน', vi: 'Lá Bài Cá Nhân Hôm Nay · Làm mới 0 giờ', // 🔴 后继化（E168 入编，主公军令 2026-12-13）：点明「个人」归属
   });
   // 单语纯净：zh 零拉丁字母；en/fr/es/vi 零汉字零泰文；th 泰文在场
   for (const txt of [anchor.zh, transit.zh]) assert.equal(/[A-Za-z]/.test(txt), false, `zh 角标须零拉丁字母：${txt}`);
@@ -678,4 +691,67 @@ test('E167.1-7 报告页双塔罗六语分层角标：真值表钦定逐字 ＋ 
     assert.equal(raw.includes(anchor[l]) || raw.includes(transit[l]), false, `${l} locale 不得新增角标键`);
   }
   console.log('  [PASS] E167.1-7: 双塔罗六语分层角标');
+});
+
+/* ══════════════════ 🔴 E168（主公军令 2026-12-13）刀四：双付费墙白竖线切除 × 刀五：移动端双表单 ══════════════════ */
+const INDEX_CSS = read('web/src/index.css');
+const APP_CSS = read('web/src/App.css');
+const CITY_INPUT = read('web/src/components/CitySearchInput.tsx');
+
+test('E168-7 付费墙白竖线切除：#root 模板遗留 border-inline 不得为实色（透明保宽 ⇒ 几何零变）', () => {
+  const m = INDEX_CSS.match(/#root\s*\{([^}]*)\}/);
+  assert.ok(m, 'index.css 须有 #root 规则');
+  const body = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/border-inline:\s*1px solid transparent/.test(body), '#root 左右边框须为 1px 透明（保宽切除）');
+  assert.equal(/var\(--border\)/.test(body), false, '#root 不得再引用模板浅色 --border（#e5e4e7 ⇒ 暗黑页两条贯穿全屏白竖线）');
+  assert.ok(/box-sizing:\s*border-box/.test(body), '#root 须保持 border-box（透明边框占位 ⇒ 内容区几何逐像素不变）');
+  assert.ok(/width:\s*1126px/.test(body) && /max-width:\s*100%/.test(body), '#root 宽度规格不动');
+  // 全仓零回潮：除 index.css 的 :root 变量定义外，不得有任何规则把 --border 落到 #root / .app / .page 实线
+  for (const [name, css] of [['App.css', APP_CSS], ['index.css', INDEX_CSS]]) {
+    const hit = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/(?:#root|\.app|\.page)[^{]*\{[^}]*border-(?:left|right|inline)[^;]*solid\s+(?!transparent)[^;]+;/);
+    assert.equal(hit, null, `${name} 根容器不得出现实色左右边框：${hit && hit[0]}`);
+  }
+  // 付费卡金边零波及：双付费墙按钮与卡框的金色边框字面量逐字在位
+  const WEALTH_PAYWALL = read('web/src/components/WealthPaywall.tsx');
+  const PAYWALL_CARD = read('web/src/components/PaywallCard.tsx');
+  assert.ok(count(WEALTH_PAYWALL, "border: '2px solid rgba(212, 175, 55, 0.4)'") >= 3, '财富付费墙按钮金边 3 处在位');
+  assert.ok(PAYWALL_CARD.includes('212, 175, 55') || PAYWALL_CARD.includes('212,175,55'), '缘分付费卡金边在位');
+  console.log('  [PASS] E168-7: #root 白竖线透明保宽切除');
+});
+
+test('E168-8a 财富表单手机端居中：外壳 w-full max-w-md mx-auto px-4 box-border（禁 fit-content 撑宽）', () => {
+  const WEALTH_FORM = read('web/src/pages/WealthPage.tsx');
+  const at = WEALTH_FORM.indexOf('data-testid="e168-wealth-form-shell"');
+  assert.ok(at > 0, '财富表单外壳须带 e168-wealth-form-shell 标识');
+  const shell = WEALTH_FORM.slice(at, at + 420);
+  assert.ok(/width:\s*'100%'/.test(shell), '外壳 width:100%（对 .app 内容盒解析）');
+  assert.ok(/maxWidth:\s*'448px'/.test(shell), '外壳 max-w-md（448px）');
+  assert.ok(/minWidth:\s*0/.test(shell), '外壳 min-w-0');
+  assert.ok(/margin:\s*'0 auto'/.test(shell), '外壳 mx-auto');
+  assert.ok(/padding:\s*'56px 16px 60px'/.test(shell), '外壳 px-4（左右 16px 内距）');
+  assert.ok(/boxSizing:\s*'border-box'/.test(shell), '外壳 box-border（内距算入宽度）');
+  // 内层 420 限宽保留；外壳之后紧跟星空 fixed 背景层与内容层（结构不变）
+  assert.ok(WEALTH_FORM.includes("position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px'"), '内层 420 限宽保留');
+  assert.ok(WEALTH_FORM.indexOf("position: 'fixed', inset: 0, background: 'radial-gradient(") > at, '星空 fixed 背景层仍在外壳内');
+  console.log('  [PASS] E168-8a: 财富表单外壳居中同构');
+});
+
+test('E168-8b 缘分双人表单防右溢：滚动根 overflow-x:clip × 内容层/折叠内层 min-w-0 × 城市候选 anywhere 折行', () => {
+  const APP = read('web/src/App.tsx');
+  assert.ok(APP.includes('data-testid="ks-romance-form-shell" style={{ position: \'fixed\', inset: 0, overflowY: \'auto\', overflowX: \'clip\' }}'), '表单滚动根须 overflow-x:clip（只裁横轴，不生成新滚动容器）');
+  const wrapAt = APP.indexOf("position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px 60px'");
+  assert.ok(wrapAt > 0, '内容层须显式 min-w-0 + box-border');
+  assert.equal(APP.includes("position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto', padding: '24px 16px 60px'"), false, '旧内容层字面量不得残留');
+  const fold = APP_CSS.match(/\n\.ks-fold-inner\s*\{([^}]*)\}/);
+  assert.ok(fold, '须有 .ks-fold-inner 规则');
+  const fb = fold[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/min-width:\s*0/.test(fb) && /max-width:\s*100%/.test(fb) && /box-sizing:\s*border-box/.test(fb), '折叠内层 min-w-0 / max-w-full / box-border');
+  assert.equal(/overflow/.test(fb), false, '折叠内层严禁加 overflow（E71c/E84：落定态 overflow:visible 放行城市下拉）');
+  assert.ok(/\.ks-fold\[data-settled='true'\]\s*>\s*\.ks-fold-inner\s*\{[^}]*overflow:\s*visible/.test(APP_CSS), '落定放行规则须保留');
+  // 城市选择器：外层 min-w-0、输入框可缩、候选文本 anywhere 折行、HUD 行省略号截断（城市 truncate）
+  assert.ok(CITY_INPUT.includes("<div ref={ref} style={{ position: 'relative', minWidth: 0, maxWidth: '100%' }}>"), '城市选择器外层 min-w-0 / max-w-full');
+  assert.ok(CITY_INPUT.includes("width: '100%',\n            minWidth: 0,"), '城市输入框显式可缩');
+  assert.equal(count(CITY_INPUT, "overflowWrap: 'anywhere'"), 2, '候选主名＋副名两处 anywhere 折行');
+  assert.ok(CITY_INPUT.includes('whiteSpace: \'nowrap\',') && CITY_INPUT.includes('overflow: \'hidden\',') && CITY_INPUT.includes("textOverflow: 'ellipsis',"), 'HUD 行省略号截断在位');
+  console.log('  [PASS] E168-8b: 缘分双人表单防右溢加固');
 });

@@ -691,11 +691,15 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
 
   // ── Compatibility input mode ──
   return (
-    <div style={{ position: 'fixed', inset: 0, overflowY: 'auto' }}>
+    // 🔴 手机端双人表单防右溢加固（主公军令 2026-12-13）。本层是表单唯一滚动容器（overflowY:auto ⇒ 横轴被
+    //    规范强制计算为 auto，任何超宽子内容都会让整页可横向拖动）；overflowX:'clip' 只裁横轴、不生成新滚动
+    //    容器、纵轴滚动与 absolute 城市下拉纵向下探均不受影响；不支持 clip 的旧内核忽略本声明 ⇒ 行为同旧版。
+    <div data-testid="ks-romance-form-shell" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>
       {/* 🌌 军师令：本页去除背景视频（UI 调整期）；换财富模块同款深色星空 CSS 底（自带 #080810 深色兜底，防白屏）。
           结构逐字复刻 WealthPage：fixed 背景层与 relative 内容层为兄弟（真机已验证的渲染形态）。 */}
       <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto', padding: '24px 16px 60px' }}>
+      {/* 🔴 防右溢加固：内容层显式 min-w-0 / box-border（width:100% + 全局 border-box 已等价 max-w-full）—— 防长城市名把内容层撑出滚动容器右界 */}
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px 60px' }}>
         {modalOpen && <LangModal open={modalOpen} onClose={() => setModalOpen(false)} />}
         {modeModal}
         {/* 🌌 对齐财富模块：顶部返回键（流内 · 居中；点击回落地页并自动弹模式选择） */}

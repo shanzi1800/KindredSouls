@@ -5,6 +5,8 @@ export interface AmuletTemplateContentRow {
   title: string;
   subtitle: string;
   prose: string;
+  /** E168：纯净信物收尾短句（仅 apology 型六语模板持有） */
+  closing?: string;
   companionWhisper: string;
   bestWindowPrefix: string;
   tarotCard: string;

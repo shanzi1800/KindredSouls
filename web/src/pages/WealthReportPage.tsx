@@ -36,6 +36,7 @@ import { resT, splitReopenLabel } from '../lib/resonanceI18n.mjs';
 import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫回跳零点击加载/重试/失败文案（军令逐字六语）
 // @ts-ignore —— 纯 JS 装配核
 import { buildWealthCardPayload, sunSignOfDate } from '../lib/happinessCardPayload.mjs';
+import { resolveWealthInsight } from '../lib/wealthInsightEngine.mjs'; // 🩹 E168-P0：四卡释义真星盘驱动（写死常量退役）
 import FamiliarPicker, { FAMILIAR_LS_KEY } from '../components/FamiliarPicker'; // 🐾 E34-B5
 import type { FamiliarProfile } from '../components/FamiliarPicker';
 // @ts-ignore —— familiarHome.mjs 为纯 JS 逻辑核（E49 星盘签名真源）
@@ -1028,6 +1029,8 @@ interface WealthOracleResponse {
     zodiac: { display: string; subDisplay?: string };
     iching: { display: string; subDisplay?: string };
     tarot: { display: string; subDisplay?: string };
+    /** 🩹 E168-P0：四卡「灵魂释义」真星盘驱动文案（服务端 wealthInsightEngine 组装；旧响应可缺席 ⇒ 前端同源退回日期派生） */
+    insights?: Partial<Record<'bazi' | 'zodiac' | 'iching', string>>;
   };
   insight: string;
   referrer: string;
@@ -1807,10 +1810,11 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   //   治法：/api/wealth-oracle basic=true（零权益闸 / 零缓存 / 零 LLM，本地星历即时算）先落四卡；
   //   月报 402 预告 / 200 正文到达后由既有 setReportData 整体覆盖（insight 空 ⇒ 既有「!reportData.insight」重拉语义零变）。
   const loadWealthBasicPreview = (birth: string, lang: string) => {
-    const key = birth + '|' + lang;
+    const _bp = deriveWealthBirthParams(window.location.search, { birthTime, lat: birthLat, lon: birthLon, tz: birthTz });
+    // 🩹 E168-P0：去重键补全命盘指纹（生日 + 出生时间 + 经纬度 + 时区 + 语种）——同会话换人测算绝不吃旧人四卡
+    const key = `${birth}|${lang}|${_bp.birthTime}|${_bp.lat}|${_bp.lon}|${_bp.tz}`;
     if (e1625BasicKeyRef.current === key) return;
     e1625BasicKeyRef.current = key;
-    const _bp = deriveWealthBirthParams(window.location.search, { birthTime, lat: birthLat, lon: birthLon, tz: birthTz });
     fetch('/api/wealth-oracle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1859,7 +1863,8 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
     const _stableLat = _loadUrlP.get('lat') || '';
     const _stableLon = _loadUrlP.get('lon') || '';
     const _stableTz = _loadUrlP.get('tz') || '';
-    const _memKey = `${birth}_${lang}_${_stableLat}_${_stableLon}_${_stableTz}_monthly`;
+    const _stableTime = _loadUrlP.get('time') || _loadUrlP.get('birthTime') || ''; // 🩹 E168-P0：缓存键补出生时间（完整命盘指纹）
+    const _memKey = `${birth}_${lang}_${_stableTime}_${_stableLat}_${_stableLon}_${_stableTz}_monthly`;
     // 🛡️ E24⑤/P0-2: 本请求接管画布所有权（在一切 sacredText 写回——含内存命中回放——之前认领）
     canvasOwnerRef.current = 'monthly';
     // 🛡️ E24⑤/P0-1: 坐标直读 URL（mount 批次组件 state 尚未就绪，读 state = 默认曼谷盘）
@@ -2305,8 +2310,9 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
     const _stableLat = _urlP.get('lat') || '';
     const _stableLon = _urlP.get('lon') || '';
     const _stableTz = _urlP.get('tz') || '';
+    const _stableTime = _urlP.get('time') || _urlP.get('birthTime') || ''; // 🩹 E168-P0：与 loadWealthData 两处同源（完整命盘指纹）
     // 🛡️ V219: 内存级去重,跨 remount 生效--同一 birth+lang+type 只发一次请求
-    const _memKey = `${_stableBirth}_${_stableLang}_${_stableLat}_${_stableLon}_${_stableTz}_${type}`;
+    const _memKey = `${_stableBirth}_${_stableLang}_${_stableTime}_${_stableLat}_${_stableLon}_${_stableTz}_${type}`;
     // 🛡️ E24⑤/P0-2: 新请求接管画布所有权，旧 type 的迟到写入凭门禁丢弃（防两稿拼接）
     canvasOwnerRef.current = type;
     // 🛡️ E24⑤/P0-1: 请求体坐标直读 URL（与 _memKey 同源），绝不读 mount 批次未就绪的组件 state
@@ -3092,19 +3098,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         const subDisplay = wx
           ? Object.entries(wx).filter(([,v]: any) => (v as number) > 0).map(([k,v]: any) => `${tWuxing(k, currentLang as AlgLang)}${v}`).join(' ')
           : '';
-        // oneLiner 多语言切换
-        const oneLinerBazi = currentLang === 'zh'
-          ? '五行雷达:你的宇宙签名由核心元素深度驱动,这为你的先天财运注入了顶级的执行力与造富韧性。'
-          : currentLang === 'es'
-          ? 'Radar de Elementos: Tu firma cósmica fluye con elementos clave, impulsando tu base de riqueza.'
-          : currentLang === 'fr'
-          ? 'Radar Élémentaire : Votre signature cosmique vibre avec les éléments clés, fortifiant vos fondations financières.'
-          : currentLang === 'th'
-          ? 'เรดาร์ธาตุเจ้าเรือน: รหัสลับจักรวาลของคุณขับเคลื่อนด้วยธาตุหลัก ประจุพลังแห่งความมั่งคั่งและการลงมือทําอย่างทรงพลัง'
-          : currentLang === 'vi'
-          ? 'Rada Bản Mệnh: Chữ ký vũ trụ của bạn được thúc đẩy bởi các nguyên tố chủ chốt, định hình nền tảng tài lộc.'
-          : 'Element Radar: Your cosmic signature is heavily powered by Metal, injecting elite execution and unbreakable resilience into your foundational wealth luck.';
-
+        // 🩹 E168-P0（主公军令 2026-12-13）：释义＝真星盘驱动（服务端 insights 优先；旧响应缺席 ⇒ 浏览器端同源日期派生），写死常量退役
+        const oneLinerBazi = resolveWealthInsight(reportData, 'bazi', currentLang);
         return { label: '', value: display, subValue: subDisplay, oneLiner: oneLinerBazi };
       })()
     : { label: '', value: '--', subValue: '', oneLiner: '' };
@@ -3112,18 +3107,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   const zodiacField = reportData?.data?.zodiac
     ? (() => {
         const z = reportData.data.zodiac as any;
-        // oneLiner 多语言切换
-        const oneLinerZodiac = currentLang === 'zh'
-          ? '水星动态:你的思维如风般敏捷,这让你能比 95% 的人更快锁定高回报的金融机会。'
-          : currentLang === 'es'
-          ? 'Dinámica de Mercurio: Tu mente cambia como el viento, permitiéndote identificar oportunidades financieras de alto rendimiento más rápido que el 95% de la gente.'
-          : currentLang === 'fr'
-          ? 'Dynamique de Mercure : Votre esprit change comme le vent, vous permettant de repérer des opportunités financières à haut rendement plus rapidement que 95% des gens.'
-          : currentLang === 'th'
-          ? 'พลวัตดาวพุธ: จิตใจของคุณเปลี่ยนไปมาคล้ายลม ช่วยให้คุณมองเห็นโอกาสทางการเงินที่ให้ผลตอบแทนสูงได้เร็วกว่า 95% ของฝูงชน'
-          : currentLang === 'vi'
-          ? 'Động lực Sao Thủy: Tâm trí bạn thay đổi như gió, cho phép bạn nhìn thấy các cơ hội tài chính có lợi nhuận cao nhanh hơn 95% đám đông.'
-          : 'Mercury Dynamic: Your mind shifts like the wind, allowing you to spot high-yield financial opportunities faster than 95% of the crowd.';
+        // 🩹 E168-P0：同上（太阳 / 上升 / 木星因子；缺出生分钟 ⇒ 显式待校准声明，不臆造宫位）
+        const oneLinerZodiac = resolveWealthInsight(reportData, 'zodiac', currentLang);
 
         return { label: '', value: `${tZodiacSign(z.sunSign, currentLang as AlgLang)} · ${tZodiacElement(z.sunSignElement, currentLang as AlgLang)}`, subValue: `${tZodiacMode(z.sunSignMode, currentLang as AlgLang)} · ${tRuler(z.sunSignRuler, currentLang as AlgLang)}`, oneLiner: oneLinerZodiac };
       })()
@@ -3132,18 +3117,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   const ichingField = reportData?.data?.iching
     ? (() => {
         const ic = reportData.data.iching as any;
-          // oneLiner 多语言切换
-          const oneLinerIChing = currentLang === 'zh'
-            ? '量子转折:当前卦象警告你资产结构存在隐秘分歧--微微调整赛道,即可解锁指数级增长。'
-            : currentLang === 'es'
-            ? 'El Pivote Cuántico: El hexagramma actual advierte una divergencia oculta-ajusta tu rumbo para desbloquear un crecimiento exponencial.'
-            : currentLang === 'fr'
-            ? 'Le Pivot Quantique : L\'hexagramme actuel révèle une divergence cachée-ajustez votre trajectoire pour débloquer une croissance exponentielle.'
-            : currentLang === 'th'
-            ? 'จุดเปลี่ยนควอนตัม: ผังฉลากเตือนถึงรอยแยกที่ซ่อนอยู่ในการเงิน ปรับทิศทางเล็กน้อยจะพบการเติบโตแบบทวีคูณ'
-            : currentLang === 'vi'
-            ? 'Bước Ngoặt Lượng Tử: Quẻ dịch cảnh báo một sự chênh lệch ẩn giấu-điều chỉnh lộ trình để bứt phá.'
-            : 'The Quantum Pivot: Hexagram #38 warns of a hidden divergence in your current asset structure-divert your trajectory slightly to unlock exponential growth.';
+          // 🩹 E168-P0：同上（卦象 / 8 宫 / 土星因子）
+          const oneLinerIChing = resolveWealthInsight(reportData, 'iching', currentLang);
 
           return {
             label: '',

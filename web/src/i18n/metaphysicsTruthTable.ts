@@ -400,22 +400,15 @@ export const METAPHYSICS_TRUTH_TABLE: MetaphysicsTruthTableSchema = {
       th: 'ข้อความสื่อใจจากคู่หู',
       vi: 'Lời Nhắn Gỡ Nút Thắt',
     },
-    /* ── 🆕 E167（主公军令 2026-12-11）：「月相解冻密函」高清画布人称分层两枚区标（钦定逐字录入）── */
-    moon_letter_guide_label: {
-      zh: '灵宠寄语',
-      en: 'Companion\'s Note',
-      fr: 'Mot de votre allié',
-      es: 'Nota de tu aliado',
-      th: 'ข้อความจากคู่หู',
-      vi: 'Lời Nhắn Từ Linh Thú',
-    },
-    moon_letter_send_label: {
-      zh: '可直接发送给对方的破冰私信',
-      en: 'Ready-to-Send Icebreaker',
-      fr: 'Message prêt à envoyer',
-      es: 'Mensaje listo para enviar',
-      th: 'ข้อความพร้อมส่งเพื่อคลายใจ',
-      vi: 'Lời Nhắn Phá Băng Gửi Đối Phương',
+    /* ── 🆕 E168（主公军令 2026-12-13）：「月相解冻密函」弹窗外围引导语六语（钦定逐字录入；仅页面 DOM，严禁入画布）
+     *   E167 的两枚人称区标（灵宠寄语 / 可直接发送…）随画布纯净重构整体退役 ── */
+    moon_letter_forward_hint: {
+      zh: '纯净破冰信笺 · 可直接保存发给对方',
+      en: 'Pure Peace-Offering Card · Save & Send Directly',
+      fr: 'Lettre d\'apaisement · Prête à enregistrer et envoyer',
+      es: 'Carta de reconciliación · Guarda y envíala directamente',
+      th: 'การ์ดสานสัมพันธ์ · บันทึกแล้วส่งให้คนสำคัญได้เลย',
+      vi: 'Thư Hóa Giải Tinh Tế · Lưu Và Gửi Trực Tiếp Cho Đối Phương',
     },
     /* ── 🆕 E167.1（主公军令 2026-12-13）：一次性报告页「长期底牌 × 今日流日塔罗」六语分层角标（钦定逐字录入）── */
     tarot_report_anchor_badge: {
@@ -427,12 +420,12 @@ export const METAPHYSICS_TRUTH_TABLE: MetaphysicsTruthTableSchema = {
       vi: 'Lá Bài Nền Mối Quan Hệ',
     },
     tarot_daily_transit_badge: {
-      zh: '今日流日塔罗 · 每日零点更新',
-      en: 'Daily Transit Tarot · Refreshes Midnight',
-      fr: 'Arcane du Jour · Renouvelé à minuit',
-      es: 'Arcano del Día · Renovado a medianoche',
-      th: 'ไพ่ประจำวัน · อัปเดตเที่ยงคืน',
-      vi: 'Bài Tarot Hôm Nay · Làm mới 0 giờ',
+      zh: '你的个人今日流日 · 每日零点更新',
+      en: 'Your Personal Daily Transit · Refreshes Midnight',
+      fr: 'Votre Arcane Personnel du Jour · Mis à jour à minuit',
+      es: 'Tu Arcano Personal del Día · Renovado a medianoche',
+      th: 'ไพ่ประจำวันส่วนตัวของคุณ · อัปเดตเที่ยงคืน',
+      vi: 'Lá Bài Cá Nhân Hôm Nay · Làm mới 0 giờ',
     },
     soul_os_signature: {
       zh: SOUL_OS_SIGNATURE,
