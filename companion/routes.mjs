@@ -5,7 +5,7 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createFamiliarRoutes(ctx) {
-  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync } = ctx; // ← E166.2 显式注入
+  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
 async function familiarChatHandler(req, res) {
   const body = req.body || {};
@@ -64,6 +64,8 @@ async function familiarChatHandler(req, res) {
   const _e163 = await _e163Core();
   // 🆕 E164（主公军令 2026-12-07）：灵宠活人感纯核（刀一~四共用；核缺席 ⇒ 零破坏）
   const _e164 = await _e164Core();
+  // 🆕 E169（主公军令 2026-12-14）：按需答疑纯核（权益答疑 × 双塔罗归属 × 深层共情与跨日回声；核缺席 ⇒ 零破坏）
+  const _e169 = await _e169Core();
 
   // ① 权益门控（必须在 SSE header 之前）
   //    🔴 后继化（E163.5 刀一，主公军令 2026-12-05）：E107 沙盒匿名直通/本地灵宠档放行两条绿道已封 ——
@@ -429,6 +431,35 @@ async function familiarChatHandler(req, res) {
   if (livingContext) {
     console.log(`[E129] 会话首击节律注入 user=${auth.userId} loop=${!!livingContext.loop} lunar=${livingContext.lunar ? livingContext.lunar.eventType : 'none'}`);
   }
+  // 🆕 E169（主公军令 2026-12-14）：按需答疑 × 深层共情 × 跨日记忆回声（核缺席 ⇒ 全段零破坏）。
+  //    意图识别＝纯同步正则（微秒级，不拖慢首字）；三类提示词块仅在命中轮后缀拼接——普通闲聊零注入。
+  //    回声＝活体画像单槽 companion_profile.echo（零 DDL）：脆弱轮捕获倾诉 ⇒ 跨自然日后在合适时机轻提一句回访（当日仅一次；E129 回溯在座则让位）。
+  const _e169It = _e169 ? _e169.e169DetectIntents(_e164LastUserText, lang) : { entitlement: false, dualTarot: false, deepEmotion: false };
+  const _e169Deep = !!(!_e165Bless && (_e169It.deepEmotion || _e123Mood === 'melancholy'));
+  const _e169Persist = (echo) => {
+    if (!_e164 || !auth.userId) return;
+    const _pay = _e164.lp.e1641ProfilePayload({ ..._e1641Profile, echo });
+    auth.plans = { ...(auth.plans || {}), companion_profile: _pay };
+    const _uid = auth.userId;
+    setImmediate(() => { patchWealthPlans(_uid, { companion_profile: _pay }).catch(() => { /* fail-soft */ }); });
+  };
+  let _e169EchoDays = 0;
+  if (_e169 && !_e169Deep && !_e165Bless && !_e165IsProbe) {
+    const _r = _e169.e169EchoDecision(_e1641Profile ? _e1641Profile.echo : null, {
+      todayISO: _e1421Date, sessionOpen: body.sessionOpen === true,
+      lightTurn: !_e169It.entitlement && !_e169It.dualTarot,
+      loopActive: !!(livingContext && livingContext.loop),
+    });
+    if (_r.fire && auth.userId) {
+      _e169Persist(_e169.e169MarkEchoAsked(_r.echo, _e1421Date));
+      _e169EchoDays = _r.ageDays;
+      console.log(`[E169] echo follow-up ageDays=${_r.ageDays} user=${String(auth.userId).slice(0, 8)}`);
+    }
+  }
+  if (_e169 && _e169Deep && auth.userId && !_e165IsProbe) {
+    const _next = _e169.e169CaptureEcho(_e1641Profile ? _e1641Profile.echo : null, _e164LastUserText, _e1421Date, _e149EmotionSignal, Date.now());
+    if (_next && (!_e1641Profile || !_e1641Profile.echo || _next.text !== _e1641Profile.echo.text)) _e169Persist(_next);
+  }
   // 🆕 E163-刀二：REALTIME_CONTEXT_LOCK——前端透传四件套（clientLocalISO 到分钟/
   //    clientTimeZone/dayOfWeek/currentCity）优先，回退 E142 三件套；不吃任何 birth 参数。
   //    刀七：STRICT_LOCALE_LOCK 头部块（首尾双注入之首）。
@@ -666,6 +697,16 @@ async function familiarChatHandler(req, res) {
           console.warn('[E167] daily card block failed:', e167 && e167.message);
           return '';
         }
+      })()
+    // 🆕 E169（主公军令 2026-12-14）：按需答疑块——权益答疑 / 双塔罗归属 仅命中轮注入；深层共情档 仅情绪脆弱轮注入（核缺席 ⇒ 零注入）
+    + (function () {
+        if (!_e169) return '';
+        const _b = [];
+        if (_e169It.entitlement) { console.log(`[E169] entitlement block lang=${lang}`); _b.push(_e169.e169BuildEntitlementBlock(lang)); }
+        if (_e169It.dualTarot) { console.log(`[E169] dual-tarot block lang=${lang}`); _b.push(_e169.e169BuildDualTarotBlock(lang)); }
+        if (_e169Deep) { console.log(`[E169] deep empathy block lang=${lang} echo=${_e169EchoDays}`); _b.push(buildE169DeepEmpathyBlock(_e169, lang, (truth.natal && truth.natal.moon && truth.natal.moon.sign) || '', _e169EchoDays)); }
+        else if (_e169EchoDays) { _b.push(_e169.e169BuildEchoLine(lang, _e169EchoDays)); } // 非脆弱轮：仅一行轻回访
+        return _b.length ? '\n\n' + _b.join('\n\n') : '';
       })()
   // 🆕 E164.1（主公军令 2026-12-07 定稿）：SOUL OS 睿智内核 × 角色四维声纹卡 × 活体记忆——物理置顶
   //    （权重：① 底色＋角色 ＞ ② 记忆 ＞ ③ 环境/星象 ＞ ④ 工具规则；Gemini 主通道与 DeepSeek 兜底共用同一文本）。

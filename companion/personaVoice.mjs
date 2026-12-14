@@ -48,13 +48,15 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
 
   // 🏆 E112-刀二（主公军令 2026-11-01）：第五层——主人最近解锁的付费报告（六档咬合）
   //    🏆 E122-刀四：词面去「合盘」（严禁模型随报告名复读禁词——输出侧绝对查杀）
+  //    🆕 E169（主公军令 2026-12-14）：档位口径对齐 E162 四档真源——月报归月度通行证、年报归 VIP；
+  //    词面去价签（旧 $2.99/$29.99 零售档已退役；对话舱零价格＝E130 神圣净土同源红线）。
   const REPORT_KIND = {
-    love_core: '姻缘核心报告（$4.99 一次性 · 双方核心盘与相处契机）',
-    love_monthly: '姻缘月报（$2.99 · 近 30 天情感节奏与关键日）',
-    love_yearly: '姻缘年报（$29.99 · 12 个月大局与三大十字路口）',
-    wealth_core: '先天财库报告（$4.99 · 本命财格与五行金匮）',
-    wealth_monthly: '财富月报（$2.99 · 流月进财节奏与避坑）',
-    wealth_yearly: '财富年报（$29.99 · 四季财富演进与大局）',
+    love_core: '姻缘核心报告（单次深度报告 · 双方核心盘与相处契机）',
+    love_monthly: '姻缘月报（近 30 天情感节奏与关键日 · 月度通行证权益）',
+    love_yearly: '姻缘年报（12 个月大局与三大十字路口 · VIP 年度权益）',
+    wealth_core: '先天财库报告（单次深度报告 · 本命财格与五行金匮）',
+    wealth_monthly: '财富月报（流月进财节奏与避坑 · 月度通行证权益）',
+    wealth_yearly: '财富年报（四季财富演进与大局 · VIP 年度权益）',
   };
   // 🆕 E142-刀一（主公军令 2026-11-16）：rk 归一化根修——客户端写入侧年报档
   //  tier='annual'（soulRecentReport 白名单口径），本表恒用 '_yearly' 键。旧
@@ -954,9 +956,24 @@ function _e115RetryHint(lang, gender) {
 }
 
 
+/** 🆕 E169（主公军令 2026-12-14）：深层共情档块装配（声纹侧）——月亮星座底色行 ＋ 纯核六语块
+ *  （文案单源 web/src/lib/e169CompanionAnswer.mjs · e169BuildDeepEmpathyBlock；核缺席 ⇒ 空串零注入）。
+ *  按需注入：仅路由判定「情绪脆弱/低谷」命中时拼接，普通闲聊路径零成本。 */
+function buildE169DeepEmpathyBlock(core, lang, moonSign, echoDays) {
+  if (!core || typeof core.e169BuildDeepEmpathyBlock !== 'function') return '';
+  const _e169Moon = String(moonSign || '');
+  const _e169MoonZh = FAM_SIGN_ZH[_e169Moon] || '';
+  const _e169MoonLine = (lang === 'zh' && _e169MoonZh)
+    ? `- 月亮底色：主人的月亮落在${_e169MoonZh}，共情时贴合这层情绪软肋，点到为止。`
+    : (_e169Moon ? `- Moon undertone: the host's moon is in ${_e169Moon}; let the empathy fit this emotional undertone, lightly.` : '');
+  const _e169Body = core.e169BuildDeepEmpathyBlock(lang, echoDays);
+  return _e169Body ? (_e169MoonLine ? `${_e169MoonLine}\n${_e169Body}` : _e169Body) : '';
+}
+
 // @companion-body-end
   return {
     buildFamiliarChatSystemPrompt,
+    buildE169DeepEmpathyBlock,
     _e112RecentReport,
     E118_NAME_BLACKLIST,
     _e118DisplayName,

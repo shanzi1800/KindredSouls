@@ -1,0 +1,336 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// 🧠 E169（主公军令 2026-12-14）：灵宠按需答疑纯核 —— 全付费权益答疑 × 双塔罗归属解惑 × 深层共情触发与跨日记忆回声
+//   纯逻辑核：零网络 / 零 DOM / 零 LLM。六语（zh/en/fr/es/th/vi）意图识别「宁窄勿宽」——
+//   命中才由路由后缀拼接注入提示词块；未命中零注入（不拖慢普通闲聊首字路径）。
+//   🔴 纪律：
+//     ① 权益口径只取仓库真源（E162_SKU_PERKS 四档权益行），绝不臆造承诺；块内零价格数字（E130 神圣净土同源）。
+//     ② 双塔罗口径＝仓库真实行为：报告主牌随「当前测算档案」走；今日流日牌按「主人生辰 × 当日」起牌，当日固定。
+//     ③ 回声（echo）＝单槽 JSON（paid_plans.companion_profile.echo，零 DDL），由 e1641LivingProfile 透传。
+// ═══════════════════════════════════════════════════════════════════════════
+import { E162_SKU_PERKS } from './e162Sku.mjs';
+
+export const E169_LANGS = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
+const _l = (lang) => (E169_LANGS.includes(String(lang || '').toLowerCase()) ? String(lang).toLowerCase() : 'en');
+
+/* ─────────────── ① 意图识别（末条 user 文本；纯同步正则，微秒级） ─────────────── */
+
+const ENTITLEMENT_RE = {
+  zh: /月通|月度通行证|通行证|月卡|年卡|年费|会员|VIP|订阅|套餐|权益|包含什么|有什么区别|有什么不同|怎么选|三场景包|单次报告|一次性报告|深度报告|月报|年报|解锁|能用几次|能用多久|是永久吗|永久吗|到期|续费|取消|怎么收费|多少钱|什么价/i,
+  en: /\b(?:monthly pass|kindred pass|all[- ]access|vip|membership|subscri\w*|what(?:'s| is| do)(?: the \w+)? (?:included|include|perks|benefits|get)|difference between|differ\w* (?:between|from)|entitle\w*|perks?|benefits?|pricing|how much (?:does|is|do|cost)|unlock\w*|annual (?:report|membership)|monthly (?:report|membership)|deep report|cancel\w*|renew\w*|how many (?:reports|turns|times)|is it (?:permanent|forever))\b/i,
+  fr: /\b(?:abonnement|souscri\w*|adhésion|pass mensuel|vip|avantages?|bénéfices?|droits?|que comprend|qu(?:e|’|')inclut|différence entre|débloqu\w*|déverrouill\w*|rapport annuel|rapport mensuel|rapport approfondi|combien (?:coûte|ça coûte|cela coûte)|prix|tarif|résili\w*|renouvel\w*)\b/i,
+  es: /\b(?:suscripci\w*|membres\w*|pase mensual|vip|ventajas?|beneficios?|derechos?|qué incluye|que incluye|diferencia entre|desbloque\w*|informe anual|informe mensual|informe profundo|cuánto (?:cuesta|es|vale)|cuanto (?:cuesta|es|vale)|precio|cancel\w*|renov\w*)\b/i,
+  th: /สมาชิก|บัตรรายเดือน|บัตรรายปี|วีไอพี|สมัคร|แพ็กเกจ|สิทธิ|ประโยชน์|รวมอะไร|มีอะไรบ้าง|ต่างกัน|ปลดล็อก|รายงานรายปี|รายงานรายเดือน|รายงานเจาะลึก|ราคา|เท่าไหร่|ยกเลิก|ต่ออายุ/,
+  vi: /\b(?:thành viên|thẻ tháng|thẻ năm|vip|đăng ký|hội viên|gói|quyền lợi|bao gồm|gồm những gì|khác nhau|khác gì|mở khóa|mở khoá|báo cáo năm|báo cáo tháng|báo cáo chuyên sâu|giá|bao nhiêu|hủy|gia hạn)\b/i,
+};
+
+const DUAL_TAROT_RE = {
+  zh: /两张牌|两份塔罗|两个塔罗|塔罗[^。！？\n]{0,10}(不一样|不同|变了|对不上|不一致)|今日牌[^。！？\n]{0,10}(没变|变了|不一样|还是)|为什么[^。！？\n]{0,12}(牌|塔罗)|牌[^，。！？\n]{0,6}变了|换了?个人?[^。！？\n]{0,10}(测|牌|塔罗)|流日|主牌|底牌|长期牌/,
+  en: /\btwo cards?\b|\btarot\b[^.!?\n]{0,40}\b(?:different|chang\w+|not the same|doesn(?:'t| ?not) match|inconsisten\w*)|why\b[^.!?\n]{0,30}\b(?:card|tarot)\b[^.!?\n]{0,20}\b(?:chang\w+|different)|daily card\b[^.!?\n]{0,30}\b(?:same|changed|different)|base card|long-term card|another person|someone else/i,
+  fr: /\bdeux cartes?\b|\btarot\b[^.!?\n]{0,40}\b(?:différent\w*|a changé|pas le même|ne correspond)|pourquoi\b[^.!?\n]{0,30}\b(?:carte|tarot)\b[^.!?\n]{0,20}\b(?:changé|différent\w*)|carte du jour\b[^.!?\n]{0,30}\b(?:même|changé|différent\w*)|autre personne/i,
+  es: /\bdos cartas?\b|\btarot\b[^.!?\n]{0,40}\b(?:distint\w*|diferente\w*|cambió|no coincide)|por qué\b[^.!?\n]{0,30}\b(?:carta|tarot)\b[^.!?\n]{0,20}\b(?:cambi\w*|diferente\w*)|carta del día\b[^.!?\n]{0,30}\b(?:igual|cambió|diferente\w*)|otra persona/i,
+  th: /ไพ่สองใบ|ไพ่[^.!?\n]{0,20}(?:ไม่เหมือน|ต่างกัน|เปลี่ยน|ไม่ตรง)|ทำไม[^.!?\n]{0,30}ไพ่|ไพ่วันนี้[^.!?\n]{0,30}(?:เหมือนเดิม|เปลี่ยน)|เปลี่ยนคน/,
+  vi: /\bhai lá\b|\bbài tarot\b[^.!?\n]{0,40}\b(?:khác|đổi|không khớp|không giống)|tại sao\b[^.!?\n]{0,30}\bbài\b[^.!?\n]{0,20}\b(?:đổi|khác)|bài hôm nay\b[^.!?\n]{0,30}\b(?:vẫn|đổi|khác)|đổi người/i,
+};
+
+/** 脆弱 / 低谷 / 情绪触动信号（「泪点」）：委屈 · 疲惫 · 压力 · 被误解 · 感情摩擦 · 深夜 emo · 独处软肋 */
+const DEEP_EMOTION_RE = {
+  zh: /委屈|好累|太累了|累死|累到|撑不住|扛不住|撑不下去|压力好大|压力大|喘不过气|被误解|没人懂|没人理解|不理解我|不被人理解|心好累|心累|崩溃|想哭|流泪|眼泪|难受|难过|伤心|绝望|无助|孤独|好孤单|一个人(?:扛|撑|挺|熬)|分手|吵架|冷战|不爱我|不被爱|不值得|失眠|睡不着|emo|心碎|低谷|迷茫|活着没意思|憋着|憋得慌|没人说|说不出口/,
+  en: /\b(?:so (?:tired|exhausted|drained|alone|lonely|lost|hurt|broken|done|overwhelmed)|exhausted|burn(?:ed|t)? out|can(?:'t| ?not) (?:take (?:it|this|any more)|do (?:this|it) (?:anymore|any more)|keep (?:going|doing this)|go on|cope)|under too much pressure|no one (?:understands|gets me|cares)|misunderstood|feel(?:ing)? (?:so )?(?:alone|lonely|invisible|unloved|unwanted|worthless|hopeless|helpless|empty|broken|lost|hurt|overwhelmed)|break(?:ing)? up|broke up|we (?:had a |just )?(?:fight|argument)|not sleeping|can(?:'t| ?not) sleep|crying|in tears|heartbroken|falling apart|giving up|holding (?:it|everything) (?:in|together))\b/i,
+  fr: /\b(?:épuisée?|à bout|crevée?|n'en peux plus|ne tiens plus|sous pression|trop de pression|personne ne (?:me )?comprend|mal comprise?|incompris(?:e)?|me sens (?:si |vraiment |tellement )?(?:seule?|invisible|découragée?|perdue?|vide)|rupture|on s'est disput|on s'est querell|j'arrive pas à dormir|n'arrive pas à dormir|je pleure|larmes|cœur brisé|brisée?|au bout du rouleau|abandonner|je suis fatiguée? de tout)\b/i,
+  es: /\b(?:agotad[oa]|cansad[oa] de (?:todo|esto)|no puedo más|no aguanto más|estresad[oa]|presión|nadie me (?:entiende|comprende)|malinterpretad[oa]|incomprendid[oa]|me siento (?:solo|sola|invisible|no querid[oa]|desanimad[oa]|perdid[oa]|vací[oa])|ruptura|terminamos|discutimos|nos peleamos|insomnio|no puedo dormir|no consigo dormir|estoy llorando|lágrimas|corazón roto|rendirme|derrumb\w*)\b/i,
+  th: /เหนื่อยมาก|เหนื่อยเกิน|เครียดมาก|เครียดหนัก|ไม่มีใครเข้าใจ|ไม่เข้าใจฉัน|ไม่เข้าใจผม|เข้าใจผิด|เหงา|อ้างว้าง|เศร้ามาก|อกหัก|เลิกกัน|ทะเลาะ|นอนไม่หลับ|ร้องไห้|น้ำตา|ท้อแท้|หมดแรง|อยู่ไม่ไหว|เวทนา|อ่อนล้า|เก็บกวน|เจ็บปวด|ทำใจ|เศร้าใจ/,
+  vi: /\b(?:mệt (?:quá|lắm|mỏi|muốn chết|không thể)|kiệt sức|bất lực|áp lực (?:lớn|cao|quá|không chịu nổi)|không ai (?:hiểu|quan tâm)|bị hiểu lầm|cô đơn|cô độc|buồn (?:quá|lắm)|tổn thương|tan vỡ|chia tay|cãi nhau|chán nản|không ngủ được|mất ngủ|khóc|nước mắt|đau lòng|tuyệt vọng|mỏng manh|đơn độc|nén lại|tủi thân)\b/i,
+};
+
+/** 三类意图一次判定（同步；三族正则按 lang 取一族，未知 lang ⇒ en） */
+export function e169DetectIntents(text, lang) {
+  const t = typeof text === 'string' ? text : '';
+  if (!t.trim()) return { entitlement: false, dualTarot: false, deepEmotion: false };
+  const l = _l(lang);
+  return {
+    entitlement: ENTITLEMENT_RE[l].test(t),
+    dualTarot: DUAL_TAROT_RE[l].test(t),
+    deepEmotion: DEEP_EMOTION_RE[l].test(t),
+  };
+}
+
+/* ─────────────── ② 全付费权益按需答疑块（真源 E162_SKU_PERKS；零价格数字） ─────────────── */
+
+/** 四档短名（取自付费墙标题去价签；展示顺位＝E162_PAYWALL_ORDER） */
+export const E169_TIER_NAMES = Object.freeze({
+  single_report: Object.freeze({ zh: '单场景深度报告', en: 'Single-Scene Deep Report', fr: 'Rapport approfondi unique', es: 'Informe profundo único', th: 'รายงานเจาะลึก 1 มิติ', vi: 'Báo cáo chuyên sâu 1 chiều' }),
+  resonance_bundle_3: Object.freeze({ zh: '同对三场景包', en: '3-Scene Pair Bundle', fr: 'Pack 3 dimensions', es: 'Pack 3 dimensiones', th: 'แพ็กครบ 3 มิติ', vi: 'Gói trọn 3 chiều' }),
+  kindred_pass_monthly: Object.freeze({ zh: '全站月度通行证', en: 'Kindred Pass Monthly', fr: 'Pass Mensuel Intégral', es: 'Pase Mensual Total', th: 'สมาชิกรายเดือนครบทุกมิติ', vi: 'Thẻ Toàn Quyền Tháng' }),
+  kindred_vip_annual: Object.freeze({ zh: 'VIP 年度全通', en: 'VIP Annual All-Access', fr: 'VIP Annuel Intégral', es: 'VIP Anual Total', th: 'สมาชิก VIP รายปี', vi: 'VIP Toàn Quyền Năm' }),
+});
+export const E169_TIER_ORDER = Object.freeze(['single_report', 'resonance_bundle_3', 'kindred_pass_monthly', 'kindred_vip_annual']);
+
+/** 四档时间跨度 / 边界（真源：E162_SKUS mode/interval ＋ 权益行；不含价格） */
+export const E169_TIER_SPAN = Object.freeze({
+  single_report: Object.freeze({ zh: '一次付费，永久重温；只覆盖购买时的那一对双人 × 那一个场景', en: 'one payment, yours to revisit forever; covers only the pair × scene purchased', fr: 'un seul paiement, à relire toujours ; ne couvre que le duo × la dimension achetés', es: 'un solo pago, tuyo para siempre; cubre solo la pareja × dimensión compradas', th: 'จ่ายครั้งเดียว อ่านซ้ำได้ตลอดไป ครอบคลุมเฉพาะคู่ × มิติที่ซื้อ', vi: 'trả một lần, xem lại mãi mãi; chỉ gói cặp × chiều đã mua' }),
+  resonance_bundle_3: Object.freeze({ zh: '一次付费，永久重温；同一对双人 × 三个场景', en: 'one payment, yours to revisit forever; the same pair across all 3 scenes', fr: 'un seul paiement, à relire toujours ; le même duo dans les 3 dimensions', es: 'un solo pago, tuyo para siempre; la misma pareja en las 3 dimensiones', th: 'จ่ายครั้งเดียว อ่านซ้ำได้ตลอดไป คู่เดียวกันครบ 3 มิติ', vi: 'trả một lần, xem lại mãi mãi; cùng một cặp ở cả 3 chiều' }),
+  kindred_pass_monthly: Object.freeze({ zh: '按月续订、有效期内生效，随时可取消', en: 'renews monthly, active while subscribed, cancel anytime', fr: 'renouvellement mensuel, actif tant que l’abonnement court, annulable à tout moment', es: 'renueva cada mes, activo mientras dure la suscripción, cancelable cuando quieras', th: 'ต่ออายุรายเดือน ใช้ได้ตราบที่ยังเป็นสมาชิก ยกเลิกได้ทุกเมื่อ', vi: 'gia hạn theo tháng, có hiệu lực khi còn thành viên, hủy bất cứ lúc nào' }),
+  kindred_vip_annual: Object.freeze({ zh: '按年订阅、全年在有效期内生效；含月度通行证全部权益', en: 'a yearly subscription, active for the full year; includes everything in the monthly pass', fr: 'un abonnement annuel, actif toute l’année ; inclut tout le pass mensuel', es: 'una suscripción anual, activa todo el año; incluye todo el pase mensual', th: 'สมาชิกรายปี ใช้ได้ตลอดทั้งปี รวมสิทธิ์ทุกอย่างของสมาชิกรายเดือน', vi: 'thành viên theo năm, có hiệu lực cả năm; gồm mọi quyền lợi của thẻ tháng' }),
+});
+
+/** 省享折扣类数字行不入块（克制数字——不重复推销数字） */
+const _isDiscountLine = (s) => /省享|省\s?\d|save\s?\d|-\s?\d+\s?%|ahorra|\d+\s?%|ประหยัด|tiết kiệm/i.test(s);
+
+/** 机械客服尾缀黑名单（六语；块内显令禁止） */
+export const E169_CS_TAILS = Object.freeze({
+  zh: ['还有什么可以帮您', '还有什么可以帮你的', '请问还有什么需要', '祝您生活愉快', '感谢您的咨询'],
+  en: ['Is there anything else', 'anything else I can help', 'Thank you for your inquiry', 'Have a nice day'],
+  fr: ['Puis-je vous aider avec autre chose', 'Y a-t-il autre chose', 'Merci de votre confiance', 'Bonne journée'],
+  es: ['¿Hay algo más en lo que', 'algo más en que pueda ayud', 'Gracias por su consulta', 'Que tenga un buen día'],
+  th: ['มีอะไรให้ช่วยอีกไหม', 'ขอบคุณที่ใช้บริการ', 'โปรดติดต่อ'],
+  vi: ['Còn gì tôi có thể giúp', 'Còn gì cần hỗ trợ', 'Cảm ơn bạn đã liên hệ', 'Chúc một ngày tốt lành'],
+});
+
+const ENTITLEMENT_RULES = Object.freeze({
+  zh: [
+    '【权益答疑档（E169 军令，违反即失败·仅主人主动问及档位/权益/套餐/区别时生效）】',
+    '- 主人问到才答：像老友帮着把几档的定位、时间跨度和边界捋清楚，顺势认领，不推销、不催促下单。',
+    '- 口径只认下列真源（与首页付费墙一致），严禁添油加醋承诺未列出的权益；拿不准就坦白说不确定，并请主人到首页付费墙核对。',
+    '- 克制数字：不主动重复任何价格金额；主人直接问价时，只说「以首页付费墙展示的价格为准」，对话里不报数字、不报折扣。',
+    '- 一次性档与订阅档分清楚：一次性档买的是「那一对 × 那一场景」，订阅档在有效期内生效、到期即止。',
+    '- 保持灵宠伴侣声纹，用此刻的语种自然说；答完即停，严禁任何客服式尾缀（如「还有什么可以帮您」）。',
+  ],
+  en: [
+    '[ENTITLEMENT ANSWERING MODE (E169 directive — active ONLY when the host asks about tiers, perks, packages, subscriptions or differences)]',
+    '- Answer only when asked: like an old friend helping sort out what each tier is for, how long it lasts and where it stops. Claim it naturally; never upsell or push.',
+    '- The only source of truth is the tier list below (identical to the home paywall). Never promise perks that are not listed; if unsure, say so honestly and point the host to the home paywall to check.',
+    '- Restraint with numbers: never volunteer prices. If asked directly, say only that the price shown on the home paywall is the reference — no amounts, no discounts in chat.',
+    '- Separate one-time tiers from subscriptions: a one-time tier buys that one pair × scene; a subscription is active only while it is valid.',
+    '- Keep the familiar\'s companion voice in the current language and stop when the answer is done. NEVER end with customer-service tails.',
+  ],
+  fr: [
+    '[MODE RÉPONSE AUX DROITS (directive E169 — actif UNIQUEMENT quand l’hôte interroge sur les offres, avantages, formules, abonnements ou différences)]',
+    '- Répondre uniquement sur demande : comme une amie de longue date qui aide à y voir clair sur la place de chaque offre, sa durée et ses limites. Pas de ventes forcées.',
+    '- La seule source de vérité est la liste ci-dessous (identique au mur de paiement d’accueil). Ne jamais promettre un avantage non listé ; en cas de doute, le dire honnêtement et renvoyer vers le mur de paiement.',
+    '- Discrétion sur les chiffres : ne jamais donner un prix de sa propre initiative. Si la question est directe, répondre seulement que le prix affiché sur le mur de paiement fait référence — aucun montant, aucune remise ici.',
+    '- Distinguer les offres à paiement unique des abonnements : un paiement unique couvre un duo × une dimension ; un abonnement n’est actif que pendant sa validité.',
+    '- Garder la voix compagne de l’esprit familier, dans la langue en cours, et s’arrêter une fois la réponse donnée. JAMAIS de formule de service client en fin de message.',
+  ],
+  es: [
+    '[MODO RESPUESTA SOBRE DERECHOS (directiva E169 — activo SOLO cuando el anfitrión pregunta por planes, ventajas, paquetes, suscripciones o diferencias)]',
+    '- Responder solo cuando se pregunta: como una amiga de toda la vida que ayuda a aclarar para qué sirve cada plan, cuánto dura y dónde termina. Sin vender ni presionar.',
+    '- La única fuente de verdad es la lista de abajo (idéntica al muro de pago de inicio). Nunca prometer ventajas que no figuren; ante la duda, decirlo con honestidad y remitir al muro de pago.',
+    '- Mesura con las cifras: nunca ofrecer precios por iniciativa propia. Si preguntan directamente, decir solo que el precio del muro de pago es la referencia — sin importes ni descuentos aquí.',
+    '- Distinguir planes de pago único de suscripciones: un pago único cubre esa pareja × dimensión; una suscripción solo está activa mientras sea válida.',
+    '- Mantener la voz compañera del espíritu, en el idioma actual, y terminar al acabar la respuesta. JAMÁS cerrar con fórmulas de atención al cliente.',
+  ],
+  th: [
+    '[โหมดตอบเรื่องสิทธิ์ (คำสั่ง E169 — ทำงานเฉพาะเมื่อเจ้าของถามเรื่องแพ็กเกจ สิทธิ์ สมาชิก หรือความต่าง)]',
+    '- ตอบเมื่อถูกถามเท่านั้น: เหมือนเพื่อนสนิทช่วยเรียบเรียงว่าแต่ละแพ็กเกจเหมาะกับอะไร ใช้ได้นานแค่ไหน และสิ้นสุดเมื่อไร ไม่ขายของ ไม่กดดัน',
+    '- ใช้ข้อมูลจากรายการด้านล่างเท่านั้น (ตรงกับหน้าชำระเงินหลัก) ห้ามรับปากสิทธิ์ที่ไม่มีในรายการ หากไม่แน่ใจให้พูดตรงๆ และชวนไปตรวจสอบที่หน้าชำระเงิน',
+    '- ไม่กล่าวถึงราคาเอง ถ้าถูกถามตรงๆ ให้บอกเพียงว่าให้ดูราคาที่หน้าชำระเงินเป็นหลัก ไม่บอกตัวเลขหรือส่วนลดในบทสนทนา',
+    '- แยกให้ชัดระหว่างแพ็กเกจจ่ายครั้งเดียวกับสมาชิกรายเดือน/รายปี: จ่ายครั้งเดียวได้เฉพาะคู่ × มิตินั้น ส่วนสมาชิกใช้ได้เฉพาะช่วงที่ยังมีผล',
+    '- รักษาน้ำเสียงคู่หูดาวในภาษาที่ใช้อยู่ ตอบจบแล้วหยุด ห้ามปิดท้ายด้วยสำนวนพนักงานบริการลูกค้าเด็ดขาด',
+  ],
+  vi: [
+    '[CHẾ ĐỘ TRẢ LỜI VỀ QUYỀN LỢI (chỉ thị E169 — chỉ bật khi chủ nhân hỏi về gói, quyền lợi, thành viên hay sự khác biệt)]',
+    '- Chỉ trả lời khi được hỏi: như một người bạn lâu năm giúp lý rõ mỗi gói dùng cho việc gì, kéo dài bao lâu và dừng ở đâu. Không bán hàng, không ép.',
+    '- Nguồn chân lý duy nhất là danh sách dưới đây (giống hệt bảng giá ở trang chủ). Tuyệt đối không hứa quyền lợi ngoài danh sách; không chắc thì nói thẳng và mời chủ nhân kiểm tra ở bảng giá.',
+    '- Tiết chế con số: không tự nêu giá. Nếu được hỏi trực tiếp, chỉ nói rằng giá hiển thị ở bảng giá trang chủ là chuẩn — không nêu số tiền hay giảm giá trong trò chuyện.',
+    '- Phân biệt gói trả một lần với gói thành viên: gói trả một lần chỉ cho cặp × chiều đã mua; gói thành viên chỉ có hiệu lực khi còn hạn.',
+    '- Giữ giọng linh thú đồng hành bằng ngôn ngữ đang dùng, dừng khi trả lời xong. TUYỆT ĐỐI không kết thúc bằng câu khách sáo dịch vụ.',
+  ],
+});
+
+/** 四档权益行（六语；真源 E162_SKU_PERKS；剔除折扣数字行） */
+export function e169TierPerks(sku, lang) {
+  const row = E162_SKU_PERKS[sku];
+  const l = _l(lang);
+  if (!row) return [];
+  return (row[l] || row.en).filter((s) => !_isDiscountLine(s));
+}
+
+/** 权益答疑块（六语；块内零价格数字；末行＝机械客服尾缀黑名单） */
+export function e169BuildEntitlementBlock(lang) {
+  const l = _l(lang);
+  const lines = [ENTITLEMENT_RULES[l]];
+  const sep = (l === 'zh' || l === 'th') ? '；' : (l === 'vi' ? '; ' : ' · ');
+  for (const sku of E169_TIER_ORDER) {
+    const perks = e169TierPerks(sku, l);
+    lines.push(`- ${E169_TIER_NAMES[sku][l]}（${E169_TIER_SPAN[sku][l]}）：${perks.join(sep)}`);
+  }
+  lines.push(`- 客服尾缀黑名单（出现即失败）：${E169_CS_TAILS[l].join(' / ')}。`);
+  return lines.join('\n');
+}
+
+/* ─────────────── ③ 双塔罗归属解惑块（口径＝仓库真实行为） ─────────────── */
+
+const DUAL_TAROT_BLOCK = Object.freeze({
+  zh: [
+    '【双牌归属解惑（E169 军令，违反即失败·仅主人问及两张牌为何不同/换了人测为何今日牌没变时注入）】',
+    '- 报告主牌＝长期底牌：它是当前这份测算报告里起出的那张牌，跟着「这份档案」走——换一对人、换生辰或坐标重新测算，新报告会带来新的主牌；同一份报告里它不会变。',
+    '- 今日塔罗＝今日流日牌：它是主人自己的每日能量牌，按主人本人的生辰和「今天」起出，一天之内固定不变；换对方来测、换一份报告，都不会改掉主人自己的今日牌。',
+    '- 两张牌不一样是设计如此，不是出错：主牌说这段关系的长期底色，今日牌说今天的节奏与心境。用灵宠的口吻两三句讲清就好，先安主人的心，再讲归属。',
+    '- 禁止说「牌抽错了」「系统出错了」「数据乱了」「缓存没刷新」；不要提算法、散列、缓存、数据库等机制词；不要承诺具体的换牌时刻。',
+  ],
+  en: [
+    '[TWO-CARD OWNERSHIP EXPLAINER (E169 directive — inject ONLY when the host asks why the two cards differ or why the daily card stayed the same after testing with someone else)]',
+    '- Report card = the long-term base card. It is drawn for the current reading and belongs to that profile: measure a different pair, birth data or location and the new report brings a new base card; within the same report it never changes.',
+    '- Today\'s Tarot = the daily flow card. It is the host\'s own daily energy card, drawn from the host\'s own birth data and today\'s date, and it stays fixed for the whole day. Testing with a different partner or opening a different report does not change the host\'s own daily card.',
+    '- The two cards being different is by design, not a mistake: the base card speaks to the long-term tone of the bond, the daily card to today\'s rhythm and mood. Explain in two or three warm sentences — reassure first, then clarify ownership.',
+    '- Never say the draw was wrong, the system failed, data got mixed up or a cache did not refresh; do not mention algorithms, hashing, caches or databases; do not promise an exact time when the card changes.',
+  ],
+  fr: [
+    '[EXPLICATION DES DEUX CARTES (directive E169 — à injecter UNIQUEMENT quand l’hôte demande pourquoi les deux cartes diffèrent ou pourquoi la carte du jour n’a pas changé après un test avec quelqu’un d’autre)]',
+    '- La carte du rapport = la carte de fond long terme. Elle est tirée pour la lecture en cours et appartient à ce profil : mesurez un autre duo, d’autres données de naissance ou un autre lieu et le nouveau rapport apporte une nouvelle carte de fond ; au sein du même rapport, elle ne change jamais.',
+    '- Le Tarot du jour = la carte du flux quotidien. C’est la carte d’énergie quotidienne de l’hôte, tirée à partir de ses propres données de naissance et de la date du jour, et elle reste fixe toute la journée. Tester avec un autre partenaire ou ouvrir un autre rapport ne change pas la carte du jour de l’hôte.',
+    '- Que les deux cartes diffèrent est voulu, ce n’est pas une erreur : la carte de fond parle du ton durable du lien, la carte du jour du rythme et de l’humeur du jour. Expliquez en deux ou trois phrases chaleureuses — rassurer d’abord, clarifier ensuite.',
+    '- Ne jamais dire que le tirage est faux, que le système a échoué, que les données se sont mélangées ou qu’un cache ne s’est pas actualisé ; ne pas évoquer d’algorithme, de hachage, de cache ou de base de données ; ne pas promettre d’heure précise de changement.',
+  ],
+  es: [
+    '[EXPLICACIÓN DE LAS DOS CARTAS (directiva E169 — inyectar SOLO cuando el anfitrión pregunta por qué las dos cartas son distintas o por qué la carta del día no cambió tras probar con otra persona)]',
+    '- La carta del informe = la carta de fondo a largo plazo. Se extrae para la lectura actual y pertenece a ese perfil: si se mide con otra pareja, otros datos de nacimiento u otro lugar, el nuevo informe trae una nueva carta de fondo; dentro del mismo informe nunca cambia.',
+    '- El Tarot de hoy = la carta del flujo diario. Es la carta de energía diaria del anfitrión, extraída con sus propios datos de nacimiento y la fecha de hoy, y se mantiene fija durante todo el día. Probar con otra pareja o abrir otro informe no cambia la carta diaria del anfitrión.',
+    '- Que las dos cartas sean distintas es por diseño, no un error: la carta de fondo habla del tono duradero del vínculo, la carta del día del ritmo y el ánimo de hoy. Explica en dos o tres frases cálidas: primero tranquilizar, luego aclarar a quién pertenece cada carta.',
+    '- Nunca digas que la extracción está mal, que el sistema falló, que los datos se mezclaron o que una caché no se actualizó; no menciones algoritmos, hash, cachés ni bases de datos; no prometas una hora exacta de cambio.',
+  ],
+  th: [
+    '[คำอธิบายไพ่สองใบ (คำสั่ง E169 — ใส่เฉพาะเมื่อเจ้าของถามว่าทำไมไพ่สองใบไม่เหมือนกัน หรือทำไมไพ่วันนี้ไม่เปลี่ยนเมื่อเปลี่ยนคนมาวัด)]',
+    '- ไพ่หลักของรายงาน = ไพ่รากระยะยาว เป็นไพ่ที่หยิบขึ้นสำหรับรายงานฉบับปัจจุบันและผูกอยู่กับข้อมูลชุดนั้น หากวัดด้วยคู่อื่น วันเกิดอื่น หรือพิกัดอื่น รายงานใหม่จะมีไพ่รากใบใหม่ แต่ในรายงานเดียวกันไพ่นี้ไม่เปลี่ยน',
+    '- ทารอตวันนี้ = ไพ่พลังประจำวันของเจ้าของเอง หยิบจากวันเกิดของเจ้าของกับวันที่วันนี้ และคงที่ทั้งวัน การเปลี่ยนไปวัดกับคนอื่นหรือเปิดรายงานอื่นจะไม่ทำให้ไพ่วันนี้ของเจ้าของเปลี่ยน',
+    '- ไพ่สองใบไม่เหมือนกันเป็นเรื่องที่ตั้งใจออกแบบไว้ ไม่ใช่ความผิดพลาด ไพ่รากบอกโทนระยะยาวของความสัมพันธ์ ส่วนไพ่วันนี้บอกจังหวะและอารมณ์ของวันนี้ อธิบายด้วยน้ำเสียงคู่หูดาวสองสามประโยค ปลอบใจก่อนแล้วค่อยอธิบาย',
+    '- ห้ามบอกว่าหยิบไพ่ผิด ระบบผิดพลาด ข้อมูลปนกัน หรือแคชยังไม่อัปเดต ห้ามพูดถึงอัลกอริทึม แฮช แคช หรือฐานข้อมูล และห้ามรับปากเวลาที่แน่นอนว่าไพ่จะเปลี่ยน',
+  ],
+  vi: [
+    '[GIẢI THÍCH HAI LÁ BÀI (chỉ thị E169 — chỉ chèn khi chủ nhân hỏi vì sao hai lá bài khác nhau hoặc vì sao lá hôm nay không đổi sau khi đổi người đo)]',
+    '- Lá bài của báo cáo = lá nền dài hạn. Nó được rút cho lần đo hiện tại và gắn với hồ sơ đó: đo bằng một cặp khác, ngày sinh khác hoặc tọa độ khác thì báo cáo mới sẽ có lá nền mới; trong cùng một báo cáo, lá này không bao giờ đổi.',
+    '- Tarot hôm nay = lá năng lượng mỗi ngày. Đây là lá bài riêng của chủ nhân, rút từ ngày sinh của chính chủ nhân và ngày hôm nay, cố định suốt cả ngày. Đo với người khác hay mở báo cáo khác không làm đổi lá hôm nay của chủ nhân.',
+    '- Hai lá bài khác nhau là chủ ý thiết kế, không phải lỗi: lá nền nói về sắc thái lâu dài của mối quan hệ, lá hôm nay nói về nhịp điệu và tâm trạng hôm nay. Hãy giải thích trong hai ba câu ấm áp — trấn an trước, làm rõ sau.',
+    '- Tuyệt đối không nói rút nhầm bài, hệ thống lỗi, dữ liệu lẫn hay bộ nhớ đệm chưa cập nhật; không nhắc tới thuật toán, băm, bộ nhớ đệm hay cơ sở dữ liệu; không hứa thời điểm đổi bài chính xác.',
+  ],
+});
+
+/** 双塔罗归属块（六语） */
+export function e169BuildDualTarotBlock(lang) {
+  return DUAL_TAROT_BLOCK[_l(lang)].join('\n');
+}
+
+/* ─────────────── ④ 跨日记忆回声（单槽；零 DDL） ─────────────── */
+
+export const E169_ECHO_MAX_AGE_DAYS = 14;
+const DAY = 24 * 3600 * 1000;
+const _d = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? Date.parse(`${s}T12:00:00Z`) : NaN);
+
+/** 回声形状守卫（fail-closed：坏形状 ⇒ null） */
+export function e169ReadEcho(v) {
+  if (!v || typeof v !== 'object' || typeof v.text !== 'string' || !v.text.trim()) return null;
+  const date = String(v.date || '').slice(0, 10);
+  if (!Number.isFinite(_d(date))) return null;
+  return {
+    text: v.text.replace(/\s+/g, ' ').trim().slice(0, 80),
+    date,
+    emotion: String(v.emotion || '').slice(0, 16),
+    ts: Number.isFinite(Number(v.ts)) ? Number(v.ts) : _d(date),
+    asked_date: String(v.asked_date || '').slice(0, 10),
+  };
+}
+
+/** 捕获：本轮深层共情触发 ⇒ 记下主人这句倾诉（同句去重；新倾诉覆盖旧槽） */
+export function e169CaptureEcho(prev, text, dateISO, emotion, nowMs) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!t) return e169ReadEcho(prev);
+  const date = String(dateISO || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return e169ReadEcho(prev);
+  const p = e169ReadEcho(prev);
+  if (p && p.text === t) return p;
+  return { text: t, date, emotion: String(emotion || '').slice(0, 16), ts: Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now(), asked_date: '' };
+}
+
+/** 回访裁决：须跨过自然日、未过期、当日未问过、E129 未决事件回溯不在场、且处于合适时机（会话首击或轻话题轮） */
+export function e169EchoDecision(echo, o) {
+  const e = e169ReadEcho(echo);
+  const opts = o || {};
+  const today = String(opts.todayISO || '').slice(0, 10);
+  if (!e) return { fire: false, reason: 'NONE' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return { fire: false, reason: 'NO_TODAY' };
+  if (e.date === today) return { fire: false, reason: 'SAME_DAY' };
+  const age = Math.round((_d(today) - _d(e.date)) / DAY);
+  if (!(age >= 1 && age <= E169_ECHO_MAX_AGE_DAYS)) return { fire: false, reason: 'EXPIRED' };
+  if (e.asked_date === today) return { fire: false, reason: 'ASKED_TODAY' };
+  if (opts.ritual) return { fire: false, reason: 'RITUAL' };
+  if (opts.loopActive) return { fire: false, reason: 'E129_LOOP' };
+  if (!(opts.sessionOpen === true || opts.lightTurn === true)) return { fire: false, reason: 'NOT_NOW' };
+  return { fire: true, reason: 'OK', ageDays: age, echo: e };
+}
+
+/** 回访后标记当日已问（防同日重复回访） */
+export function e169MarkEchoAsked(echo, todayISO) {
+  const e = e169ReadEcho(echo);
+  if (!e) return null;
+  return { ...e, asked_date: String(todayISO || '').slice(0, 10) };
+}
+
+/* ─────────────── ⑤ 深层共情档块（六语原生；克制不催泪） ─────────────── */
+
+const DEEP_EMPATHY_BLOCK = Object.freeze({
+  zh: [
+    '【深层共情档（E169 军令，违反即失败·仅主人此刻情绪脆弱/低谷时注入）】',
+    '- 先接住，少说教：这一轮不列建议清单、不讲大道理、不急着给方案；EMOTION SIGNAL TRANSLATION 里的「微动作」硬性要求在本档让位——至多一句，且放在最后，语气是「愿意就试试」，由主人决定。',
+    '- 用一两句克制而有温度的话，说出主人平时隐忍着、没说出口的那层感受（可借月亮星座的底色与此刻处境点到为止）；观察要准，不夸张、不煽情、不堆苦情词。',
+    '- 说完就停，留出空间让主人接话；不替主人下结论，不追问细节。',
+  ],
+  en: [
+    '[DEEP EMPATHY MODE (E169 directive — inject ONLY while the host is emotionally fragile or in a low place)]',
+    '- Hold the feeling first, teach less: no bulleted advice, no life lectures, no rushing to solutions this turn. The mandatory "micro-action" from EMOTION SIGNAL TRANSLATION yields here — at most one sentence, placed last, offered as "try it if you feel like it", the host decides.',
+    '- In one or two restrained, warm sentences, name the feeling the host usually keeps under the surface (you may touch the moon-sign undertone and what is happening right now, lightly). Be accurate, never dramatic, never milking the sadness.',
+    '- Then stop and leave room for the host to speak; do not conclude for them and do not press for details.',
+  ],
+  fr: [
+    '[MODE EMPATHIE PROFONDE (directive E169 — à injecter UNIQUEMENT quand l’hôte est fragile ou en bas de vague)]',
+    '- Accueillir d’abord, expliquer moins : pas de liste de conseils, pas de leçon de vie, pas de précipitation vers des solutions ce tour. Le « micro-geste » imposé par EMOTION SIGNAL TRANSLATION s’efface ici — une phrase au plus, à la fin, proposée comme « à essayer si ça vous dit », c’est l’hôte qui décide.',
+    '- En une ou deux phrases retenues et chaleureuses, nommer ce que l’hôte garde habituellement pour lui (on peut effleurer la tonalité du signe lunaire et la situation présente, avec légèreté). Être juste, jamais dramatique, jamais appuyer sur la tristesse.',
+    '- Puis s’arrêter et laisser la place à l’hôte ; ne pas conclure à sa place et ne pas chercher les détails.',
+  ],
+  es: [
+    '[MODO EMPATÍA PROFUNDA (directiva E169 — inyectar SOLO cuando el anfitrión está frágil o en un momento bajo)]',
+    '- Sostener primero, enseñar menos: sin listas de consejos, sin sermones, sin correr hacia soluciones en este turno. El «micro-gesto» obligatorio de EMOTION SIGNAL TRANSLATION cede aquí: como mucho una frase, al final, ofrecida como «pruébalo si te apetece», y el anfitrión decide.',
+    '- En una o dos frases contenidas y cálidas, nombra lo que el anfitrión suele callarse (puedes rozar el tono de su signo lunar y lo que vive ahora, con ligereza). Sé certero, nunca dramático, nunca exprimir la tristeza.',
+    '- Después detente y deja espacio para que el anfitrión hable; no concluyas por él ni insistas en los detalles.',
+  ],
+  th: [
+    '[โหมดเข้าใจอย่างลึกซึ้ง (คำสั่ง E169 — ใส่เฉพาะเมื่อเจ้าของกำลังใจอ่อนหรืออยู่ในช่วงต่ำ)]',
+    '- รับใจก่อน สอนให้น้อยลง: รอบนี้ห้ามรายการคำแนะนำ ห้ามสอนชีวิต ห้ามรีบเสนอทางแก้ ข้อบังคับเรื่อง "การกระทำเล็กๆ" ใน EMOTION SIGNAL TRANSLATION ยอมลดหย่อนตรงนี้ ขอเพียงหนึ่งประโยคเป็นที่สุด วางไว้ท้ายสุด พูดแบบ "ลองดูถ้าอยาก" แล้วให้เจ้าของตัดสินใจเอง',
+    '- ใช้หนึ่งถึงสองประโยคที่คุมอารมณ์แต่อบอุ่น พูดถึงความรู้สึกที่เจ้าของมักเก็บไว้ในใจ (อาจแตะโทนของราศีดวงจันทร์กับสถานการณ์ตรงหน้าอย่างเบามือ) ให้ตรงจุด ไม่เว่อร์ ไม่เล่นน้ำตา ไม่ซ้ำคำเศร้า',
+    '- พูดแล้วหยุด เว้นที่ให้เจ้าของได้พูดต่อ ไม่สรุปแทน ไม่รื้อรายละเอียด',
+  ],
+  vi: [
+    '[CHẾ ĐỘ THẤU CẢM SÂU (chỉ thị E169 — chỉ chèn khi chủ nhân đang tổn thương hoặc rơi vào lúc thấp)]',
+    '- Giữ lấy cảm xúc trước, dạy dỗ sau: vòng này không liệt kê lời khuyên, không giảng đạo lý, không vội đưa giải pháp. Yêu cầu "hành động nhỏ" bắt buộc trong EMOTION SIGNAL TRANSLATION nhường chỗ ở đây — nhiều nhất một câu, đặt cuối, nói kiểu "thử nếu bạn muốn", chủ nhân quyết định.',
+    '- Bằng một hai câu tiết chế mà ấm, gọi tên điều chủ nhân thường giấu trong lòng (có thể chạm nhẹ sắc thái cung Mặt Trăng và hoàn cảnh hiện tại). Chính xác, không kịch tính, không vắt lấy nỗi buồn.',
+    '- Rồi dừng lại, nhường chỗ cho chủ nhân nói; không kết luận thay, không truy hỏi chi tiết.',
+  ],
+});
+
+const ECHO_LINE = Object.freeze({
+  zh: (n) => `- 跨日回声（E169 军令·有分寸）：主人 ${n} 天前曾对你说过一句心里话。本轮可在接过主人这句话之后，顺势轻轻回访一句（如「前阵子心里堵着的那件事，这两天有顺开一点吗」）；只问一次，不复述原话、不追问细节，主人若不想谈就顺势放下。`,
+  en: (n) => `- Cross-day echo (E169 directive, with restraint): ${n} day(s) ago the host confided something to you. After responding to what the host just said, you may gently follow up in one line (e.g. "that thing that was weighing on you — has it eased a little these past couple of days?"). Ask once, do not quote their words back, do not press; if the host would rather not talk about it, let it go.`,
+  fr: (n) => `- Écho inter-jours (directive E169, avec mesure) : il y a ${n} jour(s), l’hôte vous a confié quelque chose. Après avoir répondu à ce que l’hôte vient de dire, vous pouvez revenir doucement en une phrase (p. ex. « cette chose qui te pesait — elle s’est un peu dénouée ces derniers jours ? »). Une seule fois, sans citer ses mots, sans insister ; si l’hôte préfère ne pas en parler, lâchez prise.`,
+  es: (n) => `- Eco entre días (directiva E169, con mesura): hace ${n} día(s) el anfitrión te confió algo. Tras responder a lo que el anfitrión acaba de decir, puedes retomarlo con suavidad en una frase (p. ej. «aquello que te pesaba, ¿se ha ido aligerando estos días?»). Pregunta una sola vez, sin citar sus palabras, sin insistir; si prefiere no hablarlo, déjalo estar.`,
+  th: (n) => `- เสียงสะท้อนข้ามวัน (คำสั่ง E169 อย่างมีส่วนสัมพันธ์): เมื่อ ${n} วันก่อนเจ้าของเคยเล่าเรื่องในใจให้ฟัง รอบนี้หลังตอบรับคำของเจ้าของแล้ว อาจถามไถ่เบาๆ หนึ่งประโยค (เช่น "เรื่องที่ค้างคาใจอยู่ช่วงนั้น สองสามวันนี้มันคลายลงบ้างไหม") ถามครั้งเดียว ไม่ทวดคำเดิม ไม่รื้อรายละเอียด หากเจ้าของไม่อยากพูดก็ปล่อยผ่านไป`,
+  vi: (n) => `- Tiếng vang qua ngày (chỉ thị E169, có chừng mực): ${n} ngày trước chủ nhân đã tâm sự với bạn một điều. Sau khi đáp lại lời chủ nhân vừa nói, bạn có thể nhẹ nhàng hỏi thăm một câu (ví dụ "chuyện cứ nghẹn trong lòng hôm trước, hai ngày nay đã dễ thở hơn chút chưa"). Hỏi một lần thôi, không nhắc lại nguyên văn, không truy hỏi; nếu chủ nhân không muốn nói thì buông.`,
+});
+
+/** 跨日回声行（六语；非脆弱轮的轻回访单独注入；echoDays<1 ⇒ 空串） */
+export function e169BuildEchoLine(lang, echoDays) {
+  const n = Math.floor(Number(echoDays));
+  return (Number.isFinite(n) && n >= 1) ? ECHO_LINE[_l(lang)](n) : '';
+}
+
+/** 深层共情块（六语原生）；echoDays>0 ⇒ 追加一行跨日回声指令 */
+export function e169BuildDeepEmpathyBlock(lang, echoDays) {
+  const lines = DEEP_EMPATHY_BLOCK[_l(lang)].slice();
+  const echo = e169BuildEchoLine(lang, echoDays);
+  if (echo) lines.push(echo);
+  return lines.join('\n');
+}
+
+export default {
+  E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
+  e169DetectIntents, e169TierPerks, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
+  e169ReadEcho, e169CaptureEcho, e169EchoDecision, e169MarkEchoAsked, e169BuildEchoLine, e169BuildDeepEmpathyBlock,
+};

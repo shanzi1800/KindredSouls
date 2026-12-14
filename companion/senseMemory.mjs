@@ -131,6 +131,18 @@ async function _e163Core() {
   }
 }
 
+/** 🆕 E169（主公军令 2026-12-14）：灵宠按需答疑纯核加载器（全付费权益答疑 × 双塔罗归属解惑 ×
+ *  深层共情触发与跨日记忆回声；真源 web/src/lib/e169CompanionAnswer.mjs；fail-soft：核缺席 ⇒ null 零破坏） */
+let _e169Mod = null;
+async function _e169Core() {
+  try {
+    if (!_e169Mod) _e169Mod = await import('../web/src/lib/e169CompanionAnswer.mjs');
+    return _e169Mod;
+  } catch {
+    return null;
+  }
+}
+
 /** 🆕 E164（主公军令 2026-12-07）：灵宠「活人感」纯核加载器（路书状态机/意图分流/分时胶囊 ＋
  *  IP 地理气象 ＋ 常驻地记忆 ＋ 六语提示词块；fail-soft：任一核缺席 ⇒ null 零破坏）。 */
 let _e164Mod = null;
@@ -691,5 +703,6 @@ function _e143VeilWashSync(mod, t) {
     _e143ClientIpOf,
     _e143AstralGate,
     _e143VeilWashSync,
+    _e169Core,
   };
 }

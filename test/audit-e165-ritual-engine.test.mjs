@@ -433,7 +433,7 @@ test('E165-15 六语字典逐字（军令钦定三键）：六语 locales famili
 
 test('E165-16 服务端接线：仪式判定＋探针零模型帧直回＋回礼幂等锁＋心愿封存＋五处流调用共用 _e165System；零新端点、零 DDL、PAYMENT_MODE 不碰', () => {
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(i, i + 60000);
+  const ep = SERVER.slice(i, i + 64000); // 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 60000 ⇒ 64000
   assert.ok(SERVER.includes("_e165Mod = await import('../web/src/lib/e165RitualCalendar.mjs')"), '纯核加载');
   assert.ok(ep.includes('_e165Ritual = _e165.e165ResolveRitual({'), '路由内仪式判定');
   assert.ok(ep.includes("const _e165IsProbe = body.ritualProbe === true;"), '探针标记');
@@ -474,7 +474,7 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   const PICKER = read('web/src/components/FamiliarPicker.tsx');
   const HOME = read('web/src/components/FamiliarHomeCard.tsx');
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(i, i + 62000);
+  const ep = SERVER.slice(i, i + 66000); // 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 62000 ⇒ 66000
 
   /* ① 新月：12-09 新月峰值 00:51Z（北京 08:51）⇒ 北京 12-09 全天成立；12-08 晚不提前触发、12-10 不拖延 */
   assert.equal(resolve('2026-12-08T13:00:00Z', 'zh', SH), null, '北京 12-08 21:00 不提前触发');
@@ -680,7 +680,7 @@ test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；�
   assert.ok(segs[segs.length - 1].includes('python'), 'python 恒链尾');
   assert.equal(segs.filter((s) => !/python/.test(s)).length, 133, 'node-only 133');
   // 封存守卫：下一役标识 e166/E166 落盘前不得出现
-  for (const bad of ['e169', 'E169']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）
+  for (const bad of ['e170', 'E170']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）（🔴 后继化 E169 入编 2026-12-14：顺延 e170）
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }
