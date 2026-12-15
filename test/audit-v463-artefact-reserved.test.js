@@ -68,9 +68,15 @@ describe('V463 爆款/法器预留节点 · 输出 Schema', () => {
     // 先天财富/非流式：响应 result（buildWealthMetaFull）
     const fullFn = SRC.slice(SRC.indexOf('function buildWealthMetaFull('), SRC.indexOf('app.post(\'/api/wealth-oracle\''));
     if (!/actionable_artefact:\s*buildActionableArtefact\(\)/.test(fullFn)) fails.push('buildWealthMetaFull 未挂载预留节点');
-    // 年报 V2 通道：首帧 meta
-    const v2Fn = SRC.slice(SRC.indexOf("app.post('/api/wealth-oracle/v2'"), SRC.indexOf("app.get('/api/debug-dump-cache'"));
-    if (!/actionable_artefact:\s*buildActionableArtefact\(\)/.test(v2Fn)) fails.push('V2 年报未挂载预留节点');
+    // 年报 V2 通道：🔴 后继化（E170.4，主公军令 2026-12-15）—— v2 已下线为 410 墓碑，不再有首帧 meta；
+    //   改为校验「已拒访且零 LLM 触达」（在售年报唯一入口 = /api/wealth-oracle/stream）。
+    const v2Idx = SRC.indexOf("app.post('/api/wealth-oracle/v2'");
+    if (v2Idx === -1) fails.push('v2 路由字面量缺失（410 墓碑须保留）');
+    else {
+      const v2Fn = SRC.slice(v2Idx, SRC.indexOf('\n});', v2Idx) + 4);
+      if (!/res\.status\(410\)\.json\(/.test(v2Fn)) fails.push('v2 未硬拦截 410（废弃入口复活）');
+      if (/callAI\(|streamGemini|generateContent/.test(v2Fn)) fails.push('v2 墓碑仍可触达 LLM');
+    }
     // 构造器只允许出现一份定义
     const defs = SRC.match(/function buildActionableArtefact\(/g) || [];
     if (defs.length !== 1) fails.push(`构造器定义数=${defs.length}（必须唯一）`);

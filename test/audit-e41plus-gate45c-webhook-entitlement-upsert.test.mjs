@@ -81,7 +81,8 @@ test('A5 封仓要素守恒 + 验签 fail-closed 形态未退化', () => {
 
 test('A6 402 哨兵位点守恒（不得借本次修复松动权益闸门）', () => {
   const n402 = (SERVER.match(/ENTITLEMENT_REQUIRED/g) || []).length;
-  assert.equal(n402, 11, `402 哨兵位点应为 11 处（E24⑥ 4 ＋ 🔴 后继化 E162 新增 7，均 fail-closed），实得 ${n402}`);
+  // 🔴 后继化（E170.4，主公军令 2026-12-15）：/api/wealth-oracle/v2 退役为 410 墓碑 ⇒ 其 2 处 402 哨兵（ENTITLEMENT_REQUIRED / replayOnly）随之移除，11 → 9（全部 fail-closed，未松任何在用闸门）
+  assert.equal(n402, 9, `402 哨兵位点应为 9 处（E24⑥ 4 ＋ 🔴 后继化 E162 新增 7 － E170.4 v2 退役 2，均 fail-closed），实得 ${n402}`);
 });
 
 /* ═══════════ B 组：注入反漂移（复刻真实缺陷形态）═══════════ */

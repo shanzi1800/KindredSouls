@@ -178,12 +178,19 @@ describe('V490 源码契约（server.js / v69_client.js / astro_matrix.py）', (
   test('⑦ 三端点均接线 resolveTimeZone 且 Tier-3 返回 HTTP 400 + code', () => {
     assert.match(serverCode, /import\s*\{\s*resolveTimeZone\s*\}\s*from\s*'\.\/src\/tz-resolver\.js'/,
       'server.js 未 import resolveTimeZone');
+    // 🔴 后继化（E170.4，主公军令 2026-12-15）：v2 已下线为 410 墓碑（无 tz 解析）⇒ 三端点 → 两端点（oracle/stream）+ clear-cache
     const calls = (serverCode.match(/resolveTimeZone\(/g) || []).length;
-    assert.ok(calls >= 4, `resolveTimeZone 调用点应 ≥4（oracle/stream/v2/clear-cache），实得 ${calls}`);
+    assert.ok(calls >= 3, `resolveTimeZone 调用点应 ≥3（oracle/stream/clear-cache；v2 已退役），实得 ${calls}`);
     const code400 = (serverCode.match(/code:\s*'INVALID_TIMEZONE'/g) || []).length;
-    assert.ok(code400 >= 3, `三端点均需 code:'INVALID_TIMEZONE'，实得 ${code400}`);
+    assert.ok(code400 >= 2, `两端点均需 code:'INVALID_TIMEZONE'（v2 已退役），实得 ${code400}`);
     const status400 = (serverCode.match(/res\.status\(400\)\.json\(\{\s*success:\s*false,\s*code:\s*'INVALID_TIMEZONE'/g) || []).length;
-    assert.ok(status400 >= 3, `三端点均需 res.status(400)+code，实得 ${status400}`);
+    assert.ok(status400 >= 2, `两端点均需 res.status(400)+code（v2 已退役），实得 ${status400}`);
+    // v2 墓碑：立即 410，且不得含 tz 解析 / LLM 触达
+    const v2i = serverCode.indexOf("app.post('/api/wealth-oracle/v2'");
+    assert.ok(v2i > 0, 'v2 路由字面量缺失（410 墓碑须保留）');
+    const v2Fn = serverCode.slice(v2i, serverCode.indexOf('\n});', v2i) + 4);
+    assert.match(v2Fn, /res\.status\(410\)\.json\(/, 'v2 未硬拦截 410');
+    assert.doesNotMatch(v2Fn, /resolveTimeZone\(|callAI\(|generateContent/, 'v2 墓碑不得触达 tz 解析或 LLM');
   });
 
   test('⑦b stream 端点的 400 必须**先于** SSE 管道建立（否则前端看到 200 里塞错误）', () => {
@@ -311,12 +318,17 @@ describe('V490 端到端（live server，Tier-3 在 LLM 之前返回故无副作
       //   总能按最近邻推定成功（这是 V490 钦定设计）。故本用例**必须**用 lat/lon=null 才测得到，
       //   且 V490b 的坐标闸门刻意置于 tz 解析**之后**，正是为了不把本层遮蔽成死代码。
       const BAD = { birthDate: '1999-09-09', birthTime: '09:09', lat: null, lon: null, tz: 'Totally/MadeUp', lang: 'zh' };
-      for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream', '/api/wealth-oracle/v2']) {
+      // 🔴 后继化（E170.4）：v2 已下线为 410 墓碑（tz 解析之前即拒访）⇒ 移出 400 循环，单列 410 校验
+      for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream']) {
         const r = await post(p, BAD);
         assert.strictEqual(r.status, 400, `${p} 应对无效时区返回 HTTP 400，实得 ${r.status}`);
         const j = await r.json().catch(() => ({}));
         assert.strictEqual(j.code, 'INVALID_TIMEZONE', `${p} 响应应含 code=INVALID_TIMEZONE，实得 ${JSON.stringify(j)}`);
       }
+      const rV2 = await post('/api/wealth-oracle/v2', BAD);
+      assert.strictEqual(rV2.status, 410, `/api/wealth-oracle/v2 已退役应 410，实得 ${rV2.status}`);
+      const jV2 = await rV2.json().catch(() => ({}));
+      assert.strictEqual(jV2.code, 'ENDPOINT_RETIRED', `v2 响应应含 code=ENDPOINT_RETIRED，实得 ${JSON.stringify(jV2)}`);
       // 灵敏度对照：同样是 400，但「缺 birthDate」的 400 语义必须不同（证明 400 不是无差别返回）
       const r2 = await post('/api/wealth-oracle', { tz: 'Totally/MadeUp', lat: null, lon: null });
       assert.strictEqual(r2.status, 400);

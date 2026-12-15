@@ -10233,7 +10233,10 @@ async function callAI(systemPrompt, userPrompt, env, options = {}) {
   // 🛡️ E96-②（主公军令 2026-10-26）：onText 回调在场（SSE 已建流）⇒ DeepSeek 走原生
   //    stream:true 逐 delta 即时回调（TTFT<2s）；流式失败/空文 ⇒ 回落下方非流式链
   //    （含 Gemini 兜底），JSON 通路契约零改动。
-  const { maxTokens = 12000, reportType = 'monthly', onText } = options;
+  // 🛠️ E170.4（主公军令 2026-12-15）：① 兜底 Gemini 显式关思考（thinkingBudget: 0，与 companion/llmStream.mjs
+  //    快通道同款）；② 新增可选 onGeminiFallback 钩子 —— 仅在即将走 Gemini 兜底时回调一次，供调用方
+  //    （/api/wealth-oracle/stream 年报链）感知「本稿已由 Gemini 产出」而跳过自身的二次 Gemini，杜绝级联。
+  const { maxTokens = 12000, reportType = 'monthly', onText, onGeminiFallback } = options;
   const deepseekKey = getDeepSeekKey();
   const geminiKey = env.GEMINI_API_KEY;
 
@@ -10285,6 +10288,7 @@ async function callAI(systemPrompt, userPrompt, env, options = {}) {
   // 兜底 Gemini（澳洲付费通道）
   if (geminiKey) {
     try {
+      if (typeof onGeminiFallback === 'function') { try { onGeminiFallback(); } catch (_) {} } // E170.4：告知调用方本稿改由 Gemini 产出
       const res = await safeFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -10292,7 +10296,8 @@ async function callAI(systemPrompt, userPrompt, env, options = {}) {
           contents: [{
             parts: [{ text: systemPrompt + '\n\n' + userPrompt }],
           }],
-          generationConfig: { maxOutputTokens: maxTokens, temperature: 0.3 },
+          // E170.4：兜底统一关思考（报告主通道 deepseek-flash 关思考不变）
+          generationConfig: { maxOutputTokens: maxTokens, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
         }),
       });
       if (res.ok) {
@@ -17727,7 +17732,8 @@ app.use('/api/ai-advisor', async (req, res) => {
             body: JSON.stringify({
               contents: [{ parts: [{ text: _e160Prompt }] }],
               systemInstruction: { parts: [{ text: LEGAL_COMPLIANCE_GUARDRAILS + '\n\n' + '你是一个财富月报生成器。绝对禁止输出任何英文指令、自我纠错记录、思考过程或指令摘要。你的输出必须直接以报告正文开头，第一个字符必须是「✦」。禁止输出任何类似"No English"、"Self-Correction"、instruction summary 等元文本。' }] },
-              generationConfig: { maxOutputTokens: 800, temperature: 0.3 },
+              // E170.4：缺省档四句洞察的 Gemini 兜底显式关思考（主通道 deepseek-flash 关思考不变）
+              generationConfig: { maxOutputTokens: 800, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
             }),
           }
         );
@@ -18784,6 +18790,7 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
           };
           let _full = '';
           let _yrStreamed = false;   // 通道1 是否真流式成功
+          let _yrGeminiUsed = false;  // E170.4：callAI 是否已走 Gemini 兜底 ⇒ 为真则跳过下方③的二次 Gemini（单请求最多 1 次 Gemini）
           try {
             const _yrResp = await fetch('https://api.deepseek.com/v1/chat/completions', {
               method: 'POST',
@@ -18844,7 +18851,9 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
           }
           if (!_yrStreamed) {
             // 兜底: 通道1 流式失败 → 原有 callAI 非流式生成 + 分块推流(保证用户至少看到内容)
-            _full = await callAI(prompt.system, prompt.user, process.env, { maxTokens: _maxT, reportType });
+            // E170.4：挂 onGeminiFallback 钩子 —— callAI 内部若已落到 Gemini 兜底，则标记 _yrGeminiUsed，
+            //   下方 ③ 不再对同一 prompt 二次调用 Gemini（DeepSeek 抖动时曾触发 2 次 48k Gemini 级联）。
+            _full = await callAI(prompt.system, prompt.user, process.env, { maxTokens: _maxT, reportType, onGeminiFallback: () => { _yrGeminiUsed = true; } });
             if (_tokMap) for (const [_t, _v] of Object.entries(_tokMap)) _full = _full.split(_t).join(_v);
             for (const _c of _safeChunk(_full || '', 500)) _yrEmit(_c);
           }
@@ -18884,7 +18893,8 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
             }
 
             // ③ Gemini 后备(仅当 DeepSeek 两掷全败,末位兜底)
-            if (!_verdict.ok && getGeminiKey()) {
+            // E170.4：_yrGeminiUsed ⇒ 当前稿已由 callAI 内的 Gemini 兜底产出，不再二次调用（级联收口：单请求 ≤1 次 Gemini）
+            if (!_verdict.ok && !_yrGeminiUsed && getGeminiKey()) {
               try {
                 console.warn('[V475] ⚠️ DeepSeek 两掷均不合格 → Gemini 后备通道');
                 const _gRes = await safeFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${getGeminiKey()}`, {
@@ -18892,7 +18902,8 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
                     contents: [{ parts: [{ text: prompt.system + '\n\n' + prompt.user }] }],
-                    generationConfig: { maxOutputTokens: 48000, temperature: 0.3 },
+                    // E170.4：年报完整度后备 Gemini 显式关思考
+                    generationConfig: { maxOutputTokens: 48000, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
                   }),
                   signal: controller.signal,
                 });
@@ -18939,7 +18950,8 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt.system + '\n\n' + prompt.user }] }],
-              generationConfig: { maxOutputTokens: 16000, temperature: 0.3 },
+              // E170.4：财富流式异常兜底 Gemini 显式关思考（与年报后备互斥：年报链自吞异常，不会级联到此）
+            generationConfig: { maxOutputTokens: 16000, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
             }),
             signal: gCtrl.signal,
           });
@@ -19464,425 +19476,15 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
 });
 
 // ═══════════════════════════════════════════════════════════════════════
-
+// 🪦 E170.4（主公军令 2026-12-15）：/api/wealth-oracle/v2 已下线 —— 分片滚动年报旧入口
+//   （V116：4×Gemini 32768 上限实时 SSE，思考未关）正式退役。
+//   · 原处理体（权益闸门 + 配额预检 + 4 片 Gemini 流式 + 缓存落库，约 420 行）整体删除，
+//     零死代码：任何请求（含已付费用户）在此立即 410，绝不触达任何 LLM 调用。
+//   · 在售年报请走 /api/wealth-oracle/stream（reportType=yearly，主通道 deepseek-flash 关思考）。
+//   · 路由字面量保留：既作显式拒访（410 Gone 优于静默 404），亦为历史测试提供切片边界。
 // ═══════════════════════════════════════════════════════════════════════
-// 🌊 V116: /api/wealth-oracle/v2 - 分片滚动年报引擎
-// 架构:V69月度数据 → JS季度聚合 → 4×Gemini实时SSE流 → 缓存落库
-// ═══════════════════════════════════════════════════════════════════════
-app.post('/api/wealth-oracle/v2', async (req, res) => {
-  const {
-    birthDate,
-    birthTime = '12:00',
-    lang = 'zh',
-  } = req.body;
-  if (!birthDate) return res.status(400).json({ error: 'birthDate required' });
-
-  // 🛡️ V490: 时区强校验与三级回退（同 /api/wealth-oracle）—— 必须在 SSE header 之前返回 400
-  //   ⚠️ 传**原始** lat/lon 做 Tier-2 推定（坐标合法性由下方 V490b 闸门独立把关）。
-  const _tzr = resolveTimeZone(req.body.tz, req.body.lat, req.body.lon);  // ⚠️ 传原值(不预转 Number)：null 不可被 Number() 洗成 0
-  if (!_tzr.ok) {
-    console.warn(`[TZ_FALLBACK_WARNING] (v2) 无法解析时区 input=${JSON.stringify(req.body.tz)} lat=${req.body.lat} lon=${req.body.lon} → HTTP 400`);
-    return res.status(400).json({ success: false, code: 'INVALID_TIMEZONE', error: `Invalid time zone: ${req.body.tz}` });
-  }
-  const tz = _tzr.tz;
-  if (_tzr.corrected) {
-    console.warn(`[TZ_RESOLVED] (v2) ${JSON.stringify(_tzr.input)} → ${tz} (tier=${_tzr.tier}/${_tzr.reason})`);
-  }
-
-  // 🛡️ V490b: 坐标强校验（同 /api/wealth-oracle）—— 必须在 SSE header 之前返回 400
-  const _coord = resolveCoordinates(req.body.lat, req.body.lon);
-  if (!_coord.ok) {
-    console.warn(`[COORD_REJECTED] (v2) lat=${JSON.stringify(req.body.lat)} lon=${JSON.stringify(req.body.lon)} → HTTP 400 (${_coord.reason}: ${_coord.message})`);
-    return res.status(400).json(invalidCoordinatesBody(_coord.message));
-  }
-  const lat = _coord.lat;
-  const lon = _coord.lon;
-
-  // ═══ 🛍️ E24⑥② 权益闸门 + 算力护栏（v2 = 分片滚动**年报**引擎 ⇒ 一律按 yearly 分档）═══
-  //   病根：v2 是**第三个**财富生成端点，E24⑥ 的两道闸门只覆盖 /api/wealth-oracle 与 /stream
-  //   ⇒ 任何人可直接打 v2 绕过付费墙烧 AI（营收 + 算力双漏）。
-  //   次序：必须在 SSE header 建立**之前**返回 JSON —— 否则 403/429 塞进 200 管道 = 假绿。
-  //   ⚠️ v2 无 HIT 读取（历史如此）⇒ 护栏置于生成之前，无需「HIT 优先」保护。
-  const _v2Ent = await resolveWealthEntitlement(req, 'yearly');
-  if (!_v2Ent.ok) {
-    console.log(`[E24⑥②] (v2) entitlement DENIED reason=${_v2Ent.reason} date=${birthDate}`);
-    let _v2Preview = null;
-    try {
-  // 🆕 E143-刀二（军令 2026-11-17）：星历限流器——外网单 IP 每分钟报告测算 ≤10
-  //    （回环/测标 100% 豁免，防误伤铁律 1；fail-soft 核缺席放行）；
-  //    429 走 L15150 共用护栏真源形制（wealthGuardBody）。
-  if (!(await _e143AstralGate(req, 'report'))) {
-    console.log("[E143] astral rate limit report ip=" + _e143ClientIpOf(req));
-    return res.status(429).json(wealthGuardBody("ASTRAL_RATE_LIMIT_EXCEEDED"));
-  } _v2Preview = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'yearly')).result.data; } catch (e) { /* noop */ }
-    return res.status(402).json({
-      error: 'Payment required',
-      code: 'ENTITLEMENT_REQUIRED',
-      requiredPlan: requiredPlanFor('yearly'),
-      data: _v2Preview,
-      preview: true,
-    });
-  }
-  // 🛍️ E162-刀一/刀三（主公军令 2026-12-03）：v2 守卫——旧档只读不可触发生成；在售 SKU 年报配额预检（annual 桶）
-  if (_v2Ent.replayOnly) {
-    console.log('[E162] (v2) legacy_readonly ⇒ 402');
-    return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'kindred_vip_annual', replayOnly: true });
-  }
-  if (_v2Ent.userId && E162_SKU_IDS.indexOf(String(_v2Ent.method)) !== -1) {
-    const _e162V2Pre = await e162Precheck(_v2Ent.userId, String(_v2Ent.method), 'annual', new Date());
-    if (!_e162V2Pre.ok) {
-      console.log('[E162] (v2) annual quota soft-cap sku=' + _v2Ent.method + ' reason=' + _e162V2Pre.reason);
-      return res.status(403).json(wealthGuardBody('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }));
-    }
-  }
-  let _v2GuardUserId = null, _v2GuardPlans = null, _v2GuardMethod = null;
-  if (_v2Ent.method !== 'green_channel' && _v2Ent.method !== 'no_supabase_configured') {
-    _v2GuardUserId = _v2Ent.userId || null;
-    _v2GuardPlans = _v2Ent.plans || {};
-    _v2GuardMethod = _v2Ent.method;
-    const _nowV2 = new Date();
-    const _lockV2 = wealthPeriodLock(_v2GuardPlans, 'yearly', _v2Ent.userBirthDate || birthDate, _nowV2);
-    if (_lockV2.locked) {
-      console.log(`[E24⑥②] (v2) period LOCKED next=${_lockV2.nextAvailable} user=${String(_v2GuardUserId).slice(0, 8)}`);
-      return res.status(403).json(wealthGuardBody('YEARLY_WEALTH_REPORT_QUOTA_EXHAUSTED', { nextAvailable: _lockV2.nextAvailable, solarReturnStart: _lockV2.solarReturnStart || null }));
-    }
-    const _rlV2 = wealthDailyRateLimit(_v2GuardPlans, _nowV2);
-    if (_rlV2.limited) {
-      console.log(`[E24⑥②] (v2) daily RATE-LIMIT count=${_rlV2.count} user=${String(_v2GuardUserId).slice(0, 8)}`);
-      return res.status(429).json(wealthGuardBody('DAILY_WEALTH_RATE_LIMIT_EXCEEDED', { limit: WEALTH_DAILY_LIMIT, resetsAt: _rlV2.resetsAt }));
-    }
-    await patchWealthPlans(_v2GuardUserId, wealthCounterDelta(_v2GuardPlans, 'yearly', _v2GuardMethod, _nowV2, { withTimestamp: false }));
-  }
-
-  // ── SSE Headers ──
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('X-Accel-Buffering', 'no');
-  res.setHeader('X-Deploy-Marker', 'V124-keep-alive');
-  res.setHeader('Connection', 'keep-alive');
-
-  const send = (obj) => {
-    try {
-      const data = typeof obj === 'string' ? obj : JSON.stringify(obj);
-      res.write(Buffer.from('data: ' + data + '\n\n', 'utf-8'));
-      if (typeof res.flush === 'function') res.flush();
-    } catch(e) {}
-  };
-  const flush = () => { try { if (typeof res.flush === 'function') res.flush(); } catch(e) {} };
-  const heartbeat = setInterval(() => { send(': heartbeat\n\n'); flush(); }, 20000);
-
-  const sendStatus = (text) => { send(JSON.stringify({ type: 'status', text })); flush(); };
-  // 🛍️ V463: 爆款/法器预留节点首帧下发（V2 年报通道；封仓期 false，前端忽略）
-  try { send(JSON.stringify({ meta: { actionable_artefact: buildActionableArtefact() } })); } catch (e) {}
-  const sendChunk = (text) => {
-    if (lang !== 'zh') { text = text.replace(/（/g, '').replace(/）/g, ''); }
-    send(JSON.stringify({ type: 'chunk', text })); flush();
-  };
-  const sendText = (text) => {
-    if (lang !== 'zh') { text = text.replace(/（/g, '').replace(/）/g, ''); }
-    send(JSON.stringify({ type: 'text', text })); flush();
-  };
-  let allText = '';
-
-  try {
-    // ── Step 1: V69 月度数据(通过HTTP调用Python引擎)──
-    sendStatus('🔮 命运推演引擎启动...');
-    const matrix = await getAstroMatrix(birthDate, birthTime, lat, lon, tz);
-    if (!matrix || !matrix.months || matrix.months.length === 0) {
-      throw new Error('V69 engine unavailable - 无法获取星盘数据');
-    }
-    console.log('[V2] V69 OK: ' + matrix.months.length + ' months, rising=' + (matrix.meta && matrix.meta.rising_sign));
-
-    // ── Step 2: 月度→季度聚合 ──
-    const months = matrix.months;
-    const meta = matrix.meta || {};
-    const risingSign = meta.rising_sign || 'Cancer';
-
-    const SIGN_MAP_ZH = { Aries:'白羊',Taurus:'金牛',Gemini:'双子',Cancer:'巨蟹',Leo:'狮子',Virgo:'处女',Libra:'天秤',Scorpio:'天蝎',Sagittarius:'射手',Capricorn:'摩羯',Aquarius:'水瓶',Pisces:'双鱼' };
-
-    // ── Step 3: System Prompt ──
-    const localeMap = { zh: 'zh', en: 'en', fr: 'fr', es: 'es', th: 'th', vi: 'vi' };
-    const locale = localeMap[lang] || 'zh';
-    const sysPrompt = getSystemPromptByLocale(locale);
-
-    // 🛠️ V148: 第五章空间锚点分语言约束(中文用中文,其余语言自动切换目标语言)
-    const CHAPTER5_ZH = `
-【第五章:空间财富对齐硬性格式规范】
-在撰写第五章(空间/家居/办公室财富对齐)时,你必须严格且毫无例外地遵守以下产品设计隐喻,严禁自行更换宫位或添加其他星座杂质:
-1. 卧室区域:必须且只能描述为"第四宫(田宅宫)",代表财富根基与安全感。
-2. 厨房区域:必须且只能描述为"第二宫(财帛宫)与第八宫(共享资源)".
-3. 财务室/保险柜:必须且只能描述为"第八宫(共享资源)".
-4. 客厅/入口/前台/工位/会议室等区域:保持与前述章节一致的宫位描述,不得自行发明宫位。
-【强制输出格式模板】:
-* **卧室区域:第四宫(田宅宫)**
-* **厨房区域:第二宫(财帛宫)与第八宫(共享资源)**
-* **财务室区域:第八宫(共享资源)**
-严禁添加任何括号外的星座名或宫位变体。`;
-
-    const CHAPTER5_EN = `
-[Chapter 5: Spatial Wealth Alignment - Strict Format]
-When writing Chapter 5 (Spatial/Home/Office Wealth Alignment), you MUST follow these fixed metaphors without exception:
-1. Bedroom Area: describe ONLY as "4th House (Home Foundation)", financial roots and security.
-2. Kitchen Area: describe ONLY as "2nd House (Income) & 8th House (Shared Resources)".
-3. Financial Room/Safe: describe ONLY as "8th House (Shared Resources)".
-4. Living room/Entrance/Reception/Desk/Conference room: follow the house descriptions from previous sections.
-
-[Strict Output Format]:
-* **Bedroom Area: 4th House (Home Foundation)**
-* **Kitchen Area: 2nd House & 8th House**
-* **Financial Room/Safe: 8th House**
-Do NOT add any zodiac signs outside parentheses or invent house variants.`;
-
-    const CHAPTER5_ES = `
-[Capítulo 5: Alineación de Riqueza Espacial - Formato Estricto]
-Al escribir el Capítulo 5 (Alineación de Riqueza Espacial/Doméstica/de Oficina), DEBES seguir estas metáforas sin excepción:
-1. Zona del Dormitorio: describir SOLO como "Casa 4 (Hogar)", raíces financieras y seguridad.
-2. Zona de la Cocina: describir SOLO como "Casa 2 (Ingresos) y Casa 8 (Recursos Compartidos)".
-3. Sala Financiera/Caja Fuerte: describir SOLO como "Casa 8 (Recursos Compartidos)".
-4. Sala de estar/Entrada/Recepción/Escritorio/Sala de conferencias: seguir las descripciones de casas de secciones anteriores.
-
-[Formato de Salida Estricto]:
-* **Zona del Dormitorio: Casa 4 (Hogar)**
-* **Zona de la Cocina: Casa 2 y Casa 8**
-* **Sala Financiera/Caja Fuerte: Casa 8**
-No añadir signos zodiacales fuera de paréntesis ni inventar variantes de casas.`;
-
-    const CHAPTER5_FR = `
-[Chapitre 5: Alignement de Richesse Spatiale - Format Strict]
-En rédigeant le Chapitre 5 (Alignement de Richesse Spatiale/Domestique/de Bureau), vous DEVEZ suivre ces métaphores sans exception:
-1. Zone de la Chambre: décrire UNIQUEMENT comme "Maison 4 (Foyer)", racines financières et sécurité.
-2. Zone de la Cuisine: décrire UNIQUEMENT comme "Maison 2 (Revenus) et Maison 8 (Ressources Partagées)".
-3. Bureau/Coffre-fort financier: décrire UNIQUEMENT comme "Maison 8 (Ressources Partagées)".
-4. Salon/Entrée/Réception/Bureau/Salle de conférence: suivre les descriptions de maisons des sections précédentes.
-
-[Format de Sortie Strict]:
-* **Zone de la Chambre: Maison 4 (Foyer)**
-* **Zone de la Cuisine: Maison 2 et Maison 8**
-* **Bureau financier/Coffre-fort: Maison 8**
-Ne pas ajouter de signes zodiacaux hors des parenthèses ni inventer de variantes de maisons.`;
-
-    const CHAPTER5_TH = `
-[บทที่ 5: การจัดตำแหน่งความมั่งคั่งตามพื้นที่ - รูปแบบตายตัว]
-เมื่อเขียนบทที่ 5 (การจัดตำแหน่งความมั่งคั่งตามพื้นที่/บ้าน/สำนักงาน), คุณต้องปฏิบัติตามอุปลักษณ์เหล่านี้โดยไม่มีข้อยกเว้น:
-1. พื้นที่ห้องนอน: อธิบายได้เพียง "เรือนที่ 4 (รากฐานความมั่งคั่ง)", รากฐานทางการเงินและความปลอดภัย
-2. พื้นที่ห้องครัว: อธิบายได้เพียง "เรือนที่ 2 (รายได้) และเรือนที่ 8 (ทรัพยากรที่ใช้ร่วมกัน)"
-3. ห้องการเงิน/ตู้นิรภัย: อธิบายได้เพียง "เรือนที่ 8 (ทรัพยากรที่ใช้ร่วมกัน)"
-4. ห้องนั่งเล่น/ทางเข้า/เคาน์เตอร์/โต๊ะทำงาน/ห้องประชุม: ใช้คำอธิบายเรือนจากบทก่อนหน้า
-
-[รูปแบบการแสดงผลบังคับ]:
-* **พื้นที่ห้องนอน: เรือนที่ 4 (รากฐานความมั่งคั่ง)**
-* **พื้นที่ห้องครัว: เรือนที่ 2 และ 8**
-* **ห้องการเงิน/ตู้นิรภัย: เรือนที่ 8**
-ห้ามเพิ่มราศีนอกวงเล็บหรือคิดค้นรูปแบบเรือนอื่น.`;
-
-    const CHAPTER5_VI = `
-[Chương 5: Căn Chỉnh Tài Lộc Theo Không Gian - Định Dạng Bắt Buộc]
-Khi viết Chương 5 (Căn Chỉnh Tài Lộc Không Gian/Nhà Ở/Văn Phòng), bạn PHẢI tuân thủ các ẩn dụ này không có ngoại lệ:
-1. Khu Vực Phòng Ngủ: mô tả DUY NHẤT là "Cung 4 (Gốc Tài Chính)", gốc rễ tài chính và an toàn.
-2. Khu Vực Nhà Bếp: mô tả DUY NHẤT là "Cung 2 (Thu Nhập) & Cung 8 (Tài Nguyên Chia Sẻ)".
-3. Phòng Tài Chính/Két Sắt: mô tả DUY NHẤT là "Cung 8 (Tài Nguyên Chia Sẻ)".
-4. Phòng khách/Quầy tiếp tân/Bàn làm việc/Phòng họp: dùng mô tả cung từ chương trước.
-
-[Định Dạng Bắt Buộc]:
-* **Khu Vực Phòng Ngủ: Cung 4 (Gốc Tài Chính)**
-* **Khu Vực Nhà Bếp: Cung 2 và 8**
-* **Phòng Tài Chính/Két Sắt: Cung 8**
-Không được thêm cung hoàng đạo ngoài dấu ngoặc hay tự nghĩ ra biến thể cung khác.`;
-
-    const CHAPTER5_MAP = { zh: CHAPTER5_ZH, en: CHAPTER5_EN, es: CHAPTER5_ES, fr: CHAPTER5_FR, th: CHAPTER5_TH, vi: CHAPTER5_VI };
-    const CHAPTER5_CONSTRAINT = CHAPTER5_MAP[locale] || CHAPTER5_EN;
-    const v2SysPrompt = sysPrompt + CHAPTER5_CONSTRAINT;
-
-    // ── Step 4: 年度引言 ──
-    // 🛠️ V121-fix: Python 服务未返回本命太阳星座,用 JavaScript 计算覆盖 fallback
-    const birthParts = birthDate.split('-');
-    const birthYear = parseInt(birthParts[0]);
-    const birthMonth = parseInt(birthParts[1]);
-    const birthDay = parseInt(birthParts[2]);
-
-    // JavaScript 星座计算函数(同 getZodiacIdx)
-    const getNatalSunIdx = (m, d) => {
-      const cuts = [[1,20,1],[2,19,2],[3,21,3],[4,20,4],[5,21,5],[6,22,6],[7,23,7],[8,23,8],[9,23,9],[10,24,10],[11,22,11],[12,22,0]];
-      for (let i = cuts.length - 1; i >= 0; i--) {
-        if (m > cuts[i][0] || (m === cuts[i][0] && d >= cuts[i][1])) return cuts[i][2];
-      }
-      return 0;
-    };
-    const SIGNS_EN = ['Capricorn','Aquarius','Pisces','Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius'];
-    const jsNatalSunSign = SIGNS_EN[getNatalSunIdx(birthMonth, birthDay)];
-
-    const natalSunSign = jsNatalSunSign || meta.sun_sign || 'Pisces';
-    const natalMoonSign = meta.moon_sign || 'Cancer';
-    const natalRising = risingSign;
-    const natalSunZH = SIGN_MAP_ZH[natalSunSign] || natalSunSign;
-    const natalMoonZH = SIGN_MAP_ZH[natalMoonSign] || natalMoonSign;
-    const natalRisingZH = SIGN_MAP_ZH[natalRising] || natalRising;
-    // 用第1个月的数据取年度主星
-    const m0Jup = months[0] && months[0].jupiter ? months[0].jupiter.sign : 'Leo';
-    const m0Sat = months[0] && months[0].saturn ? months[0].saturn.sign : 'Aries';
-    const jupSignZH = SIGN_MAP_ZH[m0Jup] || m0Jup;
-    const satSignZH = SIGN_MAP_ZH[m0Sat] || m0Sat;
-
-    sendStatus('✨ 正在书写年度宏观战略...');
-    const factSheet = buildFactSheet(matrix, locale) || '';
-
-    // ── 格式化生日(1997-03-18 → 1997年3月18日)──
-    const birthDateFormatted = (function() {
-      const parts = birthDate.split('-');
-      return parts[0] + '年' + parseInt(parts[1]) + '月' + parseInt(parts[2]) + '日';
-    })();
-
-    const introPrompt = v2SysPrompt + '\n\n[V116-V2 INTRO]: 生成年报开场章节(500-800字)。\n\n★ 用户出生日期(必须写入报头,不得虚构):' + birthDateFormatted + '\n★ 年度星盘(报头必须精确引用):\n太阳' + natalSunZH + '座 / 月亮' + natalMoonZH + '座 / 上升' + natalRisingZH + '座\n木星' + jupSignZH + '座(年度机遇主星)/ 土星' + satSignZH + '座(年度业力考验)\n\n【报头铁律】:以上星座必须100%使用中文(如双鱼座、摩羯座),严禁使用英文(如Pisces、Capricorn)。\n\n' + factSheet + '\n\n请生成包含报头和年度宏观战略简介的章节,以[V116-V2 INTRO]标签标注。';
-
-    const introText = await streamGeminiChunk(introPrompt, sendChunk, lang);
-    allText += introText + '\n\n';
-    sendText(introText);
-    console.log('[V2] 引言: ' + introText.length + '字');
-
-    // ── Step 5: 逐月滚动(12个月)──
-    for (let i = 0; i < months.length; i++) {
-      const m = months[i];
-      const monthName = m.month_name || ('Month ' + (i + 1));
-      const sun = m.sun || {};
-      const jupiter = m.jupiter || {};
-      const saturn = m.saturn || {};
-      const pluto = m.pluto || {};
-      const sunSignZH = SIGN_MAP_ZH[sun.sign] || sun.sign || '';
-      const jupSignZH_m = SIGN_MAP_ZH[jupiter.sign] || jupiter.sign || '';
-      const satSignZH_m = SIGN_MAP_ZH[saturn.sign] || saturn.sign || '';
-      const pluSignZH = SIGN_MAP_ZH[pluto.sign] || pluto.sign || '';
-      const peakWindows = m.peak_windows || [];
-      const crisisDays = m.black_swan_days || [];
-
-      const transition = '\n\n---\n\n## ✦ ' + monthName + '\n\n';
-      send(JSON.stringify({ type: 'transition', text: transition }));
-      flush();
-      allText += transition;
-
-      sendStatus('🔮 ' + monthName + ' 运势撰写中...(' + (i+1) + '/12)');
-
-      // 峰值窗口
-      var peakBlock = '';
-      if (peakWindows.length > 0) {
-        for (var pi = 0; pi < Math.min(2, peakWindows.length); pi++) {
-          var pw = peakWindows[pi];
-          // 🛡️ E25-P2/A 第三处消费点（2026-10-08）: 同源字段名失配 —— 引擎侧
-          //   `peak_windows[0]` 只有 { dates, window_days, reason }，.date/.type/.sign **全不存在**。
-          //   原 `|| ''` / `|| '收入高峰'` 兜底把缺陷伪装成 `★ 峰值窗口:(收入高峰 in )`
-          //   —— **静默空壳**，比 v69_client 那两处更难发现（既不报错也不出现 undefined 字样）。
-          //   现取 .dates + .reason；reason 缺失时省略括号，绝不产出空壳。
-          peakBlock += '★ 峰值窗口:' + (pw.dates || '') + (pw.reason ? '(' + pw.reason + ')' : '') + '\n';
-        }
-      }
-      // 黑天鹅
-      var crisisBlock = '';
-      if (crisisDays.length > 0) {
-        for (var ci = 0; ci < Math.min(1, crisisDays.length); ci++) {
-          var cd = crisisDays[ci];
-          crisisBlock += '★ 危机警示日:' + (cd.date || '') + ' ' + (cd.aspect || '') + '\n';
-        }
-        // 🛡️ V485: 逐月「专属风控切入角度」—— 真值雷同(Mars SQUARE Uranus 连月)时,
-        //   旧 prompt 只给一行相位, LLM 便把同套措辞连写 6 个月(军师 P1② 线上实证)。
-        //   治法: 按月份序号确定性分配互不相同的风控视角, 给 LLM 差异化素材 + 硬约束。
-        crisisBlock += '★ 内部参考·本月风控主线(仅供你组织叙述; 严禁在正文写出本行、字段名或「风控切入角度」等措辞, 直接把它当成本月风险的切入视角去写即可):' + _V485_CRISIS_ANGLES[i % _V485_CRISIS_ANGLES.length] + '\n';
-      }
-      // 🛡️ V487: 逐月「叙述镜头 + 风控表达框架 + 窗口表达框架」—— 与 /stream 的分配表同源、索引口径一致。
-      //   概览首句 V486b 禁了「流年太阳进入…」后, LLM 立刻换成一个同样统一的新骨架 ⇒
-      //   只有给「具体」的切断角度才能破同构(与 V485 黑天鹅战役同法)。
-      var lensBlock = '';
-      if (locale === 'zh') {
-        lensBlock += '★ 内部参考·本月叙述镜头(仅供你组织"月度财富概览"首句; 严禁在正文写出本行或字段名):' + _V487_NARRATIVE_LENSES[i % _V487_NARRATIVE_LENSES.length] + '\n';
-        lensBlock += '★ 内部参考·本月风控表达框架(仅供你组织本月风险叙述; 严禁在正文写出本行或框架代号):' + _V487_RISK_FRAMEWORKS[i % _V487_RISK_FRAMEWORKS.length] + '\n';
-        lensBlock += '★ 内部参考·本月窗口表达框架(仅供你组织财富高峰窗口的执行指令; 严禁在正文写出本行或框架代号):' + _V487_WINDOW_FRAMES[i % _V487_WINDOW_FRAMES.length] + '\n';
-      }
-
-      var mPrompt = v2SysPrompt + '\n\n[V116-V2-M' + (i+1) + ']: 生成' + monthName + '月度章节(800-1200字)。\n\n★ 月份:' + monthName + '\n★ 太阳行运:' + sunSignZH + '座第' + (sun.house || '?') + '宫\n★ 木星行运:' + jupSignZH_m + '座第' + (jupiter.house || '?') + '宫\n★ 土星行运:' + satSignZH_m + '座第' + (saturn.house || '?') + '宫\n★ 冥王行运:' + pluSignZH + '座第' + (pluto.house || '?') + '宫\n' + peakBlock + crisisBlock + lensBlock + factSheet + '\n\n请以[V116-V2-M' + (i+1) + ']标签标注输出本章。';
-
-      const mText = await streamGeminiChunk(mPrompt, sendChunk, lang);
-      // 🔒 V116-step8-fix: 月度标题即时锁(applyMonthLockSanitizer的regex不匹配V2格式)
-      let mTextLocked = mText;
-      if (m.sun && m.sun.sign) {
-        const sunSignCorrect = { Aries:'白羊',Taurus:'金牛',Gemini:'双子',Cancer:'巨蟹',Leo:'狮子',Virgo:'处女',Libra:'天秤',Scorpio:'天蝎',Sagittarius:'射手',Capricorn:'摩羯',Aquarius:'水瓶',Pisces:'双鱼' }[m.sun.sign] || m.sun.sign;
-        // V116-Bug3-fix
-      let mTextLocked = mText;
-      if(m.sun&&m.sun.sign){
-        const monthEscaped=monthName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-        const signMap={Aries:'白羊座',Taurus:'金牛座',Gemini:'双子座',Cancer:'巨蟹座',Leo:'狮子座',Virgo:'处女座',Libra:'天秤座',Scorpio:'天蝎座',Sagittarius:'射手座',Capricorn:'摩羯座',Aquarius:'水瓶座',Pisces:'双鱼座'};
-        const correctSun=signMap[m.sun.sign]||(m.sun.sign+'座');
-        const titleRe=new RegExp('(##\\s*[\\u2606*]\\s*'+monthEscaped+'\\s*[::]\\s*太阳)[^\n]{1,30}?(座)','g');
-        mTextLocked=mText.replace(titleRe,'$1'+correctSun);
-      }
-      }
-      allText += mTextLocked + '\n\n';
-      // Bug4实时锁
-      let mTextSanitized=mTextLocked;
-      try{mTextSanitized=natal_sun_linter(astro_phase_linter(final_text_sanitizer(mTextLocked,natalRising,lang)),natalSunSign,natalRising);mTextSanitized=cleanGarbageCharacters(mTextSanitized);}catch(e){mTextSanitized=mTextLocked;}
-      sendText(mTextSanitized);
-      console.log('[V2] M' + (i+1) + ' (' + monthName + '): ' + mText.length + '字');
-    }
-
-    // ── Step 6: 结语 ──
-    const outroText = '\n\n---\n\n## 🌌 结语\n\n年报至此终结。愿你在星辰的指引下,握紧属于你的财富主权。\n\n*KindredSouls V116 · 命运主权觉醒系统*\n';
-    sendText(outroText);
-    allText += outroText;
-
-    // ── Step 7: V116八层清洗链(Bug1~Bug4全硬锁) ──
-    allText = englishSignToChinese(allText);      // 刀0(报头英文→中文回归)
-    allText = cleanGarbageCharacters(allText);    // 刀1(Bug4)
-    allText = forceSpaceHouseSanitizer(allText);  // 刀2(Bug1)
-    allText = final_text_sanitizer(allText, natalRising);
-    allText = astro_phase_linter(allText);
-    allText = natal_sun_linter(allText, natalSunSign, natalRising);
-    allText = applyMonthLockSanitizer(allText, matrix, null, null, lang);
-    allText = v2_monthly_title_lock(allText, matrix.months);
-    allText = impossible_aspect_guard(allText);
-    allText = standardizeReport(allText);
-    if (lang !== "zh") { allText = allText.replace(/（/g, "").replace(/）/g, ""); } // V154: sendChunk+allText双保险
-    allText = cleanGarbageCharacters(allText);    // 刀10(Bug4)
-
-    // ── Step 8: DONE ──
-    send(JSON.stringify({ sanitized: allText }));
-    send('data: [DONE]\n\n');
-    res.end();
-    clearInterval(heartbeat);
-
-    // ── Step 8: 缓存落库(异步)──
-    const SB_URL = process.env.SUPABASE_URL;
-    const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
-    // 🛠️ V178-P0: 年报缓存键同样纳入 birthTime/lat/lon/tz, 与月报/先天同标准, 杜绝跨用户串盘
-    // 🛡️ V490: 前缀 v116-v2 → v505-v2 —— 历史键可能含「静默退 UTC 的毒 tz」，随版本作废
-    // 🛡️ V490b: lat/lon 已由三元组入参第一关校验为数值；tz 亦为 V490 解析后的**规范名**
-    const v2CacheKey = `wealth:v545-v2:${birthDate}:${birthTime || '12:00'}:${lat.toFixed(4)}:${lon.toFixed(4)}:${tz || 'Asia/Bangkok'}:${lang}:yearly`;
-    // 🛡️ V492/E5: v2 年报写缓存前强校验完整性（全语言 5 章 + Final Oracle）——不完整坚决不入库
-    const _ivV2 = assessYearlyReportIntegrity(allText, { lang });
-    // 🛍️ E24⑥② 生成成功且完整性通过 ⇒ 补写年报周期时间戳（失败/截断不写，避免把用户在期内锁死）
-    if (_v2GuardUserId && allText.length > 500 && _ivV2.ok) {
-      await patchWealthPlans(_v2GuardUserId, wealthCounterDelta(_v2GuardPlans, 'yearly', _v2GuardMethod, new Date(), { withDaily: false, withQuota: false }));
-    }
-    if (SB_URL && SB_KEY && allText.length > 500 && _ivV2.ok) {
-      try {
-        await safeFetch(SB_URL + '/rest/v1/ai_insights_cache?cache_key=eq.' + encodeURIComponent(v2CacheKey), {
-          method: 'DELETE',
-          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-        });
-        await safeFetch(SB_URL + '/rest/v1/ai_insights_cache', {
-          method: 'POST',
-          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cache_key: v2CacheKey, insight: allText, prompt_version: 'v116-v2-rolling', created_at: new Date().toISOString() })
-        });
-        console.log('[V2] 缓存写入: ' + v2CacheKey + ' (' + allText.length + '字)');
-      } catch(e) { console.warn('[V2] 缓存写入失败: ' + e.message); }
-    } else if (SB_URL && SB_KEY && allText.length > 500 && !_ivV2.ok) {
-      console.warn('[V492/E5] 🚨 v2 年报完整性不足, 不写入缓存: ' + _ivV2.reasons.join('; '));
-    }
-    console.log('[V2] ✅ 完成: ' + birthDate + '/' + lang + ',总字数: ' + allText.length);
-
-  } catch (err) {
-    console.error('[V2] ❌ 错误: ' + err.message);
-    clearInterval(heartbeat);
-    send(JSON.stringify({ error: err.message }));
-    try { res.end(); } catch(e2) {}
-  }
+app.post('/api/wealth-oracle/v2', (req, res) => {
+  res.status(410).json({ success: false, error: 'Gone', code: 'ENDPOINT_RETIRED', successor: '/api/wealth-oracle/stream' });
 });
 
 // ── Gemini流式调用辅助函数 ──
@@ -19911,7 +19513,8 @@ async function streamGeminiChunk(prompt, onChunk, langForClean = "zh") {
           headers: { 'Content-Type': 'application/json' },
           body: new TextEncoder().encode(JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: 32768, temperature: 0.3 }
+            // E170.4：财富月报 Gemini 流式降级显式关思考（军令补列：全站报告兜底统一关思考）
+            generationConfig: { maxOutputTokens: 32768, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } }
           })),
           signal: controller.signal,
         }
@@ -20381,58 +19984,6 @@ app.get('/api/test-groq', e30AdminGuard, async (req, res) => {
   }
 });
 
-// ── Groq 内容质量对比测试端点 ─────────────────────────────────────────────
-// GET /api/compare-llm
-// 用同一份 prompt 分别测 Groq 和 DeepSeek,输出内容和耗时用于对比
-app.get('/api/compare-llm', async (req, res) => {
-  const GROQ_KEY = process.env.GROQ_API_KEY || process.env.GROQ_KEY || req.query.groq_key;
-  const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY;
-
-  // 诊断:环境变量状态
-  const envDiag = {
-    GROQ_API_KEY_exists: !!process.env.GROQ_API_KEY,
-    GROQ_API_KEY_length: process.env.GROQ_API_KEY?.length || 0,
-    GROQ_KEY_exists: !!process.env.GROQ_KEY,
-    DEEPSEEK_API_KEY_exists: !!process.env.DEEPSEEK_API_KEY,
-    DEEPSEEK_API_KEY_length: process.env.DEEPSEEK_API_KEY?.length || 0,
-  };
-  const testPrompt = req.query.prompt ||
-    '请为以下星盘写一段200字的中文财富月报:\n太阳星座:射手座 | 上升星座:天蝎座 | 月亮星座:双子座\n要求:专业有深度,像真正的占星师在说话,直接输出不要废话。';
-
-  const results = {};
-
-  // 测 Groq
-  if (GROQ_KEY) {
-    const start = Date.now();
-    try {
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${GROQ_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: testPrompt }], max_tokens: 512, temperature: 0.7 }),
-      });
-      const d = await r.json();
-      results.groq = { ok: r.ok, latency_ms: Date.now() - start, status: r.status, text: d.choices?.[0]?.message?.content || d.error?.message, chars: (d.choices?.[0]?.message?.content || '').length };
-    } catch(e) { results.groq = { ok: false, latency_ms: Date.now() - start, error: e.message }; }
-  } else { results.groq = { ok: false, error: 'GROQ_KEY not set' }; }
-
-  // 测 DeepSeek
-  if (DEEPSEEK_KEY) {
-    const start = Date.now();
-    try {
-      // 强制 ASCII 编码,防止 Unicode 字符导致 header 错误
-      const cleanKey = Buffer.from(DEEPSEEK_KEY).toString('ascii');
-      const r = await fetch('https://api.deepseek.com/chat/completions', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${cleanKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'deepseek-flash', thinking: { type: 'disabled' }, messages: [{ role: 'user', content: testPrompt }], max_tokens: 512, temperature: 0.7 }),
-      });
-      const d = await r.json();
-      results.deepseek = { ok: r.ok, latency_ms: Date.now() - start, status: r.status, text: d.choices?.[0]?.message?.content || d.error?.message, chars: (d.choices?.[0]?.message?.content || '').length };
-    } catch(e) { results.deepseek = { ok: false, latency_ms: Date.now() - start, error: e.message }; }
-  } else { results.deepseek = { ok: false, error: 'DEEPSEEK_API_KEY not set' }; }
-
-  res.json({ results, env_diag: envDiag, prompt_length: testPrompt.length });
-});
 // V223-verify-1785660410
 // V223c-1785660969
 

@@ -112,11 +112,13 @@ const LATEST_CACHE_VER = 'v545';
 const D1_ALL_LATEST = (src) => {
   const s = cacheSites(src);
   // 🛡️ E16/R11g 基线前移: 月标题逐月真值锁六语解封（es/fr/th/vi 原「lang===en 才识别」⇒ 12 盘 54 处标题错项）+ th 行星/宫位词正字化 + house_linter 月锚点补全 es/fr 全 12 月名 = 输出链变更 ⇒ v513 全量作废
-  return s.length >= 4 && s.every((x) => x.base === LATEST_CACHE_VER) && s.some((x) => x.v2);
+  // 🔴 后继化（E170.4）：v2 退役 ⇒ 3 站点全最新即绿；-v2 形态复活即红
+  return s.length >= 3 && s.every((x) => x.base === LATEST_CACHE_VER) && !s.some((x) => x.v2);
 };
 const D1_SITES_INTACT = (src) => {
   const s = cacheSites(src);
-  return s.length >= 4 && s.some((x) => x.v2);
+  // 🔴 后继化（E170.4）：v2 退役 ⇒ 站点 3（删除键/非流式/流式），-v2 形态不得复活
+  return s.length >= 3 && !s.some((x) => x.v2);
 };
 
 // D2 · 真值骨架不得静默退 Cancer
@@ -282,14 +284,16 @@ test('G08(护栏) house_linter 的去重/映射辅助函数仍在（结构未被
 // ═══════════════════════════════════════════════════════════════════════
 test('ok2 灵敏度自检：D1/D2/D4-js 判据均具区分力', () => {
   const bad = [];
-  // D1：4 站点全覆盖才绿；漏一站 / 少形态 即红
-  const OK_SRC  = `\`wealth:${LATEST_CACHE_VER}:A\`;\`wealth:${LATEST_CACHE_VER}:B\`;\`wealth:${LATEST_CACHE_VER}:C\`;\`wealth:${LATEST_CACHE_VER}-v2:D\`;`;
+  // D1：3 站点全覆盖才绿；漏一站 即红（🔴 后继化 E170.4：v2 退役 ⇒ -v2 形态由「必备」改为「禁止」）
+  const OK_SRC  = `\`wealth:${LATEST_CACHE_VER}:A\`;\`wealth:${LATEST_CACHE_VER}:B\`;\`wealth:${LATEST_CACHE_VER}:C\`;`;
   const MIX_SRC = '`wealth:v512:A`;' + OK_SRC.slice(OK_SRC.indexOf('`;') + 2);
-  const NOV2    = `\`wealth:${LATEST_CACHE_VER}:A\`;\`wealth:${LATEST_CACHE_VER}:B\`;\`wealth:${LATEST_CACHE_VER}:C\`;\`wealth:${LATEST_CACHE_VER}:D\`;`;
+  const V2_BACK = OK_SRC + `\`wealth:${LATEST_CACHE_VER}-v2:D\`;`;   // 废弃引擎复活 ⇒ 须判红
+  const TWO     = `\`wealth:${LATEST_CACHE_VER}:A\`;\`wealth:${LATEST_CACHE_VER}:B\`;`; // 站点被删 ⇒ 须判红
   if (D1_ALL_LATEST(OK_SRC) !== true)   bad.push('D1: 正例未判绿');
   if (D1_ALL_LATEST(MIX_SRC) !== false) bad.push('D1: 漏改一站未判红（恒真）');
-  if (D1_ALL_LATEST(NOV2) !== false)    bad.push('D1: -v2 形态缺失未判红');
   if (D1_SITES_INTACT(OK_SRC) !== true || D1_SITES_INTACT(MIX_SRC) !== true) bad.push('G14: 站点护栏误报');
+  if (D1_SITES_INTACT(V2_BACK) !== false) bad.push('G14: -v2 形态复活未判红（恒真）');
+  if (D1_SITES_INTACT(TWO) !== false)    bad.push('G14: 站点被删未判红（恒真）');
   // D2：含 Cancer 兜底即红
   if (NO_CANCER_FALLBACK("const r = meta.rising_sign || 'Cancer';") !== false) bad.push('D2: 兜底未判红（恒真）');
   if (NO_CANCER_FALLBACK('const r = meta.rising_sign || "Aries";') !== true) bad.push('D2: 正例判红（恒假）');
@@ -302,20 +306,21 @@ test('ok2 灵敏度自检：D1/D2/D4-js 判据均具区分力', () => {
 // ═══════════════════════════════════════════════════════════════════════
 // D1 · 缓存版本 v522 → v523（E21/R11o 输出链变更：宫位语义标签契约锁 + CRITIC 判据14，4 站点全覆盖）
 // ═══════════════════════════════════════════════════════════════════════
-test('V492-D1 缓存版本 bump 至 v523（4 站点全覆盖；E21/R11o 基线前移）', () => {
+test('V492-D1 缓存版本 bump 至 v523（站点全覆盖；E21/R11o 基线前移）', () => {
   const s = cacheSites(SRC);
   const detail = s.map((x, i) => ` #${i + 1} ${x.base}${x.v2 ? '-v2' : ''}`).join('');
-  assert.ok(s.length >= 4, `缓存键站点仅 ${s.length} 个（应有 4：删除键/非流式/流式/年报-v2）${detail}`);
+  // 🔴 后继化（E170.4，主公军令 2026-12-15）：/api/wealth-oracle/v2 退役为 410 墓碑 ⇒ 「年报-v2」站点随之移除，4 → 3
+  assert.ok(s.length >= 3, `缓存键站点仅 ${s.length} 个（应有 3：删除键/非流式/流式；v2 已退役）${detail}`);
   const stale = s.filter((x) => x.base !== LATEST_CACHE_VER);
   assert.deepEqual(stale.map((x) => x.base + (x.v2 ? '-v2' : '')), [],
     `仍有未 bump 的缓存键（⇒ 该端点继续吃旧缓存，用户可见收益打折）：${stale.map((x) => x.base).join(', ')}`);
-  assert.ok(s.some((x) => x.v2), '年报 -v2 形态丢失 ⇒ 缓存键结构被改坏');
+  assert.ok(!s.some((x) => x.v2), 'v2 缓存键形态复现 ⇒ 废弃年报引擎复活');
 });
 
-// 护栏：站点数与 -v2 形态不得因 bump 而减少
-test('G14(护栏) 缓存键站点数 ≥ 4 且 -v2 形态保留', () => {
+// 护栏：站点数不得因 bump 而减少（-v2 形态已随 E170.4 退役）
+test('G14(护栏) 缓存键站点数 ≥ 3（v2 已退役，-v2 形态不得复活）', () => {
   assert.ok(D1_SITES_INTACT(SRC),
-    '缓存键站点被删（<4 或 -v2 形态丢失）—— bump 时改漏/误删，会造成部分端点缓存失配');
+    '缓存键站点被删（<3）—— bump 时改漏/误删，会造成部分端点缓存失配');
 });
 
 // ═══════════════════════════════════════════════════════════════════════

@@ -729,13 +729,13 @@ describe('E168-P0 财富四卡释义真星盘驱动（同一会话依次测算�
       assert.ok(S.includes(fn), `缺 ${fn}`);
     }
     assert.equal(/e168|E168/.test(S), false, 'server.js 不得含 E168 字面量（封存守卫窗）');
-    // basic 快通道 / 非流式 402 / 流式 402 / v2 402
+    // basic 快通道 / 非流式 402 / 流式 402（🔴 后继化 E170.4：v2 402 预览出口随 v2 退役为 410 墓碑而移除，九处 → 八处）
     for (const lit of [
       "try { _e1625Basic = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'monthly')).result.data; }",
       "try { _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; }",
       "} _previewData = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, reportType)).result.data; }",
-      "} _v2Preview = (await _wealthMetaWithInsights(birthDate, lang, birthTime, lat, lon, tz, 'yearly')).result.data; }",
     ]) assert.ok(S.includes(lit), `出口未接线：${lit.slice(0, 60)}…`);
+    assert.equal(S.includes('_v2Preview'), false, 'v2 已退役（E170.4），其 402 预览出口不得复活');
     // HIT / 非流式回捞 / 流式回捞：复用已取矩阵
     assert.equal((S.match(/_attachWealthInsights\(buildWealthMetaFull\(birthDate, lang\), birthDate, lang, _rtMatrix/g) || []).length + (S.match(/await _attachWealthInsights\(buildWealthMetaFull\(birthDate, lang\), birthDate, lang, _hitMatrix/g) || []).length, 3, 'HIT＋两处回捞须带矩阵回填释义');
     assert.ok(S.includes('await _attachWealthInsights(_meta, birthDate, lang, astroMatrix && astroMatrix.meta ? astroMatrix.meta : null);'), 'MISS 路径矩阵到手后回填');

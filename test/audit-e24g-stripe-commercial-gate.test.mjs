@@ -506,17 +506,17 @@ function checkStructure(serverSrc, pageSrc) {
 
   // ── B9 v2 端点（**第三个**财富生成端点）权益闸门 + 护栏 ──
   //   病根：E24⑥ 的两道闸门只覆盖 /api/wealth-oracle 与 /stream ⇒ 任何人可直接打 v2 绕过付费墙烧 AI。
+  //   🔴 后继化（E170.4 入编，主公军令 2026-12-15）：v2 已下线为 410 墓碑（原权益闸门/配额/SSE 引擎体整体删除）
+  //   ⇒ B9 由「存在性 + 闸门次序」改为「已拒访 + 零 LLM 触达」；在售年报唯一入口 = /stream（B8 已覆盖）。
   const v2Idx = serverSrc.indexOf("app.post('/api/wealth-oracle/v2'");
-  need(v2Idx !== -1, 'B9a: /api/wealth-oracle/v2 路由缺失');
+  need(v2Idx !== -1, 'B9a: /api/wealth-oracle/v2 路由字面量缺失（410 墓碑须保留）');
   if (v2Idx !== -1) {
-    const v2Gate = serverSrc.indexOf("resolveWealthEntitlement(req, 'yearly')", v2Idx);
-    const v2Sse = serverSrc.indexOf("res.setHeader('Content-Type', 'text/event-stream')", v2Idx);
-    need(v2Gate !== -1, 'B9b: v2 缺权益闸门（付费墙旁路 ⇒ 任何人可直烧 AI）');
-    need(v2Gate !== -1 && v2Sse !== -1 && v2Gate < v2Sse, 'B9c: v2 闸门必须早于 SSE header（否则 402 被塞进 200 管道=假绿）');
-    const v2Seg = v2Gate === -1 ? '' : serverSrc.slice(v2Gate, v2Gate + 3000);
-    need(v2Seg.includes('status(402)'), 'B9d: v2 闸门缺 402 JSON 返回');
-    need(v2Seg.includes('wealthPeriodLock('), 'B9e: v2 未接入周期死锁护栏');
-    need(v2Seg.includes('wealthDailyRateLimit('), 'B9f: v2 未接入每日熔断护栏');
+    const v2End = serverSrc.indexOf('\n});', v2Idx);
+    const v2Fn = serverSrc.slice(v2Idx, v2End + 4);
+    need(/res\.status\(410\)\.json\(/.test(v2Fn), 'B9b: v2 未硬拦截 410（废弃入口复活 ⇒ 可绕过付费墙烧 AI）');
+    need(v2Fn.includes('ENDPOINT_RETIRED'), 'B9c: v2 缺退役码 ENDPOINT_RETIRED');
+    need(!/callAI\(|streamGemini|generateContent|safeFetch\(|fetch\(/.test(v2Fn), 'B9d: v2 墓碑处理体仍可触达 LLM（死代码后门）');
+    need(!serverSrc.includes('compare-llm'), 'B9e: /api/compare-llm 裸奔调试端点复活');
   }
 
   // ── B10 合婚端点（/api/ai-advisor）鉴权 + 权益 + 配额 ──
@@ -749,14 +749,15 @@ test('C15 注入：月卡配额跨月不归零（次月永久 402）⇒ A11 必�
   }, /跨月必须归零后再扣/);
 });
 
-test('C16 注入：摘掉 v2 权益闸门（付费墙旁路回归）⇒ B9b 必须报红', () => {
+test('C16 注入：v2 墓碑被改回放行（废弃入口复活回归）⇒ B9b 必须报红', () => {
+  // 🔴 后继化（E170.4）：v2 已下线为 410 墓碑 ⇒ 注入手法由「摘闸门」改为「410 → 200 放行」
   const broken = SERVER_SRC.replace(
-    "const _v2Ent = await resolveWealthEntitlement(req, 'yearly');",
-    "const _v2Ent = { ok: true, method: 'green_channel' };"
+    "res.status(410).json({ success: false, error: 'Gone', code: 'ENDPOINT_RETIRED'",
+    "res.status(200).json({ success: true, error: 'Gone', code: 'ENDPOINT_RETIRED'"
   );
-  assert.notEqual(broken, SERVER_SRC, '注入锚点未命中（v2 闸门被改？请同步更新锚点）');
+  assert.notEqual(broken, SERVER_SRC, '注入锚点未命中（v2 墓碑被改？请同步更新锚点）');
   const fails = checkStructure(broken, PAGE_SRC);
-  assert.ok(fails.some(f => f.startsWith('B9b')), 'v2 闸门缺失未报红 ⇒ 付费墙旁路回归。fails=' + JSON.stringify(fails));
+  assert.ok(fails.some(f => f.startsWith('B9b')), 'v2 墓碑放行未报红 ⇒ 废弃入口复活回归。fails=' + JSON.stringify(fails));
 });
 
 test('C17 注入：合婚闸门挪到 callAI 之后（先烧后拦）⇒ B10f 必须报红', () => {

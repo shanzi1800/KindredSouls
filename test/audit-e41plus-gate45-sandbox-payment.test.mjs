@@ -273,7 +273,7 @@ test('D6 封仓段字节级未改：webhook 三要素仍在、402 哨兵守恒',
   assert.match(HOOK_SEG, /if\s*\(\s*webhookSecret\s*\)/, 'fail-closed 验签形态丢失');
   assert.ok(!/webhookSecret\s*&&\s*stripeSig/.test(HOOK_SEG), 'fail-open 形态出现');
   const n402 = (SERVER.match(/ENTITLEMENT_REQUIRED/g) || []).length;
-  assert.equal(n402, 11, '402 哨兵位点被改动（应为 11 处：E24⑥ 4 ＋ 🔴 后继化 E162 新增 7——财富 replayOnly 402×2 / once 配额硬顶 402×2 / 流式护栏帧 replayOnly×2 / v2 replayOnly×1，全部 fail-closed 不松闸）');
+  assert.equal(n402, 9, '402 哨兵位点被改动（应为 9 处：E24⑥ 4 ＋ 🔴 后继化 E162 新增 7 － 🔴 后继化 E170.4 v2 退役 2——财富 replayOnly 402×2 / once 配额硬顶 402×2 / 流式护栏帧 replayOnly×2，全部 fail-closed 不松闸；v2 的 402×2 随路由退役为 410 墓碑移除）');
 });
 
 /* ═══════════ E 前端分流契约（45-A 零前端改动，但须给 45-B 留确定接口）═══════════ */

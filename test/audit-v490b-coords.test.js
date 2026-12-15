@@ -145,21 +145,21 @@ describe('V490b 源码契约', () => {
     assert.match(serverCode, /import\s*\{[^}]*resolveCoordinates[^}]*\}\s*from\s*'\.\/src\/coord-validator\.js'/,
       'server.js 未引入 coord-validator');
     const n = (serverCode.match(/resolveCoordinates\(/g) || []).length;
-    assert.ok(n >= 3, `三端点应各调用一次 resolveCoordinates，实得 ${n} 处`);
+    // 🔴 后继化（E170.4）：v2 已退役为 410 墓碑（无坐标闸门）⇒ 三端点 → 两端点
+    assert.ok(n >= 2, `两端点应各调用一次 resolveCoordinates（v2 已退役），实得 ${n} 处`);
   });
 
-  test('⑨ 三端点均在非法坐标时返回 400 + INVALID_COORDINATES（≥3 处）', () => {
+  test('⑨ 两端点均在非法坐标时返回 400 + INVALID_COORDINATES（≥3 处）', () => {
     const n = (serverCode.match(/invalidCoordinatesBody\(/g) || []).length;
-    assert.ok(n >= 3, `三端点应各返回一次坐标错误体，实得 ${n} 处`);
+    assert.ok(n >= 3, `两端点各返回一次坐标错误体 + 构造器定义（v2 已退役），实得 ${n} 处`);
     assert.match(coordCode, /code:\s*'INVALID_COORDINATES'/, '错误体缺少 code=INVALID_COORDINATES');
     assert.ok(!/status\(200\)[\s\S]{0,80}INVALID_COORDINATES/.test(serverCode), '坐标错误不得以 200 返回（假绿）');
   });
 
-  test('⑩ stream / v2 的坐标 400 必须**先于** SSE header 建立', () => {
-    for (const p of ['/api/wealth-oracle/stream', '/api/wealth-oracle/v2']) {
+  test('⑩ stream 的坐标 400 必须**先于** SSE header 建立（🔴 后继化 E170.4：v2 已退役，移出循环）', () => {
+    for (const p of ['/api/wealth-oracle/stream']) {
       const seg = endpointSlice(serverCode, p);
       const iCoord = seg.indexOf('resolveCoordinates(');
-      // ⚠️ v2 不调 flushHeaders（它直接 setHeader + 首帧 send）⇒ 统一用 setHeader('Content-Type','text/event-stream') 作"SSE 已建立"标记
       const iHdr = seg.indexOf("setHeader('Content-Type', 'text/event-stream");
       assert.ok(iCoord > 0, `${p} 未接线坐标校验`);
       assert.ok(iHdr > 0, `${p} 未找到 SSE header（判据失效）`);
@@ -169,7 +169,8 @@ describe('V490b 源码契约', () => {
   });
 
   test('⑩b 坐标闸门必须晚于 tz 解析（保住"有坐标则 tz 永不 Tier-3"的层间独立可达性）', () => {
-    for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream', '/api/wealth-oracle/v2']) {
+    // 🔴 后继化（E170.4）：v2 已退役为 410 墓碑（任何请求在任何闸门前即拒访），移出循环
+    for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream']) {
       const seg = endpointSlice(serverCode, p);
       const iTz = seg.indexOf('resolveTimeZone(');
       const iCoord = seg.indexOf('resolveCoordinates(');
@@ -293,12 +294,19 @@ describe('V490b 端到端（live server）', () => {
       const BASE = { birthDate: '1999-09-09', birthTime: '09:09', tz: 'Asia/Bangkok', lang: 'zh' };
 
       for (const bad of [{ lat: null, lon: null }, { lat: 91, lon: 100.5 }, { lat: 'abc', lon: 100.5 }, { lat: 13.7 }]) {
-        for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream', '/api/wealth-oracle/v2']) {
+        // 🔴 后继化（E170.4）：v2 已退役为 410 墓碑 ⇒ 移出 400 循环，单列 410 校验
+        for (const p of ['/api/wealth-oracle', '/api/wealth-oracle/stream']) {
           const r = await post(p, { ...BASE, ...bad });
           assert.strictEqual(r.status, 400, `${p} ${JSON.stringify(bad)} 应 400，实得 ${r.status}`);
           const j = await r.json().catch(() => ({}));
           assert.strictEqual(j.code, 'INVALID_COORDINATES',
             `${p} ${JSON.stringify(bad)} 应返回 code=INVALID_COORDINATES，实得 ${JSON.stringify(j)}`);
+        }
+        {
+          const r = await post('/api/wealth-oracle/v2', { ...BASE, ...bad });
+          assert.strictEqual(r.status, 410, `/api/wealth-oracle/v2 ${JSON.stringify(bad)} 已退役应 410，实得 ${r.status}`);
+          const j = await r.json().catch(() => ({}));
+          assert.strictEqual(j.code, 'ENDPOINT_RETIRED', `v2 应返回 code=ENDPOINT_RETIRED，实得 ${JSON.stringify(j)}`);
         }
       }
 
