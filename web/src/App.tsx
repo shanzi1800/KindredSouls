@@ -33,6 +33,7 @@ import { TimeInput } from './components/TimeInput';
 import { slotNext } from './components/TimeInput';
 import { CitySearchInput } from './components/CitySearchInput';
 import type { CityRecord } from './hooks/useCitySearch';
+import ManageSubscriptionButton from './components/ManageSubscriptionButton';
 import { supabase } from './lib/supabase';
 import { SUPABASE_REST_URL } from './lib/supabase';
 import { e1635PreRenderSync, e1635ClearAccountSnapshot, useE1635Lock } from './lib/e1635AccountSync'; // 🔒 E163.5 刀二
@@ -2555,6 +2556,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                   )}
                 </div>
               )}
+              {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转） */}
+              {e162Member && <ManageSubscriptionButton lang={lang} />}
               {/* ✦ E158-刀七：场景月/年报收起态——黑金折叠条（全文已在本页生成 ⇒ 点击原地重开，零请求零重复计费） */}
               {(['monthly', 'yearly'] as const).filter((k) => k !== e158ReportKind && e158Archived[k]).map((k) => (
                 <button key={k} type="button" className="ks-e158-bar" lang={lang} data-testid={`e158-bar-${k}`} onClick={() => e158Reopen(k)} aria-expanded="false">

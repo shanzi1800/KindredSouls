@@ -27,6 +27,7 @@ const _ERR_CODE_I18N: Record<string, string> = {
 import { useTranslation } from 'react-i18next';
 import WealthDataGrid from '../components/WealthDataGrid';
 import WealthPaywall from '../components/WealthPaywall';
+import ManageSubscriptionButton from '../components/ManageSubscriptionButton';
 import WealthInsightCard from '../components/WealthInsightCard';
 // 🤝 E156：幸福坐标卡（财富报告底部；wealth_abundance 主题）
 import HappinessCard from '../components/HappinessCard';
@@ -3459,6 +3460,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           />
         )}
 
+        {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转） */}
+        {!authChecking && (e162Vip || e162Pass) && <ManageSubscriptionButton lang={currentLang} />}
         {!authChecking && !isUnlocked && showPaywall && (
           <div ref={paywallRef}>
             <WealthPaywall

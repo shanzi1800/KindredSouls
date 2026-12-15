@@ -67,7 +67,8 @@ export const E169_TIER_ORDER = Object.freeze(['single_report', 'resonance_bundle
 
 /** 四档时间跨度 / 边界（真源：E162_SKUS mode/interval ＋ 权益行；不含价格） */
 export const E169_TIER_SPAN = Object.freeze({
-  single_report: Object.freeze({ zh: '一次付费，永久重温；只覆盖购买时的那一对双人 × 那一个场景', en: 'one payment, yours to revisit forever; covers only the pair × scene purchased', fr: 'un seul paiement, à relire toujours ; ne couvre que le duo × la dimension achetés', es: 'un solo pago, tuyo para siempre; cubre solo la pareja × dimensión compradas', th: 'จ่ายครั้งเดียว อ่านซ้ำได้ตลอดไป ครอบคลุมเฉพาะคู่ × มิติที่ซื้อ', vi: 'trả một lần, xem lại mãi mãi; chỉ gói cặp × chiều đã mua' }),
+  // 🛠️ E170.8（主公军令 2026-12-15 · C1）：单场景分两域——姻缘侧＝那一对双人 × 那一场景；财富侧＝本人先天财富盘（单人，无双人）
+  single_report: Object.freeze({ zh: '一次付费，永久重温；姻缘侧只覆盖购买时的那一对双人 × 那一个场景，财富侧只覆盖购买时的本人先天财富盘', en: 'one payment, yours to revisit forever; on the resonance side it covers only the pair × scene purchased, on the wealth side only your own innate wealth chart purchased', fr: 'un seul paiement, à relire toujours ; côté résonance, ne couvre que le duo × la dimension achetés ; côté richesse, uniquement votre propre thème de richesse innée acheté', es: 'un solo pago, tuyo para siempre; en resonancia cubre solo la pareja × dimensión compradas; en riqueza, únicamente tu propia carta de riqueza innata comprada', th: 'จ่ายครั้งเดียว อ่านซ้ำได้ตลอดไป ฝั่งความสัมพันธ์ครอบคลุมเฉพาะคู่ × มิติที่ซื้อ ฝั่งความมั่งคั่งครอบคลุมเฉพาะแผนมั่งคั่งโดยกำเนิดของตัวคุณเองที่ซื้อ', vi: 'trả một lần, xem lại mãi mãi; phía tình duyên chỉ gói cặp × chiều đã mua, phía tài lộc chỉ gói bản đồ tài lộc bẩm sinh của chính bạn đã mua' }),
   resonance_bundle_3: Object.freeze({ zh: '一次付费，永久重温；同一对双人 × 三个场景', en: 'one payment, yours to revisit forever; the same pair across all 3 scenes', fr: 'un seul paiement, à relire toujours ; le même duo dans les 3 dimensions', es: 'un solo pago, tuyo para siempre; la misma pareja en las 3 dimensiones', th: 'จ่ายครั้งเดียว อ่านซ้ำได้ตลอดไป คู่เดียวกันครบ 3 มิติ', vi: 'trả một lần, xem lại mãi mãi; cùng một cặp ở cả 3 chiều' }),
   kindred_pass_monthly: Object.freeze({ zh: '按月续订、有效期内生效，随时可取消', en: 'renews monthly, active while subscribed, cancel anytime', fr: 'renouvellement mensuel, actif tant que l’abonnement court, annulable à tout moment', es: 'renueva cada mes, activo mientras dure la suscripción, cancelable cuando quieras', th: 'ต่ออายุรายเดือน ใช้ได้ตราบที่ยังเป็นสมาชิก ยกเลิกได้ทุกเมื่อ', vi: 'gia hạn theo tháng, có hiệu lực khi còn thành viên, hủy bất cứ lúc nào' }),
   kindred_vip_annual: Object.freeze({ zh: '按年订阅、全年在有效期内生效；含月度通行证全部权益', en: 'a yearly subscription, active for the full year; includes everything in the monthly pass', fr: 'un abonnement annuel, actif toute l’année ; inclut tout le pass mensuel', es: 'una suscripción anual, activa todo el año; incluye todo el pase mensual', th: 'สมาชิกรายปี ใช้ได้ตลอดทั้งปี รวมสิทธิ์ทุกอย่างของสมาชิกรายเดือน', vi: 'thành viên theo năm, có hiệu lực cả năm; gồm mọi quyền lợi của thẻ tháng' }),
@@ -92,7 +93,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- 主人问到才答：像老友帮着把几档的定位、时间跨度和边界捋清楚，顺势认领，不推销、不催促下单。',
     '- 口径只认下列真源（与首页付费墙一致），严禁添油加醋承诺未列出的权益；拿不准就坦白说不确定，并请主人到首页付费墙核对。',
     '- 克制数字：不主动重复任何价格金额；主人直接问价时，只说「以首页付费墙展示的价格为准」，对话里不报数字、不报折扣。',
-    '- 一次性档与订阅档分清楚：一次性档买的是「那一对 × 那一场景」，订阅档在有效期内生效、到期即止。',
+    '- 一次性档与订阅档分清楚：一次性档买的是「那一对 × 那一场景」（姻缘侧）或「本人的先天财富盘」（财富侧），订阅档在有效期内生效、到期即止。',
     '- 保持灵宠伴侣声纹，用此刻的语种自然说；答完即停，严禁任何客服式尾缀（如「还有什么可以帮您」）。',
   ],
   en: [
@@ -100,7 +101,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- Answer only when asked: like an old friend helping sort out what each tier is for, how long it lasts and where it stops. Claim it naturally; never upsell or push.',
     '- The only source of truth is the tier list below (identical to the home paywall). Never promise perks that are not listed; if unsure, say so honestly and point the host to the home paywall to check.',
     '- Restraint with numbers: never volunteer prices. If asked directly, say only that the price shown on the home paywall is the reference — no amounts, no discounts in chat.',
-    '- Separate one-time tiers from subscriptions: a one-time tier buys that one pair × scene; a subscription is active only while it is valid.',
+    '- Separate one-time tiers from subscriptions: a one-time tier buys that one pair × scene (resonance side) or your own innate wealth chart (wealth side); a subscription is active only while it is valid.',
     '- Keep the familiar\'s companion voice in the current language and stop when the answer is done. NEVER end with customer-service tails.',
   ],
   fr: [
@@ -108,7 +109,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- Répondre uniquement sur demande : comme une amie de longue date qui aide à y voir clair sur la place de chaque offre, sa durée et ses limites. Pas de ventes forcées.',
     '- La seule source de vérité est la liste ci-dessous (identique au mur de paiement d’accueil). Ne jamais promettre un avantage non listé ; en cas de doute, le dire honnêtement et renvoyer vers le mur de paiement.',
     '- Discrétion sur les chiffres : ne jamais donner un prix de sa propre initiative. Si la question est directe, répondre seulement que le prix affiché sur le mur de paiement fait référence — aucun montant, aucune remise ici.',
-    '- Distinguer les offres à paiement unique des abonnements : un paiement unique couvre un duo × une dimension ; un abonnement n’est actif que pendant sa validité.',
+    '- Distinguer les offres à paiement unique des abonnements : un paiement unique couvre un duo × une dimension (côté résonance) ou votre propre thème de richesse innée (côté richesse) ; un abonnement n’est actif que pendant sa validité.',
     '- Garder la voix compagne de l’esprit familier, dans la langue en cours, et s’arrêter une fois la réponse donnée. JAMAIS de formule de service client en fin de message.',
   ],
   es: [
@@ -116,7 +117,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- Responder solo cuando se pregunta: como una amiga de toda la vida que ayuda a aclarar para qué sirve cada plan, cuánto dura y dónde termina. Sin vender ni presionar.',
     '- La única fuente de verdad es la lista de abajo (idéntica al muro de pago de inicio). Nunca prometer ventajas que no figuren; ante la duda, decirlo con honestidad y remitir al muro de pago.',
     '- Mesura con las cifras: nunca ofrecer precios por iniciativa propia. Si preguntan directamente, decir solo que el precio del muro de pago es la referencia — sin importes ni descuentos aquí.',
-    '- Distinguir planes de pago único de suscripciones: un pago único cubre esa pareja × dimensión; una suscripción solo está activa mientras sea válida.',
+    '- Distinguir planes de pago único de suscripciones: un pago único cubre esa pareja × dimensión (lado de resonancia) o tu propia carta de riqueza innata (lado de riqueza); una suscripción solo está activa mientras sea válida.',
     '- Mantener la voz compañera del espíritu, en el idioma actual, y terminar al acabar la respuesta. JAMÁS cerrar con fórmulas de atención al cliente.',
   ],
   th: [
@@ -124,7 +125,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- ตอบเมื่อถูกถามเท่านั้น: เหมือนเพื่อนสนิทช่วยเรียบเรียงว่าแต่ละแพ็กเกจเหมาะกับอะไร ใช้ได้นานแค่ไหน และสิ้นสุดเมื่อไร ไม่ขายของ ไม่กดดัน',
     '- ใช้ข้อมูลจากรายการด้านล่างเท่านั้น (ตรงกับหน้าชำระเงินหลัก) ห้ามรับปากสิทธิ์ที่ไม่มีในรายการ หากไม่แน่ใจให้พูดตรงๆ และชวนไปตรวจสอบที่หน้าชำระเงิน',
     '- ไม่กล่าวถึงราคาเอง ถ้าถูกถามตรงๆ ให้บอกเพียงว่าให้ดูราคาที่หน้าชำระเงินเป็นหลัก ไม่บอกตัวเลขหรือส่วนลดในบทสนทนา',
-    '- แยกให้ชัดระหว่างแพ็กเกจจ่ายครั้งเดียวกับสมาชิกรายเดือน/รายปี: จ่ายครั้งเดียวได้เฉพาะคู่ × มิตินั้น ส่วนสมาชิกใช้ได้เฉพาะช่วงที่ยังมีผล',
+    '- แยกให้ชัดระหว่างแพ็กเกจจ่ายครั้งเดียวกับสมาชิกรายเดือน/รายปี: จ่ายครั้งเดียวได้เฉพาะคู่ × มิตินั้น (ฝั่งความสัมพันธ์) หรือแผนมั่งคั่งโดยกำเนิดของตัวคุณเอง (ฝั่งความมั่งคั่ง) ส่วนสมาชิกใช้ได้เฉพาะช่วงที่ยังมีผล',
     '- รักษาน้ำเสียงคู่หูดาวในภาษาที่ใช้อยู่ ตอบจบแล้วหยุด ห้ามปิดท้ายด้วยสำนวนพนักงานบริการลูกค้าเด็ดขาด',
   ],
   vi: [
@@ -132,7 +133,7 @@ const ENTITLEMENT_RULES = Object.freeze({
     '- Chỉ trả lời khi được hỏi: như một người bạn lâu năm giúp lý rõ mỗi gói dùng cho việc gì, kéo dài bao lâu và dừng ở đâu. Không bán hàng, không ép.',
     '- Nguồn chân lý duy nhất là danh sách dưới đây (giống hệt bảng giá ở trang chủ). Tuyệt đối không hứa quyền lợi ngoài danh sách; không chắc thì nói thẳng và mời chủ nhân kiểm tra ở bảng giá.',
     '- Tiết chế con số: không tự nêu giá. Nếu được hỏi trực tiếp, chỉ nói rằng giá hiển thị ở bảng giá trang chủ là chuẩn — không nêu số tiền hay giảm giá trong trò chuyện.',
-    '- Phân biệt gói trả một lần với gói thành viên: gói trả một lần chỉ cho cặp × chiều đã mua; gói thành viên chỉ có hiệu lực khi còn hạn.',
+    '- Phân biệt gói trả một lần với gói thành viên: gói trả một lần chỉ cho cặp × chiều đã mua (phía tình duyên) hoặc bản đồ tài lộc bẩm sinh của chính bạn (phía tài lộc); gói thành viên chỉ có hiệu lực khi còn hạn.',
     '- Giữ giọng linh thú đồng hành bằng ngôn ngữ đang dùng, dừng khi trả lời xong. TUYỆT ĐỐI không kết thúc bằng câu khách sáo dịch vụ.',
   ],
 });
@@ -221,14 +222,25 @@ export function e169ChatPerks(sku, lang) {
   return e169TierPerks(sku, lang).map((s) => rules.reduce((acc, [re, to]) => acc.replace(re, to), s));
 }
 
-/** 权益答疑块（六语；块内零价格数字；权益行经 E170.1 口语化重述；末行＝机械客服尾缀黑名单） */
+/** 🛠️ E170.8（主公军令 2026-12-15 · C2）：财富域专项口径（六语；零价格数字）——原权益块四档全按姻缘描述，财富域漏讲 */
+export const E169_WEALTH_LINES = Object.freeze({
+  single_report: Object.freeze({ zh: '财富侧另有「财富单场景」：个人先天财富深度报告 ＋ 首日塔罗 1 次 ＋ 灵宠倾谈 10 轮，一次付费永久重温；与姻缘单场景各自独立计数、互不占用', en: 'On the wealth side there is a separate single-scene reading: your personal innate wealth deep report + first-day tarot ×1 + 10 familiar-chat turns, one payment and yours to revisit forever; it counts separately from the resonance single scene', fr: 'Côté richesse, il existe une lecture unique distincte : votre rapport approfondi de richesse innée personnelle + tarot du premier jour ×1 + 10 échanges avec votre familier, un seul paiement à relire toujours ; compté séparément de la lecture unique en résonance', es: 'En el lado de la riqueza existe una lectura única independiente: tu informe profundo de riqueza innata personal + tarot del primer día ×1 + 10 conversaciones con tu espíritu, un solo pago y tuyo para siempre; se cuenta aparte de la lectura única de resonancia', th: 'ฝั่งความมั่งคั่งมีรายงานเดี่ยวแยกต่างหาก: รายงานเจาะลึกมั่งคั่งโดยกำเนิดส่วนตัวของคุณ + ไพ่ทาโรต์วันแรก 1 ครั้ง + สนทนากับคู่หูดาว 10 รอบ จ่ายครั้งเดียวอ่านซ้ำได้ตลอดไป นับแยกจากรายงานเดี่ยวฝั่งความสัมพันธ์', vi: 'Phía tài lộc có một gói đọc đơn lẻ riêng: báo cáo chuyên sâu tài lộc bẩm sinh cá nhân + Tarot ngày đầu ×1 + 10 lượt trò chuyện cùng linh thú, trả một lần và xem lại mãi mãi; tính riêng, không dùng chung với gói đơn lẻ phía tình duyên' }),
+  resonance_bundle_3: Object.freeze({ zh: '三场景包只属于姻缘侧；财富侧没有三场景包，财富单场景需单独开启', en: 'The 3-scene bundle belongs to the resonance side only; there is no wealth bundle, the wealth single scene is opened on its own', fr: 'Le pack 3 dimensions appartient uniquement au côté résonance ; il n’y a pas de pack richesse, la lecture unique richesse s’ouvre à part', es: 'El pack de 3 dimensiones pertenece solo al lado de resonancia; no hay pack de riqueza, la lectura única de riqueza se abre por separado', th: 'แพ็ก 3 มิติมีเฉพาะฝั่งความสัมพันธ์ ฝั่งความมั่งคั่งไม่มีแพ็ก 3 มิติ ต้องเปิดรายงานเดี่ยวด้านความมั่งคั่งแยกต่างหาก', vi: 'Gói 3 chiều chỉ thuộc phía tình duyên; phía tài lộc không có gói 3 chiều, gói đọc đơn lẻ tài lộc cần mở riêng' }),
+  kindred_pass_monthly: Object.freeze({ zh: '财富侧：有效期内含财富深度报告与财富月报；财富年度报告不在本档内', en: 'Wealth side: while active it includes the wealth deep report and the wealth monthly report; the wealth annual report is not part of this tier', fr: 'Côté richesse : pendant la validité, inclut le rapport richesse approfondi et le rapport richesse mensuel ; le bilan annuel richesse n’est pas inclus dans cette offre', es: 'Lado de riqueza: mientras esté activo incluye el informe de riqueza profundo y el informe mensual de riqueza; el informe anual de riqueza no forma parte de este plan', th: 'ฝั่งความมั่งคั่ง: ตราบที่ยังเป็นสมาชิก รวมรายงานความมั่งคั่งเชิงลึกและรายงานรายเดือน ไม่รวมรายงานประจำปีความมั่งคั่ง', vi: 'Phía tài lộc: trong thời hạn bao gồm báo cáo tài lộc chuyên sâu và báo cáo tháng tài lộc; báo cáo năm tài lộc không thuộc gói này' }),
+  kindred_vip_annual: Object.freeze({ zh: '财富侧：有效期内含财富深度报告、财富月报，以及一份财富年度报告（按财年整理）', en: 'Wealth side: while active it includes the wealth deep report, the wealth monthly report, and one wealth annual report (organised by fiscal year)', fr: 'Côté richesse : pendant la validité, inclut le rapport richesse approfondi, le rapport richesse mensuel et un bilan annuel richesse (organisé par exercice fiscal)', es: 'Lado de riqueza: mientras esté activo incluye el informe de riqueza profundo, el informe mensual de riqueza y un informe anual de riqueza (ordenado por ejercicio fiscal)', th: 'ฝั่งความมั่งคั่ง: ตราบที่ยังเป็นสมาชิก รวมรายงานความมั่งคั่งเชิงลึก รายงานรายเดือน และรายงานประจำปีความมั่งคั่ง 1 ฉบับ (เรียงตามปีงบประมาณ)', vi: 'Phía tài lộc: trong thời hạn bao gồm báo cáo tài lộc chuyên sâu, báo cáo tháng tài lộc và một báo cáo năm tài lộc (sắp theo năm tài chính)' }),
+});
+
+/** 权益答疑块（六语；块内零价格数字；权益行经 E170.1 口语化重述；末行＝机械客服尾缀黑名单；🛠️ E170.8：每档补一行财富侧口径） */
 export function e169BuildEntitlementBlock(lang) {
   const l = _l(lang);
   const lines = [ENTITLEMENT_RULES[l]];
   const sep = (l === 'zh' || l === 'th') ? '；' : (l === 'vi' ? '; ' : ' · ');
+  const rules = E169_COLLOQUIAL[l] || [];
+  const colloquial = (str) => rules.reduce((acc, [re, to]) => acc.replace(re, to), str);
   for (const sku of E169_TIER_ORDER) {
     const perks = e169ChatPerks(sku, l);
     lines.push(`- ${E169_TIER_NAMES[sku][l]}（${E169_TIER_SPAN[sku][l]}）：${perks.join(sep)}`);
+    lines.push(`  · ${colloquial(E169_WEALTH_LINES[sku][l])}`); // 财富侧口径同样经口语化重述（零硬术语）
   }
   lines.push(`- 客服尾缀黑名单（出现即失败）：${E169_CS_TAILS[l].join(' / ')}。`);
   return lines.join('\n');
@@ -412,7 +424,7 @@ export function e169BuildDeepEmpathyBlock(lang, echoDays) {
 }
 
 export default {
-  E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
+  E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_WEALTH_LINES, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
   e169DetectIntents, e169TierPerks, e169ChatPerks, E169_COLLOQUIAL, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
   e169ReadEcho, e169CaptureEcho, e169EchoDecision, e169MarkEchoAsked, e169BuildEchoLine, e169BuildDeepEmpathyBlock,
 };

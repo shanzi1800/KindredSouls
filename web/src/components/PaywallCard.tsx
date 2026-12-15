@@ -27,12 +27,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 未来6个月关系走向',
         '💫 专属提升建议（3条）',
       ],
-      bonus: '🎁 今日限时加赠',
-      bonusDesc: '额外解锁【实时塔罗牌阵】',
+      bonus: '🎁 报告随附礼遇',
+      bonusDesc: '包含首日塔罗 1 次',
       bonusDetail: '看透TA此时此刻对你的真实想法',
       priceLabel: '单次',
       unlock: '立即解锁',
-      secure: '安全支付 · 即时生成 · 支持退款',
+      secure: '订阅随时可取消 · 未成稿全额保障',
     },
     en: {
       title: 'Unlock Your Soul Code',
@@ -43,12 +43,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 Next 6 Months Trajectory',
         '💫 3 Personalized Growth Tips',
       ],
-      bonus: '🎁 Limited Time Bonus',
-      bonusDesc: 'Unlock Real-Time Tarot Reading',
+      bonus: '🎁 Included with your report',
+      bonusDesc: 'Includes first-day tarot ×1',
       bonusDetail: 'See what they truly think about you now',
       priceLabel: 'one-time',
       unlock: 'Unlock Now',
-      secure: 'Secure Payment · Instant AI · Refundable',
+      secure: 'Cancel anytime · Delivery guaranteed',
     },
     es: {
       title: 'Desbloquea Tu Código Alma',
@@ -59,12 +59,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 Trayectoria de los Próximos 6 Meses',
         '💫 3 Consejos de Crecimiento Personalizados',
       ],
-      bonus: '🎁 Bonus por Tiempo Limitado',
-      bonusDesc: 'Desbloquea Lectura de Tarot en Tiempo Real',
+      bonus: '🎁 Incluido con tu informe',
+      bonusDesc: 'Incluye tarot del primer día ×1',
       bonusDetail: 'Descubre qué piensan realmente de ti ahora',
       priceLabel: 'una vez',
       unlock: 'Desbloquear Ahora',
-      secure: 'Pago · IA Instantánea · Reembolsable',
+      secure: 'Cancela cuando quieras · Entrega garantizada',
     },
     fr: {
       title: 'Débloquez Votre Code Âme',
@@ -75,12 +75,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 Trajectoire des 6 Prochains Mois',
         '💫 3 Conseils de Croissance Personnalisés',
       ],
-      bonus: '🎁 Bonus à Durée Limitée',
-      bonusDesc: 'Débloquez la Lecture de Tarot en Temps Réel',
+      bonus: '🎁 Inclus avec votre rapport',
+      bonusDesc: 'Inclut le tarot du premier jour ×1',
       bonusDetail: 'Découvrez ce qu\'ils pensent vraiment de vous maintenant',
       priceLabel: 'une fois',
       unlock: 'Débloquer Maintenant',
-      secure: 'Paiement Sécurisé · IA Instantanée · Remboursable',
+      secure: 'Annulable à tout moment · Livraison garantie',
     },
     th: {
       title: 'ปลดล็อกรหัสวิญญาณของคุณ',
@@ -91,12 +91,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 แนวทาง 6 เดือนข้างหน้า',
         '💫 3 คำแนะนำการเติบโตส่วนบุคคล',
       ],
-      bonus: '🎁 ของแถมจำกัดเวลา',
-      bonusDesc: 'ปลดล็อกการอ่านไพ่ทาโรต์แบบเรียลไทม์',
+      bonus: '🎁 สิทธิ์พิเศษที่มาพร้อมรายงาน',
+      bonusDesc: 'รวมไพ่ทาโรต์วันแรก 1 ครั้ง',
       bonusDetail: 'ดูสิ่งที่พวกเขาคิดเกี่ยวกับคุณตอนนี้',
       priceLabel: 'ครั้งเดียว',
       unlock: 'ปลดล็อกเลย',
-      secure: 'ชำระเงินปลอดภัย · AI ทันที · คืนเงินได้',
+      secure: 'ยกเลิกได้ทุกเมื่อ · รับประกันการส่งมอบรายงาน',
     },
     vi: {
       title: 'Mở khóa Mật mã Linh hồn',
@@ -107,12 +107,12 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         '🌟 Quỹ đạo 6 Tháng tới',
         '💫 3 Lời khuyên Phát triển Cá nhân hóa',
       ],
-      bonus: '🎁 Quà tặng Thời hạn',
-      bonusDesc: 'Mở khóa Góc nhìn Tarot Thời gian thực',
+      bonus: '🎁 Quà kèm báo cáo',
+      bonusDesc: 'Bao gồm Tarot ngày đầu ×1',
       bonusDetail: 'Xem họ thực sự nghĩ gì về bạn ngay bây giờ',
       priceLabel: 'lần dùng',
       unlock: 'Mở khóa ngay',
-      secure: 'Thanh toán An toàn · AI Tức thì · Hoàn tiền được',
+      secure: 'Hủy bất cứ lúc nào · Đảm bảo hoàn thành bản luận',
     },
   };
   const c = t[lang as keyof typeof t] || t.en;
@@ -212,7 +212,7 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         <div style={{ fontSize: '10px', color: '#D4AF37', fontWeight: 700, marginBottom: '2px', letterSpacing: '0.5px' }}>
           ✨ {c.bonus}
         </div>
-        <div style={{ fontSize: '12px', color: '#e0e0f0', fontWeight: 600, marginBottom: '1px' }}>
+        <div className="ks-e162-copy" style={{ fontSize: '12px', color: '#e0e0f0', fontWeight: 600, marginBottom: '1px', overflowWrap: 'anywhere' }}>
           {c.bonusDesc}
         </div>
         <div style={{ fontSize: '10px', color: '#8888aa', lineHeight: 1.5 }} data-testid="e158-tarot-bonus-detail">
@@ -238,6 +238,26 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
               boxShadow: '0 0 8px rgba(245,208,138,0.4)',
             }} />
             {item}
+          </div>
+        ))}
+        {/* 🛠️ E170.8（主公军令 2026-12-15 · E3）：$4.99 主卡权益行统一读取 e162Sku.mjs 真值表——
+            「首日塔罗 1 次」（上方随附礼遇块）＋「灵宠倾谈 10 轮」＋「一次付费 · 永久重温」，与财富 $4.99 主卡同源 */}
+        {e162Perks('single_report', lang).slice(2).map((item: string, i: number) => (
+          <div key={`e1708-${i}`} data-testid="e1708-single-perk" style={{
+            fontSize: '13px',
+            color: 'rgba(255,255,255,0.82)',
+            fontWeight: 500,
+            padding: '4px 0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}>
+            <span style={{
+              width: '6px', height: '6px', borderRadius: '50%',
+              background: '#F5D08A', flexShrink: 0,
+              boxShadow: '0 0 8px rgba(245,208,138,0.4)',
+            }} />
+            <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{item}</span>
           </div>
         ))}
       </div>
@@ -358,8 +378,9 @@ const PaywallCard = ({ lang, loading, onPurchase, activePlan = false, scene }: P
         letterSpacing: '0.3px',
         marginTop: '2px',
       }}>
+        {/* 🛠️ E170.8（A4）：信任标识与法务条款对齐——「订阅随时可取消 · 未成稿全额保障」（泰语受控换行） */}
         {c.secure.split(' · ').map((s: string, i: number) => (
-          <span key={i}>{s}</span>
+          <span key={i} className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{s}</span>
         ))}
       </div>
 

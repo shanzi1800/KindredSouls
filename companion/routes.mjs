@@ -5,8 +5,10 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createFamiliarRoutes(ctx) {
-  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
+  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
+/** 🛠️ E170.8：退役旧档对话账本日限（轮/日） */
+const E1708_LEGACY_CHAT_DAILY_CAP = 10;
 async function familiarChatHandler(req, res) {
   const body = req.body || {};
   // 🆕 E163-刀七：locale 第一顺位（前端实时右上角语种；严禁过期缓存/回退硬编码 zh）
@@ -128,8 +130,19 @@ async function familiarChatHandler(req, res) {
   let _e162Route = { tier: 'pro', model: 'pro', reason: 'NO_SKU' };
   if (_e162Sku && auth.userId) {
     // 🛠️ E170.6：账本键随档位——一次性档位走终身固定键（买断不跨月刷新），会员档走自然月键
-    const _e162Row = await e162LedgerStore().read(auth.userId, e162CycleKeys(_e162Sku, _e162Now).monthKey).catch(() => null);
+    // 🛠️ E170.8：一次性档位的对话轮次走独立对话键（once:single / once:bundle3），与报告触顶键分账
+    const _e162ChatKey = e162OnceChatKey(_e162Sku) || e162CycleKeys(_e162Sku, _e162Now).monthKey;
+    const _e162Row = await e162LedgerStore().read(auth.userId, _e162ChatKey).catch(() => null);
     _e162Route = e162ChatRoute({ tier: _e162Tier, singleSku: _e162SingleSku, monthRow: _e162Row, now: _e162Now });
+  }
+  // 🛠️ E170.8（主公军令 2026-12-15 · B4）：退役旧档（过渡期内仍有权益）⇒ 强制锁死快通道＋账本日限（严禁旗舰深思、不进在售账本）
+  const _e162Legacy = auth.legacyOnly === true && !!auth.userId;
+  if (_e162Legacy) {
+    _e162Route = { tier: 'lite', model: 'lite', reason: 'LEGACY_FAST_LANE' };
+    // 账本日限（独立键 legacy-chat:<UTC 日>，不进在售档账本；表缺席 fail-open 零破坏）
+    const _e162LgKey = 'legacy-chat:' + _e162Now.toISOString().slice(0, 10);
+    const _e162LgRow = await e162LedgerStore().read(auth.userId, _e162LgKey).catch(() => null);
+    if (Number((_e162LgRow && _e162LgRow.chat_lite_turns_used) || 0) >= E1708_LEGACY_CHAT_DAILY_CAP) _e162Route = { tier: 'cap', model: null, reason: 'LEGACY_DAILY_CAP' };
   }
   const _e162ProModel = String(process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen').trim();
   // 🛠️ E170.6（主公军令 2026-12-15）：轻量档缺省模型纠偏——未配 LITE_CHAT_MODEL 时回落快通道 gemini-3.5-flash（关思考），
@@ -1268,6 +1281,11 @@ async function familiarChatHandler(req, res) {
     if (_e162Sku && auth.userId && _e162Route.model && text) {
       const _e162C = await e162QuotaGuard({ userId: auth.userId, sku: _e162Sku, bucket: _e162Route.model === 'lite' ? 'chat_lite' : 'chat_pro', now: _e162Now, hitCache: false });
       if (!_e162C.ok) console.log('[E162] chat ledger commit skipped: ' + _e162C.reason);
+    }
+    // 🛠️ E170.8（B4）：退役旧档对话 ⇒ 独立账本键计入日限（成稿后原子扣减；表缺席 fail-open）
+    if (_e162Legacy && auth.userId && text) {
+      const _e162LC = await e162QuotaGuard({ userId: auth.userId, sku: 'kindred_pass_monthly', bucket: 'chat_lite', now: _e162Now, hitCache: false, scope: { key: 'legacy-chat:' + _e162Now.toISOString().slice(0, 10), limit: E1708_LEGACY_CHAT_DAILY_CAP } }).catch(() => null);
+      if (_e162LC && !_e162LC.ok) console.log('[E170.8] legacy chat ledger commit skipped: ' + _e162LC.reason);
     }
     finished = true;
     // 🆕 E170.1：对话完成日志——耗时与成本观测（model / thinkingLevel / ttftMs 服务端首字毫秒 / thoughtTokens / outputTokens；

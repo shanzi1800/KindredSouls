@@ -196,12 +196,19 @@ async function resolveFamiliarChatAuth(req, body) {
     const _e162ChatEnt = e162TierOf(plans, now) !== 'free'
       || plans.compatibility_once === true || plans.wealth_once === true
       || plans.resonance_bundle_3 === true || (Array.isArray(plans.resonance_bundle_pairs) && plans.resonance_bundle_pairs.length > 0);
+    // 🛠️ E170.8（主公军令 2026-12-15 · B4 退役档对话封口）：在售权益之外的旧档（$2.99 月报 / $29.99 年报 /
+    //   旧全通年卡 all_pass_yearly / 旧全通月订 all_pass_monthly / 旧双引擎月卡 star_monthly_vip）⇒ 仍可对话，但标记 legacyOnly：
+    //   路由层强制锁死快通道（gemini-3.5-flash 关思考）＋ 纳入日限管控，严禁再进旗舰深思通道。
+    //   🔴 已过期 / 无任何有效权益 ⇒ entitled=false ⇒ 403 E1635_PAID_REQUIRED（下方既有判死不变）。
+    const _e1708Legacy = !_e162ChatEnt && !!(
+      plans.wealth_monthly_report === true || plans.wealth_yearly_report === true || apValid || apmValid || vipOk
+    );
     const entitled = _e162ChatEnt || plans.wealth_once === true
       || plans.wealth_monthly_report === true
       || plans.wealth_yearly_report === true
       || apValid || apmValid || vipOk;
     if (!entitled) return { ok: false, httpStatus: 403, reason: 'NO_ENTITLEMENT', userId, plans, userBirthDate };   // 🔴 后继化（E163.5 刀一）：402→403 付费硬门禁
-    return { ok: true, method: 'paid_plans', userId, plans, userBirthDate };
+    return { ok: true, method: 'paid_plans', userId, plans, userBirthDate, legacyOnly: _e1708Legacy };
   } catch (e) {
     console.warn('[E66] familiar/chat auth error:', e && e.message);
     return { ok: false, httpStatus: 402, reason: 'CHECK_ERROR' };

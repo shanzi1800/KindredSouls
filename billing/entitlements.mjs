@@ -14,6 +14,8 @@ export function createEntitlements(deps) {
     E162_BUCKETS,
     e162MonthKey,
     e162YearKey,
+    e162CycleKeys,
+    e162ResetOnceLedger,
     e162QuotaCheck,
     createSupabaseLedgerStore,
     createMemoryLedgerStore,
@@ -855,19 +857,26 @@ function compatGuardBody(code, extra) {
   return Object.assign({ success: false, error: COMPAT_GUARD_MSG[code] || code, code }, extra || {});
 }
 // 🛡️ E162-刀三：财富线「预检 → 生成 → 成稿落库后原子扣减」（零误扣：失败自然不扣；并发由原子函数兜底）
-async function e162Precheck(userId, sku, bucket, now) {
+// 🛠️ E170.8（主公军令 2026-12-15 · B5）：预检账本键与扣减键严格对齐——一次性档位按业务域读终身键
+//   （姻缘 once:compat / 财富 once:wealth / 三场景包 once:bundle3），严禁再读自然月行（旧病根：预检永不拦截 ⇒ 无限白嫖）。
+async function e162Precheck(userId, sku, bucket, now, domain) {
   const store = e162LedgerStore();
   const M = E162_QUOTA_MATRIX[sku];
   const B = E162_BUCKETS[bucket];
   if (!M || !B) return { ok: true, reason: 'NA' };
-  const monthRow = await store.read(userId, e162MonthKey(now)).catch(() => null);
-  const yearRow = B.yearLimit ? await store.read(userId, e162YearKey(now)).catch(() => null) : null;
+  const ck = e162CycleKeys(sku, now, null, domain);
+  const monthRow = await store.read(userId, ck.monthKey).catch(() => null);
+  const yearRow = (ck.yearKey && B.yearLimit) ? await store.read(userId, ck.yearKey).catch(() => null) : null;
   const out = e162QuotaCheck({ sku, bucket, monthRow, yearRow, now });
   if (out.reason === 'NOT_GRANTED') return Object.assign({ ok: false, softCapKey: 'quota_report_soft_cap' }, out);
   return out;
 }
-async function e162Commit(userId, sku, bucket, now) {
-  return e162QuotaGuard({ userId, sku, bucket, now, hitCache: false });
+async function e162Commit(userId, sku, bucket, now, domain) {
+  return e162QuotaGuard({ userId, sku, bucket, now, hitCache: false, domain });
+}
+/** 🛠️ E170.8：一次性商品新单付讫 ⇒ 复购自动解锁（覆盖 Stripe Webhook 入账与沙盒付讫授予两条路径；失败不回滚权益） */
+async function e162ResetOnceOnGrant(userId, sku, domain) {
+  return e162ResetOnceLedger(e162LedgerStore(), { userId, sku, domain });
 }
 // @billing-seg-end g3.1
 // @billing-seg g4.1
@@ -892,7 +901,8 @@ async function e162OnceQuotaGuard(req, { scene, comboSig }) {
       if (!isSandboxPaymentMode(process.env)) return { ok: false, hard: true, code: 'ENTITLEMENT_REQUIRED' };
       return { ok: true, reason: 'SANDBOX_PATH' };
     }
-    return await e162QuotaGuard({ userId, sku: acc.method, bucket: 'deep', now: new Date(), hitCache: false });
+    // 🛠️ E170.8：姻缘域一次性档位走独立终身键 once:compat（与财富 $4.99 的 once:wealth 互不抢占）
+    return await e162QuotaGuard({ userId, sku: acc.method, bucket: 'deep', now: new Date(), hitCache: false, domain: 'compat' });
   } catch (e) {
     return { ok: true, reason: 'CHECK_ERROR_FAIL_OPEN' };
   }
@@ -1140,6 +1150,7 @@ async function meHandler(req, res) {
     compatGuardBody,
     e162Precheck,
     e162Commit,
+    e162ResetOnceOnGrant,
     e162OnceQuotaGuard,
     resolveReportEntitlement,
     _sandboxResolveUser,

@@ -25,6 +25,7 @@ export function createWebhook(deps) {
     compatSceneOf,
     e162LedgerStore,
     e162Rpc,
+    e162ResetOnceOnGrant,
     normalizeCompatComboSig,
     normalizePlanId,
     normalizeWealthChartSig,
@@ -290,6 +291,20 @@ async function webhookHandler(req, res) {
       }
       console.log('[webhook] ✅ INSERT 落库成功 user:', String(userId).slice(0, 8), 'plan:', plan, 'rows:', _insRows.length);
     }
+
+    // 🛠️ E170.8（主公军令 2026-12-15 · F1 复购自动解锁）：一次性商品（single_report 及收银台旧别名 compatibility_once /
+    //    wealth_once、resonance_bundle_3）付讫并授予权益后，按键清零对应终身账本行（once:compat / once:wealth / once:bundle3
+    //    ＋ 单场景对话键），同一账号复购第二单立即获得完整全新额度。沙盒付讫同走本处理器 ⇒ 两路同覆盖。
+    //    🔴 清零失败绝不回滚权益（权益已落库为真源），仅告警。
+    try {
+      const _e1708Once = plan === 'resonance_bundle_3' ? 'resonance_bundle_3'
+        : (plan === 'single_report' || plan === 'compatibility_once' || plan === 'wealth_once') ? 'single_report' : null;
+      if (_e1708Once) {
+        const _e1708Domain = (plan === 'wealth_once' || (plan === 'single_report' && _e131ChartSig && !_e148ComboSig)) ? 'wealth' : 'compat';
+        const _e1708R = await e162ResetOnceOnGrant(userId, _e1708Once, _e1708Domain);
+        console.log('[E170.8] once ledger reset user=' + String(userId).slice(0, 8) + ' sku=' + _e1708Once + ' domain=' + _e1708Domain + ' ok=' + (_e1708R && _e1708R.ok !== false));
+      }
+    } catch (_e1708e) { console.warn('[E170.8] 一次性账本清零异常（权益已落库，忽略）:', _e1708e && _e1708e.message); }
 
     // 🔒 E163.5 刀一（主公军令 2026-12-05）：首次付费 ⇒ 账号语种永久落锁（Write-Once，权益落库成功后才执行；
     //    锁存储不可用/缺 locale ⇒ fail-open 绝不回滚权益；后续复购/续费/升档永不覆盖已存在的 locked_locale）

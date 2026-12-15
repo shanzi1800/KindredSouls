@@ -189,14 +189,14 @@ test('E162-3 刀三 · 配额原子扣减 × 零误扣 × 硬限额矩阵 × SQL
   // 缓存命中 ⇒ 0 扣
   const hit = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now, hitCache: true });
   assert.equal(hit.deducted, 0); assert.equal(hit.reason, 'CACHE_HIT_ZERO_DEDUCT');
-  assert.equal((await store.read('u1', 'once:single')), null, '命中缓存不落账（E170.6：一次性档走终身固定键）');
+  assert.equal((await store.read('u1', 'once:compat')), null, '命中缓存不落账（E170.6：一次性档走终身固定键）');
   // 匿名 ⇒ 放行
   assert.equal((await Q.e162QuotaGate(store, { userId: '', sku: 'single_report', bucket: 'deep', now })).reason, 'ANONYMOUS');
   // 真实生成 ⇒ 扣 1；失败 ⇒ release 回滚
   const g = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now });
-  assert.equal(g.deducted, 1); assert.equal((await store.read('u1', 'once:single')).deep_reports_used, 1);
+  assert.equal(g.deducted, 1); assert.equal((await store.read('u1', 'once:compat')).deep_reports_used, 1);
   await g.release(); await g.release();
-  assert.equal((await store.read('u1', 'once:single')).deep_reports_used, 0, '回滚幂等');
+  assert.equal((await store.read('u1', 'once:compat')).deep_reports_used, 0, '回滚幂等');
   // 单次档深报 1 次买断硬顶（🛠️ E170.6：固定账本键，不跨月刷新）
   const a = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now });
   assert.equal(a.ok, true);
@@ -438,7 +438,8 @@ test('E162-8 刀八 · Stripe 验签/幂等/四事件闭环 × 四 Price env × 
   assert.ok(SERVER.includes('stripe.webhooks.constructEvent'), 'webhook 验签常驻');
   // 字典 12 键 × 6 语逐字（非空；泰语零拉丁残留）
   // 🔁 后继化 E170.6：新增对话触顶三态话术 chat_cap_daily / chat_cap_monthly / chat_cap_once_exhausted ⇒ 15 键
-  assert.equal(I.E162_I18N_KEYS.length, 15);
+  // 🔁 后继化 E170.8：新增一次性档触顶专属话术 quota_once_exhausted ⇒ 16 键
+  assert.equal(I.E162_I18N_KEYS.length, 16);
   for (const k of I.E162_I18N_KEYS) for (const l of LANGS) {
     const v = I.E162_I18N[k][l];
     assert.ok(typeof v === 'string' && v.trim().length > 0, `${k}/${l} 空`);

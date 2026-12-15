@@ -5,6 +5,20 @@
 //    · 搬入代码保持原缩进、逐字未改（仅路由处理器由匿名注册改为具名 `async function xxxHandler(req, res)`）。
 //    · `// @billing-seg` / `// @billing-handler` 标记仅供测试拼合视图按原位回填（见 test/tools/billing_src.mjs）。
 // ════════════════════════════════════════════════════════════════════
+// @billing-seg g6.2
+/** 🛠️ E170.8（主公军令 2026-12-15 · A2）：Stripe 官方订阅管理门户——纯决策核（零网络；handler 与单测共用）
+ *  返回 { status, body }：有效订阅＋真实 Customer ID＋非沙盒 ⇒ { action: 'portal' }；否则结构化温和提示，严禁抛 500。 */
+function e1708PortalDecision({ sandbox, tier, customerId, hasSecret }) {
+  if (tier !== 'pass_monthly' && tier !== 'vip_annual') {
+    return { action: 'deny', status: 409, body: { error: 'No active subscription', code: 'NO_ACTIVE_SUBSCRIPTION', sandbox: !!sandbox, url: null } };
+  }
+  if (sandbox || !hasSecret || !customerId) {
+    return { action: 'sandbox', status: 200, body: { sandbox: true, url: null, code: sandbox ? 'SANDBOX_MODE' : (!hasSecret ? 'STRIPE_NOT_CONFIGURED' : 'NO_CUSTOMER_ID') } };
+  }
+  return { action: 'portal', status: 200 };
+}
+// @billing-seg-end g6.2
+
 export function createCheckout(deps) {
   const {
     SANDBOX_DISABLED_STATUS,
@@ -16,6 +30,7 @@ export function createCheckout(deps) {
     buildSandboxSession,
     E162_RETIRED_PLANS,
     E162_SKU_IDS,
+    e162TierOf,
     safeFetch,
     PORT,
     // ↓ 同目录上游模块导出的句柄（index.mjs 装配时并入 deps）
@@ -494,8 +509,49 @@ async function sandboxTesterStatusHandler(req, res) {
   return res.json({ sandbox: true, tester: isSandboxTesterEmail(who.email) });
 }
 // @billing-handler-end g6.1
+/** POST /api/billing/portal —— 已订阅用户生成 Stripe Billing Portal 会话；需登录态；沙盒 / 无 Customer ID 优雅返回（绝不 500） */
+// @billing-handler g6.3
+async function billingPortalHandler(req, res) {
+  try {
+    const who = await _sandboxResolveUser(req);
+    if (who.error === 401) return res.status(401).json({ error: who.message, code: 'AUTH_REQUIRED' });
+    if (who.error) return res.status(who.error).json({ error: who.message });
+    const SB_URL = process.env.SUPABASE_URL;
+    const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+    let profile = null;
+    if (SB_URL && SB_KEY) {
+      const r = await safeFetch(`${SB_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(who.userId)}&select=paid_plans,stripe_customer_id&limit=1`,
+        { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
+      const rows = r && r.ok ? await r.json() : [];
+      profile = (Array.isArray(rows) && rows[0]) || null;
+    }
+    const plans = (profile && profile.paid_plans) || {};
+    const tier = e162TierOf(plans, new Date());
+    const customerId = profile && typeof profile.stripe_customer_id === 'string' ? profile.stripe_customer_id : '';
+    const d = e1708PortalDecision({
+      sandbox: isSandboxPaymentMode(process.env), tier, customerId,
+      hasSecret: !!process.env.STRIPE_SECRET_KEY,
+    });
+    if (d.action !== 'portal') return res.status(d.status).json(d.body);
+    // Stripe 客户端工厂可注入（单测全 Mock 零外网；生产缺省走真实 stripe 模块）
+    const factory = deps.e1708PortalSessionFactory || (async (secret) => import('stripe').then(m => new m.default(secret))); // 单测注入；生产缺省真实 stripe
+    const stripe = await factory(process.env.STRIPE_SECRET_KEY);
+    const origin = req.headers.origin || 'https://kindredsouls.online';
+    const session = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: `${origin}/?billing=portal-return`,
+    });
+    if (!session || !session.url) return res.status(502).json({ error: 'Portal unavailable', code: 'PORTAL_UNAVAILABLE', url: null });
+    return res.json({ url: session.url, sandbox: false });
+  } catch (e) {
+    console.error('[E170.8] billing portal failed:', e && e.message);
+    return res.status(502).json({ error: 'Portal unavailable', code: 'PORTAL_UNAVAILABLE', url: null });
+  }
+}
+// @billing-handler-end g6.3
   const api = {
     STRIPE_PRICE_MAP,
+    e1708PortalDecision,
     e162IsRetiredPlan,
     e162LivePriceUnconfigured,
     DEFAULT_SANDBOX_TESTER_EMAILS,
@@ -512,6 +568,7 @@ async function sandboxTesterStatusHandler(req, res) {
     sandboxRedeemHandler,
     createCheckoutHandler,
     sandboxTesterStatusHandler,
+    billingPortalHandler,
   };
   Object.defineProperty(api, 'attachLate', { value: attachLate, enumerable: false });
   return api;

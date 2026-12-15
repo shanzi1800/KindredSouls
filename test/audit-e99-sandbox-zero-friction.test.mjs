@@ -277,7 +277,8 @@ test('E163.7-21 刀二 · /api/sandbox/redeem 与 /api/create-checkout 匿名 �
       }
     }
     // 静态口径：三端点 AUTH_REQUIRED 标注恰 5 处（complete 1 / redeem 1 / create-checkout 3）——防回归漂移
-    assert.strictEqual(count(SERVER, "code: 'AUTH_REQUIRED'"), 5, 'AUTH_REQUIRED 错误码须恰 5 处');
+    // 🔴 后继化（E170.8 入编 2026-12-15）：新增 POST /api/billing/portal（订阅管理门户）匿名 ⇒ 401 AUTH_REQUIRED ⇒ 5 → 6
+    assert.strictEqual(count(SERVER, "code: 'AUTH_REQUIRED'"), 6, 'AUTH_REQUIRED 错误码须恰 6 处（含 E170.8 订阅门户）');
   } finally {
     process.env.SUPABASE_URL = saved.SUPABASE_URL; process.env.SUPABASE_SERVICE_KEY = saved.SUPABASE_SERVICE_KEY;
   }

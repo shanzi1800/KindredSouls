@@ -15,7 +15,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  E162_QUOTA_MATRIX, e162QuotaGate, e162ChatRoute, e162CycleKeys, e162CompatAnnualScope, createMemoryLedgerStore,
+  E162_QUOTA_MATRIX, e162QuotaGate, e162ChatRoute, e162CycleKeys, e162CompatAnnualScope, e162OnceChatKey, createMemoryLedgerStore,
 } from '../lib/commercial/e162Quota.mjs';
 import { E162_I18N_KEYS, E162_I18N_LOCALES, e162T } from '../lib/i18n/e162I18n.mjs';
 import { e1701PickLane, E1701_FAST_MODEL } from '../web/src/lib/e1701ChatRouting.mjs';
@@ -57,8 +57,10 @@ test('E1706-② 一次性档位跨自然月保持封顶；新订单标识分配�
   const dec = new Date('2026-12-20T10:00:00Z');
   const jan = new Date('2027-01-02T10:00:00Z'); // 跨自然月
   // 周期键：固定、不随月份变化；无年行
-  assert.equal(e162CycleKeys('single_report', dec).monthKey, 'once:single');
-  assert.equal(e162CycleKeys('single_report', jan).monthKey, 'once:single');
+  // 🔁 后继化 E170.8：一次性单场景按业务域拆键——缺省（姻缘）once:compat；财富 once:wealth
+  assert.equal(e162CycleKeys('single_report', dec).monthKey, 'once:compat');
+  assert.equal(e162CycleKeys('single_report', jan).monthKey, 'once:compat');
+  assert.equal(e162CycleKeys('single_report', jan, null, 'wealth').monthKey, 'once:wealth');
   assert.equal(e162CycleKeys('resonance_bundle_3', jan).monthKey, 'once:bundle3');
   assert.equal(e162CycleKeys('single_report', dec).yearKey, null);
   assert.equal(e162CycleKeys('single_report', dec, 'ord_2').monthKey, 'once:ord_2', '订单标识 ⇒ 新账本键');
@@ -81,12 +83,15 @@ test('E1706-② 一次性档位跨自然月保持封顶；新订单标识分配�
   const re = await e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now: jan, grantId: 'ord_2' });
   assert.equal(re.ok, true, '新订单标识应分配新账本键');
   // 灵宠路由读键同步：一次性档用尽 ⇒ cap（单次用尽话术键）
-  const routeKey = e162CycleKeys('single_report', jan).monthKey;
+  // 🔁 后继化 E170.8：对话轮次改走独立对话键 once:single（与报告触顶键 once:compat 分账）；路由层经 e162OnceChatKey 读键
+  const routeKey = e162OnceChatKey('single_report');
+  assert.match(read('companion/routes.mjs'), /e162OnceChatKey\(_e162Sku\) \|\| e162CycleKeys\(_e162Sku, _e162Now\)\.monthKey/);
   const row = await store.read('u2', routeKey);
   assert.equal(row.chat_pro_turns_used, 10, '对话轮数应落在固定键行');
   const r = e162ChatRoute({ tier: 'free', singleSku: 'single_report', monthRow: row, now: jan });
   assert.equal(r.tier, 'cap'); assert.equal(r.reason, 'SINGLE_HARD_CAP');
-  assert.ok(ROUTES.includes('e162LedgerStore().read(auth.userId, e162CycleKeys(_e162Sku, _e162Now).monthKey)'), '灵宠路由账本读键须随档位');
+  // 🔁 后继化 E170.8：一次性档对话轮次走独立对话键（e162OnceChatKey）；会员档仍走 e162CycleKeys 自然月键
+  assert.ok(ROUTES.includes('e162OnceChatKey(_e162Sku) || e162CycleKeys(_e162Sku, _e162Now).monthKey'), '灵宠路由账本读键须随档位');
 });
 
 /* ═════════════════ 三 · 轻量档锁死快通道 ═════════════════ */

@@ -59,11 +59,7 @@ const L_TITLE_TEXT: Record<Lang, string> = {
   zh: '今日塔罗', en: 'Today’s Tarot', fr: 'Tarot du Jour',
   es: 'Tarot del Día', th: 'ไพ่ทาโรต์วันนี้', vi: 'Tarot Hôm Nay',
 };
-const L_BUY: Record<Lang, string> = {
-  zh: '开启今日塔罗 $1.99', en: 'Open Today’s Tarot $1.99',
-  fr: 'Ouvrir le Tarot du Jour $1,99', es: 'Abrir el Tarot del Día $1,99',
-  th: 'เปิดไพ่ทาโรต์วันนี้ $1.99', vi: 'Mở Tarot Hôm Nay $1.99',
-};
+// 🛠️ E170.8（主公军令 2026-12-15 · D1）：退役的「开启今日塔罗 $1.99」死字典 L_BUY 已清除（$1.99 单卖档早已退役，零引用）。
 const L_LIMIT: Record<Lang, string> = {
   zh: '今日的塔罗名额已用完，明天再来吧', en: 'Today’s tarot quota is used up — see you tomorrow',
   fr: 'Le quota de tarot du jour est épuisé — à demain', es: 'La cuota de tarot de hoy se agotó — hasta mañana',

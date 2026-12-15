@@ -34,7 +34,7 @@ const I18N = {
     secure: '安全支付',
     instant: '即时生成',
     features: '财富密码 · 事业能量 · 先天格局',
-    refund: '支持退款',
+    refund: '订阅随时可取消 · 未成稿全额保障',
     usdNote: '* 交易以美元结算，您的银行会自动转换为本地货币扣款',
   },
   en: {
@@ -52,7 +52,7 @@ const I18N = {
     secure: 'Secure payment',
     instant: 'Instant generation',
     features: 'Wealth Code · Career Energy · Innate Blueprint',
-    refund: 'Refundable',
+    refund: 'Cancel anytime · Delivery guaranteed',
     usdNote: '* Transactions processed in USD. Your bank converts to your local currency automatically.',
   },
   es: {
@@ -70,7 +70,7 @@ const I18N = {
     secure: 'Pago seguro',
     instant: 'Generación instantánea',
     features: 'Código de Riqueza · Energía Profesional · Plano Innato',
-    refund: 'Reembolsable',
+    refund: 'Cancela cuando quieras · Entrega garantizada',
     usdNote: '* Transacciones procesadas en USD. Tu banco convierte a tu moneda local automáticamente.',
   },
   fr: {
@@ -88,7 +88,7 @@ const I18N = {
     secure: 'Paiement sécurisé',
     instant: 'Génération instantanée',
     features: 'Code de Richesse · Énergie Carrière · Plan Inné',
-    refund: 'Remboursable',
+    refund: 'Annulable à tout moment · Livraison garantie',
     usdNote: '* Transactions traitées en USD. Votre banque convertit automatiquement dans votre devise locale.',
   },
   th: {
@@ -106,7 +106,7 @@ const I18N = {
     secure: 'การชำระเงินที่ปลอดภัย',
     instant: 'สร้างทันที',
     features: 'รหัสความร่ำรวย · พลังงานอาชีพ · แผนโดยกำเนิด',
-    refund: 'ขอคืนเงินได้',
+    refund: 'ยกเลิกได้ทุกเมื่อ · รับประกันการส่งมอบรายงาน',
     usdNote: '* ธุรกรรมดำเนินการเป็น USD ธนาคารของคุณจะแปลงเป็นสกุลเงินท้องถิ่นโดยอัตโนมัติ',
   },
   vi: {
@@ -124,7 +124,7 @@ const I18N = {
     secure: 'Thanh toán an toàn',
     instant: 'Tạo ngay lập tức',
     features: 'Mã Tài Lộc · Năng Lượng Sự Nghiệp · Bản Đồ Bẩm Sinh',
-    refund: 'Hoàn tiền được',
+    refund: 'Hủy bất cứ lúc nào · Đảm bảo hoàn thành bản luận',
     usdNote: '* Giao dịch được xử lý bằng USD. Ngân hàng của bạn sẽ tự động chuyển đổi sang tiền tệ địa phương.',
   },
 } as const;
@@ -238,7 +238,14 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
               }}
             >
               {loading ? '⏳ Processing...' : t.once}
-              <div style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0' }}>{t.onceDesc}</div>
+              <div className="ks-e162-copy" style={{ fontSize: '11px', fontWeight: 400, marginTop: '2px', color: '#b0b0d0', overflowWrap: 'anywhere' }}>{t.onceDesc}</div>
+              {/* 🛠️ E170.8（主公军令 2026-12-15 · B3/E3）：财富 $4.99 主卡统一读取 e162Sku.mjs 真值表——
+                  「首日塔罗 1 次 ＋ 幸福坐标卡」「灵宠倾谈 10 轮」「一次付费 · 永久重温」（个人先天盘；首行双人词条不适用故跳过） */}
+              {!loading && (
+                <div data-testid="e1708-wealth-single-perks" className="ks-e162-copy" style={{ fontSize: '11px', fontWeight: 400, marginTop: '4px', color: '#b0b0d0', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                  {e162Perks('single_report', lang).slice(1).join(' · ')}
+                </div>
+              )}
             </button>
 
             {/* VIP section label */}
@@ -339,18 +346,22 @@ const WealthPaywall: React.FC<WealthPaywallProps> = ({ lang, onPurchase, loading
           {/* Trust badges */}
           <div
             data-testid="e1636-wealth-paywall-trust"
+            className="ks-e162-copy"
             style={{
             fontSize: '10px',
             color: '#666',
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'center',
             gap: '12px',
+            overflowWrap: 'anywhere',
           }}>
-            <span>{t.secure}</span>
+            {/* 🛠️ E170.8（A4）：信任标识与法务条款对齐（六语统一；泰语容器受控换行） */}
+            <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{t.secure}</span>
             <span>·</span>
-            <span>{t.instant}</span>
+            <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{t.instant}</span>
             <span>·</span>
-            <span>{t.refund}</span>
+            <span className="ks-e162-copy" style={{ overflowWrap: 'anywhere' }}>{t.refund}</span>
           </div>
           <div style={{
             fontSize: '9px',

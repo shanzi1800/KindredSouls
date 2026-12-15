@@ -498,10 +498,15 @@ import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/r
 import { buildRomanceOnceOverlay, romanceSectionMissing, romanceForbiddenHits, romanceWash, ROMANCE_ONCE_CACHE_VER, ROMANCE_ONCE_MIN_LEN } from './lib/resonance/romanceOnceI18n.mjs';  // 💞 E161.5-刀二/三/四：情爱四章节深报（六语标题真源＋去凶锁＋缓存升版）  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
 // 🛍️ E162（主公军令 2026-12-03）：四档定价 × 配额账本 × 双轨年报封卷 × Stripe Live 预埋（纯核在 lib/commercial）
 import { E162_SKUS, E162_SKU_IDS, E162_RETIRED_PLANS, e162ResolveSku, e162TierOf, e162ReportAccess, e162RequiredSku, e162MergeGrant, e162CompatKey } from './lib/commercial/e162Kernel.mjs';
-import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX, e162CycleKeys, e162CompatAnnualScope } from './lib/commercial/e162Quota.mjs';
+import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX, e162CycleKeys, e162CompatAnnualScope, e162OnceChatKey, e162IsOnceSku, e162ResetOnceLedger } from './lib/commercial/e162Quota.mjs';
 import { e162PairSealPeriod, e162PairSealState, e162PairSealKey, e162WealthFy, e162WealthFyKey, e162WealthFyDecision, e162FyQuarterOf, e162WealthComplianceHits, e162WealthWash, E162_FY_QUARTERS } from './lib/commercial/e162AnnualLock.mjs';
 import { e162StripePriceId, e162StripeMode, buildE162StripeWebhookHandler, createEventDedupe, e162WebhookReduce, e162TierPayload } from './lib/commercial/e162Stripe.mjs';
 import { e162T } from './lib/i18n/e162I18n.mjs';
+// 🛠️ E170.8（主公军令 2026-12-15 · E1）：报告/塔罗触顶话术分流——一次性档位（once:compat / once:wealth / once:bundle3）
+//   永不刷新 ⇒ 严禁「下周期自动刷新」，改走专属六语 quota_once_exhausted（零价格数字）；会员档沿既有周期话术。
+function e162CapMsg(sku, lang) {
+  return e162T(e162IsOnceSku(sku) ? 'quota_once_exhausted' : 'quota_report_soft_cap', lang);
+}
 import { createCompanionModule } from './companion/index.mjs';  // 🧠 E166.2：灵宠大脑模块（纯搬家抽离；共享基础设施显式注入，companion/ 零反向依赖本文件）
 import { createBillingModule } from './billing/index.mjs';  // 💳 E166.3：收款安全屋模块（纯搬家抽离；共享基础设施显式注入，billing/ 零反向依赖本文件）
 
@@ -14892,6 +14897,8 @@ const billing = createBillingModule({
   E162_BUCKETS,
   e162MonthKey,
   e162YearKey,
+  e162CycleKeys,
+  e162ResetOnceLedger,
   e162QuotaCheck,
   createSupabaseLedgerStore,
   createMemoryLedgerStore,
@@ -15307,10 +15314,12 @@ app.post('/api/tarot/daily', async (req, res) => {
       if (TAROT_DAILY_GLOBAL_CAP - _e162TEntries.length <= 0 && !_e162TCached) {
         return res.status(429).json({ error: 'DAILY_GLOBAL_CAP', method: null, memberLimit: 0, memberUsed: 0, globalLeft: 0 });
       }
-      _e162TGuard = await e162QuotaGuard({ userId, sku: _e162TSku, bucket: 'tarot', now, hitCache: _e162TCached });
+      // 🛠️ E170.8：单场景塔罗按业务域记账——仅财富单场景（无姻缘单场景位）时落 once:wealth，否则 once:compat
+      const _e162TDomain = (_e162TSku === 'single_report' && plans.compatibility_once !== true && plans.wealth_once === true) ? 'wealth' : 'compat';
+      _e162TGuard = await e162QuotaGuard({ userId, sku: _e162TSku, bucket: 'tarot', now, hitCache: _e162TCached, domain: _e162TDomain });
       if (!_e162TGuard.ok) {
         console.log('[E162] tarot quota soft-cap user=' + String(userId).slice(0, 8) + ' sku=' + _e162TSku + ' reason=' + _e162TGuard.reason);
-        return res.status(403).json({ error: 'E162_QUOTA_SOFT_CAP', code: 'E162_QUOTA_SOFT_CAP', method: null, softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+        return res.status(403).json({ error: 'E162_QUOTA_SOFT_CAP', code: 'E162_QUOTA_SOFT_CAP', method: null, softCap: 'quota_report_soft_cap', message: e162CapMsg(_e162TSku, lang) });
       }
     }
     const ent = _e162TGuard
@@ -15462,6 +15471,8 @@ async function _e148TarotDailyReading(draw, birthDate, lang, tarotScene = 'roman
 //     既有 G4 注入判据零扰动。）
 // @billing-anchor:g6 💳 E166.3：本段收款/权益代码已逐字迁至 billing/checkout.mjs（此行为测试拼合视图的原位回填锚点；挂载点与执行顺序同抽离前）
 app.post('/api/sandbox/tester-status', billing.sandboxTesterStatusHandler);
+// 🛠️ E170.8（主公军令 2026-12-15 · A2）：Stripe 官方订阅管理门户——兑现付费墙「随时取消」（登录态校验；沙盒优雅返回）
+app.post('/api/billing/portal', billing.billingPortalHandler);
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💳 E162-刀三/刀八（主公军令 2026-12-03）：配额账本 store（懒加载）＋ Stripe 订阅全周期事件处理器
@@ -16540,10 +16551,10 @@ app.post('/api/wealth-oracle', async (req, res) => {
       // 🛡️ E162-刀三：会员档生成前配额预检（年报=annual；深报/月报=deep）；旧档只读用户不可触发生成
       const _e162QB = reportType === 'yearly' ? 'annual' : 'deep';
       const _e162QPre = (_entRes.userId && !_entRes.replayOnly && E162_SKU_IDS.indexOf(String(_entRes.method)) !== -1)
-        ? await e162Precheck(_entRes.userId, _entRes.method, _e162QB, new Date()) : { ok: true, reason: 'NA' };
+        ? await e162Precheck(_entRes.userId, _entRes.method, _e162QB, new Date(), 'wealth') : { ok: true, reason: 'NA' };
       if (!_e162QPre.ok) {
         console.log('[E162] wealth quota soft-cap sku=' + _entRes.method + ' bucket=' + _e162QB + ' reason=' + _e162QPre.reason);
-        return res.status(403).json(wealthGuardBody('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }));
+        return res.status(403).json(wealthGuardBody('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162CapMsg(_entRes.method, lang) }));
       }
       if (_entRes.replayOnly) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'kindred_vip_annual', replayOnly: true }); // E162：旧档只读 ⇒ 无新卷可读即回墙
       try {
@@ -17108,12 +17119,12 @@ app.use('/api/ai-advisor', async (req, res) => {
       //   归档封卷复读已在上方命中 return ⇒ 不扣次数、照常放行。
       if (_cEnt.userId && E162_SKU_IDS.indexOf(String(_cEnt.method)) !== -1) {
         _e162Q = await e162QuotaGuard({
-          userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false,
+          userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false, domain: 'compat',
           ...(reportType === 'yearly' ? { scope: e162CompatAnnualScope(String(_cEnt.method), new Date()) || undefined } : {}),
         });
         if (!_e162Q.ok) {
           console.log('[E162] compat quota soft-cap sku=' + _cEnt.method + ' bucket=' + (reportType === 'yearly' ? 'annual' : 'deep') + ' reason=' + _e162Q.reason);
-          return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+          return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_cEnt.method, lang) });
         }
       }
       // 🛡️ Gate 43：SSE 建流点 —— 🔴 必须在全部 fail-closed 闸门（402 权益 / 403 周期锁 / 429 日限流）之后；
@@ -17430,7 +17441,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       if (!_e162OnceQ.ok) {
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
         if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
-        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', _e156Lang) });
+        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg('single_report', _e156Lang) });
       }
       let _e156Text = '';
       try {
@@ -17571,7 +17582,7 @@ app.use('/api/ai-advisor', async (req, res) => {
       if (!_e162OnceQ.ok) {
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
         if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
-        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
+        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg('single_report', lang) });
       }
       try {
         _e1615Text = String(await callAI(_e1615System, _e1615User, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
@@ -18343,10 +18354,10 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
        return;
      }
      const _e162QPreS = (_streamEnt.userId && E162_SKU_IDS.indexOf(String(_streamEnt.method)) !== -1)
-       ? await e162Precheck(_streamEnt.userId, _streamEnt.method, _e162QBS, new Date()) : { ok: true, reason: 'NA' };
+       ? await e162Precheck(_streamEnt.userId, _streamEnt.method, _e162QBS, new Date(), 'wealth') : { ok: true, reason: 'NA' };
      if (!_e162QPreS.ok) {
        console.log('[E162] (stream) wealth quota soft-cap sku=' + _streamEnt.method + ' bucket=' + _e162QBS + ' reason=' + _e162QPreS.reason);
-       _sendGuardFrame('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) }); // 🔴 SSE 已建流 ⇒ 错误帧下发（前端按 frame.code 渲染温和提示）
+       _sendGuardFrame('E162_QUOTA_SOFT_CAP', { softCap: 'quota_report_soft_cap', message: e162CapMsg(_streamEnt.method, lang) }); // 🔴 SSE 已建流 ⇒ 错误帧下发（前端按 frame.code 渲染温和提示）
        return;
      }
    }
@@ -19452,7 +19463,7 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
     cleanedText = e162WealthWash(cleanedText, lang);
     // 🛡️ E162-刀三/刀六：成稿落库 ⇒ 原子扣减配额；VIP 年报 ⇒ 财年卷归档
     if (_streamGuardUserId && cleanedText.length > 2000 && E162_SKU_IDS.indexOf(String(_streamGuardMethod)) !== -1) {
-      e162Commit(_streamGuardUserId, _streamGuardMethod, reportType === 'yearly' ? 'annual' : 'deep', new Date()).catch(() => {});
+      e162Commit(_streamGuardUserId, _streamGuardMethod, reportType === 'yearly' ? 'annual' : 'deep', new Date(), 'wealth').catch(() => {});
       if (reportType === 'yearly' && _e162WyS && _e162WyS.mode === 'vip') e162WealthSealArchive({ userId: _streamGuardUserId, lang, insight: cleanedText, fy: _e162WyS.fy, meta: { rollover: _e162WyS.rollover } }).catch(() => {});
     }
     if (_streamGuardUserId && cleanedText.length > 2000) {
@@ -19905,6 +19916,7 @@ const companion = createCompanionModule({
   e162LedgerStore,
   e162MonthKey,
   e162CycleKeys,
+  e162OnceChatKey,
   e162ChatRoute,
   e162T,
   e162QuotaGuard,
