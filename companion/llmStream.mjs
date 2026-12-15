@@ -25,10 +25,44 @@ const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutput
 //      ⇒ 日常短寒暄走 gemini-3.5-flash＋thinkingBudget:0（探针首字 0.76s / 0 思考 token），深思轮仍走 Hydrogen low。
 //    · 仅由 routes 按分流裁决显式传入 genConfig；缺省仍为 Hydrogen low（零行为变更）。
 const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } };
+// 🆕 E170.2（主公军令 2026-12-15）：深思通道「首字超时熔断」。
+//    · 产线实证（Railway 441a6936）：权益答疑轮被裁进 Hydrogen low ⇒ 单次调用 totalMs=47674（感知段 ≤455ms、零重试零降级）⇒ 用户干等近 30 秒。
+//    · DEEP_LANE_TTFT_TIMEOUT_MS（缺省 6000）：自「发出请求」起算（旧 ttftMs 计时起点在响应头之后 ⇒ 四轮实测恒为 0/1，无法反映真实首字），
+//      逾时仍未收到首个可见正文字符（非思考片段、非空）⇒ AbortController 立即中止上游，抛出带 code 的 E1702_DEEP_TTFT_TIMEOUT；
+//      熔断严格先于任何 delta 落盘 ⇒ 前端零半截拼贴；首字抵达即清计时器 ⇒ 后续整段流式无中断。
+//    · 仅当调用方显式传入 ttftTimeoutMs>0 时启用（routes 仅对深思通道传入）⇒ 快通道 / DeepSeek 零开销；设 0 可一键关闭熔断。
+const E1702_TTFT_CODE = 'E1702_DEEP_TTFT_TIMEOUT';
+const E1702_DEEP_TTFT_TIMEOUT_MS = (() => { const n = Number(process.env.DEEP_LANE_TTFT_TIMEOUT_MS); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 6000; })();
+function _e1702TtftError(deepWaitMs) { const e = new Error(`${E1702_TTFT_CODE} ${deepWaitMs}ms`); e.code = E1702_TTFT_CODE; e.deepWaitMs = deepWaitMs; return e; }
+/** 首字熔断守护：返回 { signal, fired, onFirstChar, dispose }；ttftTimeoutMs<=0 ⇒ 透传原 signal 零开销 */
+function _e1702TtftGuard(signal, ttftTimeoutMs) {
+  const ms = Number(ttftTimeoutMs) > 0 ? Number(ttftTimeoutMs) : 0;
+  if (!ms) return { signal, fired: () => false, onFirstChar: () => {}, dispose: () => {} };
+  const ctl = new AbortController();
+  let hit = false;
+  let tm = null;
+  const relay = () => { try { ctl.abort(signal && signal.reason); } catch { /* noop */ } };
+  if (signal) { if (signal.aborted) relay(); else signal.addEventListener('abort', relay, { once: true }); }
+  tm = setTimeout(() => { hit = true; try { ctl.abort(); } catch { /* noop */ } }, ms);
+  if (tm.unref) tm.unref();
+  return {
+    signal: ctl.signal,
+    fired: () => hit,
+    onFirstChar: () => { if (tm) { clearTimeout(tm); tm = null; } },
+    dispose: () => { if (tm) { clearTimeout(tm); tm = null; } if (signal) { try { signal.removeEventListener('abort', relay); } catch { /* noop */ } } },
+  };
+}
+/** 首字熔断裁决：外层 signal 已中止（客户端断连 / 守卫弃流 / 祝福 deadline）⇒ 原样上抛；否则命中熔断且零可见正文落盘 ⇒ 熔断错误 */
+function _e1702Rethrow(e, g, signal, out, t0) {
+  if (signal && signal.aborted) throw e;
+  if (g.fired() && !out) throw _e1702TtftError(Date.now() - t0);
+  throw e;
+}
 
 /** 🐾 E66：Gemini 流式（主通道，alt=sse 原生流）
- *  🆕 E170.1：genConfig 可注入（快通道配置；缺省 Hydrogen low）；onStats 回传 { ttftMs, thoughtTokens, outputTokens, inputTokens }（仅计数，绝不含正文） */
-async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model, genConfig, onStats }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
+ *  🆕 E170.1：genConfig 可注入（快通道配置；缺省 Hydrogen low）；onStats 回传 { ttftMs, thoughtTokens, outputTokens, inputTokens }（仅计数，绝不含正文）
+ *  🆕 E170.2：ttftTimeoutMs 首字熔断（见 _e1702TtftGuard）；思考片段（parts[].thought）不计首字、不进出流口 */
+async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model, genConfig, onStats, ttftTimeoutMs }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   // 🧪 GEMINI_BASE_URL 仅用于本地离线验真（mock SSE），生产不设 ⇒ 默认官方端点
@@ -49,12 +83,16 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
       { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
     ],
   });
+  const _e1701T0 = Date.now(); // 🆕 E170.1：首字计时起点（🩹 E170.2：修正为「发出请求前」——旧版落在响应头之后，实测恒为 0/1）
+  const _e1702G = _e1702TtftGuard(signal, ttftTimeoutMs); // 🆕 E170.2：首字熔断守护（快通道 ttftTimeoutMs=0 ⇒ 零开销透传）
   const post = (gen) => fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    signal,
+    signal: _e1702G.signal,
     body: buildBody(gen),
   });
+  let out = '';
+  try {
   let r = await post(_e1701Gen);
   if (r.status === 400) {
     console.warn('[E66] gemini 400 with thinkingConfig, retry plain');
@@ -67,9 +105,7 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
-  let out = '';
   let lastFinish = '';
-  const _e1701T0 = Date.now(); // 🆕 E170.1：服务端首字计时起点（发出请求前）
   let _e1701Ttft = null;
   let _e1701Usage = null;
   for (;;) {
@@ -87,8 +123,12 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
         const j = JSON.parse(payload);
         if (j?.candidates?.[0]?.finishReason) lastFinish = j.candidates[0].finishReason;
         if (j?.usageMetadata) _e1701Usage = j.usageMetadata; // 🆕 E170.1：末帧 usageMetadata（thoughts/candidates/prompt token 计数）
-        const txt = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-        if (txt) { out += txt; if (_e1701Ttft === null) _e1701Ttft = Date.now() - _e1701T0; onDelta(txt); }
+        const txt = (j?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join(''); // 🆕 E170.2：思考片段不出流、不计首字
+        if (txt) {
+          out += txt;
+          if (_e1701Ttft === null) { _e1701Ttft = Date.now() - _e1701T0; _e1702G.onFirstChar(); } // 🆕 E170.2：首个可见正文抵达 ⇒ 解除熔断计时
+          onDelta(txt);
+        }
       } catch { /* 半包忽略，下一轮补齐 */ }
     }
   }
@@ -98,6 +138,11 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   }
   _e1701EmitStats(onStats, { ttftMs: _e1701Ttft, totalMs: Date.now() - _e1701T0, usage: _e1701Usage, finishReason: lastFinish });
   return out;
+  } catch (e) {
+    return _e1702Rethrow(e, _e1702G, signal, out, _e1701T0);
+  } finally {
+    _e1702G.dispose();
+  }
 }
 
 /** 🆕 E170.1：耗时与成本观测回传（仅计数；回调异常/缺席 ⇒ 静默零破坏） */
@@ -137,8 +182,9 @@ const E69_CONTINUE_HINT = {
   vi: "(Ghi chú hệ thống: câu trả lời trước của bạn bị cắt giữa chừng. Hãy nối tiếp mượt mà từ điểm đứt — KHÔNG lặp lại chữ đã nói, KHÔNG chào lại; chỉ viết phần còn lại.)",
 };
 
-/** 🐾 E66：Gemini 非流式兜底（复用既有线上验证形态 generateContent → 切块伪流式） */
-async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta, model, genConfig, onStats }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）；🆕 E170.1：genConfig/onStats 随流式同款
+/** 🐾 E66：Gemini 非流式兜底（复用既有线上验证形态 generateContent → 切块伪流式）
+ *  🆕 E170.2：ttftTimeoutMs 同步守护（整包可见正文须在窗内抵达，否则熔断中止；伪流式切块阶段不受计时约束） */
+async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta, model, genConfig, onStats, ttftTimeoutMs }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）；🆕 E170.1：genConfig/onStats 随流式同款
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
@@ -153,24 +199,21 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
     generationConfig: gen,
   });
   const _e1701T0 = Date.now();
-  let r = await fetch(url, {
+  const _e1702G = _e1702TtftGuard(signal, ttftTimeoutMs); // 🆕 E170.2：非流式同款首字熔断
+  try {
+  const post = (gen) => fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: buildBody(_e1701Gen),
+    signal: _e1702G.signal,
+    body: buildBody(gen),
   });
-  if (r.status === 400) {
-    r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: buildBody(FAMILIAR_CHAT_GEN_CONFIG_PLAIN),
-    });
-  }
+  let r = await post(_e1701Gen);
+  if (r.status === 400) r = await post(FAMILIAR_CHAT_GEN_CONFIG_PLAIN);
   if (!r.ok) throw new Error(`gemini once http ${r.status}`);
   const j = await r.json();
+  _e1702G.onFirstChar(); // 🆕 E170.2：整包抵达 ⇒ 解除熔断计时（后续切块伪流式不再受窗约束）
   const _e1701Total = Date.now() - _e1701T0;
-  const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+  const text = (j?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join(''); // 🆕 E170.2：思考片段不入正文
   if (!text) throw new Error('gemini once empty');
   // 伪流式：按 12 字切块，18ms 间隔（保留逐句质感，非真流但观感连续）
   for (let i = 0; i < text.length; i += 12) {
@@ -182,6 +225,11 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
   // 🆕 E170.1：非流式无「首字」概念 ⇒ ttftMs 记为整包到达耗时，token 计数取响应 usageMetadata
   _e1701EmitStats(onStats, { ttftMs: _e1701Total, totalMs: _e1701Total, usage: j?.usageMetadata || null, finishReason: j?.candidates?.[0]?.finishReason || null });
   return text;
+  } catch (e) {
+    return _e1702Rethrow(e, _e1702G, signal, '', _e1701T0);
+  } finally {
+    _e1702G.dispose();
+  }
 }
 
 /** 🐾 E66：DeepSeek 流式（降级通道，OpenAI 兼容 sse）🆕 E170.1：onStats 回传首字耗时与 token 计数（与 Gemini 主通道同款） */
@@ -246,6 +294,7 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
     FAMILIAR_CHAT_GEN_CONFIG,
     FAMILIAR_CHAT_GEN_CONFIG_PLAIN,
     FAMILIAR_CHAT_GEN_CONFIG_FAST, // 🆕 E170.1：快通道生成配置（经 index.mjs 展开注入 routes ctx）
+    E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, // 🆕 E170.2：首字熔断错误码与缺省窗（经 index.mjs 展开注入 routes ctx）
     streamFamiliarChatGemini,
     _e69IsCompleteSentence,
     E69_CONTINUE_HINT,

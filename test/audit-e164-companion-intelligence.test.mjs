@@ -470,7 +470,7 @@ test('E164.1-19 记忆块分支互斥：A 不反问、B 亮明转译地名并兜
 
 test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源／分支 A 不查 IP／流中禁词守卫／终帧剔除／画像蒸馏落盘', () => {
   const epIdx2 = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep2 = SERVER.slice(epIdx2, epIdx2 + 68000) // 🔴 后继化 E165.3：62000 ⇒ 64000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 68000
+  const ep2 = SERVER.slice(epIdx2, epIdx2 + 72000) // 🔴 后继化 E165.3：62000 ⇒ 64000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 68000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 72000
   assert.ok(ep2.indexOf('_w.buildWisdomHead(lang, mode)') < ep2.indexOf('const systemTextOut =') && ep2.includes('const systemTextOut = _e1641Head ? `${_e1641Head}\\n\\n${systemText}` : systemText;'), '睿智内核＋角色声纹卡＋活体记忆物理置顶');
   // 🔴 后继化（E165）：五处流调用改吃 _e165System（＝systemTextOut 或叠加仪式祝福头/回应纪律；E165 闸门守备其构造）
   assert.equal(count(ep2, 'systemText: _e165System,'), 6, 'Gemini 主链/续写/兜底/重试＋E165.3 出行 IP 纠偏重试六处共用置顶文本（双通道一致；🔴 后继化 E165.3：5 ⇒ 6）');

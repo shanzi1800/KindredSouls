@@ -57,7 +57,7 @@ test('E170.1-①b 四类深思信号任一命中 ⇒ 深思通道（情绪 / 权
   assert.equal(pick('今天好累', 'zh', { intents: { deepEmotion: true } }).reason, 'EMOTION');
   assert.equal(pick('嗯', 'zh', { mood: 'melancholy' }).reason, 'EMOTION');
   assert.equal(pick('嗯', 'en', { emotionIntent: 'emotional_support' }).reason, 'EMOTION');
-  // ② 权益 / 双塔罗归属
+  // ② 权益 / 双塔罗归属（🆕 E170.2：已回迁快通道，reason 标签保留；此处仅锁定标签口径，通道断言见 audit-e1702）
   assert.equal(pick('月通包含什么', 'zh', { intents: { entitlement: true } }).reason, 'ENTITLEMENT');
   assert.equal(pick('why two cards', 'en', { intents: { dualTarot: true } }).reason, 'DUAL_TAROT');
   // ③ 本命星盘 / 合盘 / 运势 / 决策拆解（六语）
@@ -191,7 +191,7 @@ test('E170.1-②c 非流式兜底与 DeepSeek 降级同样回传观测；onStats
 
 test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全模型调用点随分流模型与生成配置', async () => {
   assert.ok(STREAM.includes('FAMILIAR_CHAT_GEN_CONFIG_FAST,'), 'llmStream 须导出快通道配置（index.mjs 展开注入 ctx）');
-  assert.ok(/streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, _e137WellnessEngine,/.test(ROUTES), 'routes 须从 ctx 解构快通道配置');
+  assert.ok(/streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, (?:E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, )?_e137WellnessEngine,/.test(ROUTES), 'routes 须从 ctx 解构快通道配置'); // 🔴 后继化 E170.2：熔断常量随快通道配置之后解构
   assert.ok(ROUTES.includes("await import('../web/src/lib/e1701ChatRouting.mjs')"), 'routes 须加载分流纯核');
   // 分流裁决段（纯源码切片实跑；依赖以参数注入）
   const segStart = ROUTES.indexOf('  const _e1701Rt = await _e1701RoutingCore();');
@@ -224,9 +224,9 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   const custom = await run('你好', 'zh', { env: { FAST_CHAT_MODEL: 'gemini-3.5-flash-lite' } });
   assert.equal(custom.mdl, 'gemini-3.5-flash-lite', 'FAST_CHAT_MODEL 可注入');
   // 全部模型调用点随分流模型＋生成配置＋观测
-  const geminiCalls = [...ROUTES.matchAll(/model: _e1701Mdl/g)];
+  const geminiCalls = [...ROUTES.matchAll(/model: _e1701Mdl|model: _e1702Eff\.mdl/g)]; // 🔴 后继化 E170.2：续写点改随生效通道 _e1702Eff.mdl（熔断后切快）
   assert.ok(geminiCalls.length >= 5, `Gemini 调用点须随 _e1701Mdl（主答/违规重试/非流式/续写/出行纠偏），实际 ${geminiCalls.length}`);
-  assert.equal((ROUTES.match(/genConfig: _e1701Gen/g) || []).length, 5, '五处 Gemini 调用点均注入 genConfig');
+  assert.equal((ROUTES.match(/genConfig: _e1701Gen|genConfig: _e1702Eff\.gen/g) || []).length, 5, '五处 Gemini 调用点均注入 genConfig'); // 🔴 后继化 E170.2：续写点改随生效通道 _e1702Eff.gen
   assert.equal((ROUTES.match(/onStats: _e1701OnStats/g) || []).length, 6, '五处 Gemini ＋ 一处 DeepSeek 均注入观测');
   assert.ok(ROUTES.includes('let model = _e1701Mdl;'), 'meta 帧模型真值随分流');
   assert.ok(!/model: _e162Mdl\b/.test(ROUTES), '不得残留直取双层模型的调用点');
