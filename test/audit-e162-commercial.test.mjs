@@ -260,14 +260,14 @@ test('E162-4 刀四 · 双层路由 pro/lite/cap × 滑动窗口 × 600 截断 �
   assert.equal(adm.active.length, 2);
   // 服务端接线
   assert.ok(SERVER.includes("const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim() : _e162ProModel;"), 'PRO/LITE 模型路由');
-  assert.ok(SERVER.includes("process.env.PRO_CHAT_MODEL || 'gemini-3.5-flash'"), '旗舰模型 env');
+  assert.ok(SERVER.includes("process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen'"), '旗舰模型 env（E170：Gemini 4 Hydrogen）');
   assert.ok(SERVER.includes('e162TruncateInput(m.content, E162_INPUT_MAX_CHARS)'), '600 截断');
   assert.ok(SERVER.includes('messages = e162ChatWindow(messages, { tier: _e162Tier, singleSku: _e162SingleSku });'), '滑动窗口');
   assert.ok(SERVER.includes("e162T('quota_chat_soft_cap', lang)") && SERVER.includes("model: 'quota-soft-cap'"), '软顶温和话术（绝不裸 429）');
   assert.ok(SERVER.includes('async function e162DeviceAdmit(req, userId)') && SERVER.includes('const out = e162SessionAdmission(_e162Sessions.get(userId) || [], sid, nowMs);') && SERVER.includes('device cap (2)'), '设备 2 台');
   assert.ok(SERVER.includes("if (_e162Prev) await Promise.race([_e162Prev, new Promise((r) => setTimeout(r, 30000))])"), '在途并发 1（排队等待）');
   assert.ok(SERVER.includes("bucket: _e162Route.model === 'lite' ? 'chat_lite' : 'chat_pro'"), '成稿后账本扣减');
-  assert.ok(SERVER.includes('maxOutputTokens: 800'), 'max_tokens 锁死');
+  assert.ok(SERVER.includes('maxOutputTokens: 1600'), 'max_tokens 锁死（E170：Hydrogen 思考 token 计入输出 ⇒ 800 ⇒ 1600）');
 });
 
 /* ═══════ 五 · 刀五：缘分年报封卷 ═══════ */

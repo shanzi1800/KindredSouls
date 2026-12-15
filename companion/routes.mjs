@@ -97,7 +97,7 @@ async function familiarChatHandler(req, res) {
     return res.status(429).json({ error: 'Too many requests', code: quota.reason });
   }
   // 🛍️ E162-刀四（主公军令 2026-12-03）：灵宠双层路由 × 滑动窗口 × 设备准入 × 在途并发 1 × 配额账本
-  //    旗舰 PRO_CHAT_MODEL（缺省 gemini-3.5-flash）/ 配额用尽零感切 LITE_CHAT_MODEL / 月总 450 ⇒ 温和话术（绝不裸 429）
+  //    旗舰 PRO_CHAT_MODEL（缺省 gemini-4-hydrogen · 🆕 E170 由 gemini-3.5-flash 升级 Gemini 4 Hydrogen）/ 配额用尽零感切 LITE_CHAT_MODEL / 月总 450 ⇒ 温和话术（绝不裸 429）
   const _e162Now = new Date();
   const _e162Plans = auth.plans || {};
   const _e162Tier = e162TierOf(_e162Plans, _e162Now);
@@ -130,7 +130,7 @@ async function familiarChatHandler(req, res) {
     const _e162Row = await e162LedgerStore().read(auth.userId, e162MonthKey(_e162Now)).catch(() => null);
     _e162Route = e162ChatRoute({ tier: _e162Tier, singleSku: _e162SingleSku, monthRow: _e162Row, now: _e162Now });
   }
-  const _e162ProModel = String(process.env.PRO_CHAT_MODEL || 'gemini-3.5-flash').trim();
+  const _e162ProModel = String(process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen').trim();
   const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim() : _e162ProModel;
   if (_e162Route.tier === 'cap') {
     const _e162Soft = e162T('quota_chat_soft_cap', lang);
@@ -974,7 +974,7 @@ async function familiarChatHandler(req, res) {
             signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
-          model = 'gemini-3.5-flash:' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry')));
+          model = _e162Mdl + ':' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry') : (_e1421IsNameVio ? 'name-retry' : 'pronoun-retry')));
         } catch (e2) {
           // 重试失败：不掩盖主链路（text 为空 ⇒ 走既有 EMPTY_COMPLETION 收口）
           if (!ctrl.signal.aborted) console.warn('[E115/E142.1] 违规重试失败:', e2 && e2.message);
@@ -987,7 +987,7 @@ async function familiarChatHandler(req, res) {
         console.warn(`[E69] gemini 流中断于半句 len=${text.length}: ${e1 && e1.message}`);
         try {
           text += await tryContinue(text);
-          model = 'gemini-3.5-flash:resumed';
+          model = _e162Mdl + ':resumed';
         } catch (e2) {
           console.warn('[E69] 续写失败，按已有部分收尾:', e2 && e2.message);
         }
@@ -998,7 +998,7 @@ async function familiarChatHandler(req, res) {
             systemText: _e165System, messages, signal: ctrl.signal,
             onDelta, model: _e162Mdl, // 🆕 E164：协议过滤前置
           });
-          model = 'gemini-3.5-flash:once';
+          model = _e162Mdl + ':once';
         } catch (e2) {
           if (ctrl.signal.aborted) throw e2;
           console.warn('[E66] gemini 非流式亦失败，降级 DeepSeek:', e2 && e2.message);
@@ -1035,7 +1035,7 @@ async function familiarChatHandler(req, res) {
       _e1651Ctl.ctrl = ctrl;
       try {
         const _t2 = await streamFamiliarChatGemini({ systemText: _e165System, messages: [...messages, { role: 'user', content: _e164.g3.e1653TravelIpRetryHint(lang, _e164Sense.city) }], signal: ctrl.signal, onDelta, model: _e162Mdl });
-        if (_t2) { text = _t2; model = 'gemini-3.5-flash:e1653-travel-ip-retry'; }
+        if (_t2) { text = _t2; model = _e162Mdl + ':e1653-travel-ip-retry'; }
       } catch (e1653) { if (!ctrl.signal.aborted) console.warn('[E165.3] travel-ip retry failed:', e1653 && e1653.message); }
     }
     // 🆕 E144-刀一（军令 2026-11-18）：星灵短句留白终帧兜底——终文本无

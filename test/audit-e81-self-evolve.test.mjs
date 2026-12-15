@@ -84,9 +84,10 @@ test('E77 镜像铁律断言：桌面对话舱 Sophia 左 / Milo 右（data-fami
   assert.match(sheet, /ip\s*===\s*'Milo'/, 'data-familiar 须按 IP 分流（禁按 name）');
 });
 
-test('E67 关 thinking 断言：GenConfig thinkingBudget 0 根除空气泡', () => {
+test('E67 关 thinking 断言：GenConfig 低档思考根除空气泡（E170：Gemini 4 弃用 thinkingBudget ⇒ thinkingLevel low）', () => {
   const srv = readServerWithCompanion();
-  assert.match(srv, /thinkingBudget:\s*0/, 'GenConfig 须 thinkingBudget: 0（thinking 空气泡根源）');
+  assert.match(srv, /thinkingConfig:\s*\{\s*thinkingLevel:\s*'low'\s*\}/, 'GenConfig 须 thinkingLevel: low（thinking 空气泡根源；E170 起 Gemini 4 不再认 thinkingBudget）');
+  assert.doesNotMatch(srv, /thinkingConfig:\s*\{\s*thinkingBudget/, 'E170：Gemini 4 弃用 thinkingBudget（不报错但不生效）');
 });
 
 test('E71/E153 限宽防溢出断言：气泡 max-width 军令钦定口径（非中文语种按钮零破框）', () => {

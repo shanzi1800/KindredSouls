@@ -7,14 +7,19 @@
 export function createLlmStream(ctx) {
   const { getGeminiKey, Buffer } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
+// 🆕 E170（主公军令 2026-12-15）：灵宠对话升级 Gemini 4 Hydrogen（gemini-4-hydrogen）。
+//    · Gemini 4 的思考 token 计入 maxOutputTokens；旧 thinkingBudget:0 已弃用（不报错但不生效，产线实测仍耗 321 思考 token）。
+//    · ⇒ 显式 thinkingLevel:'low'（产线实测 254～393 思考 token；不设则默认 high，实测 612）。
+//    · ⇒ maxOutputTokens 800 ⇒ 1600：思考＋正文共用上限，留足余量防正文被截断（正文长短仍由提示词约束）。
+//    · temperature/topP 处于允许区间，Gemini 4 由模型自管采样（服务端忽略），保留以兼容旧模型回退。
 const FAMILIAR_CHAT_GEN_CONFIG = {
   temperature: 0.9,
   topP: 0.95,
-  maxOutputTokens: 800,
-  thinkingConfig: { thinkingBudget: 0 },
+  maxOutputTokens: 1600,
+  thinkingConfig: { thinkingLevel: 'low' },
 };
 /** 兼容壳：未来模型版本若不接受 thinkingConfig（400），摘掉该字段重试 */
-const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800 };
+const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutputTokens: 1600 };
 
 /** 🐾 E66：Gemini 流式（主通道，alt=sse 原生流） */
 async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
@@ -22,7 +27,7 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   // 🧪 GEMINI_BASE_URL 仅用于本地离线验真（mock SSE），生产不设 ⇒ 默认官方端点
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
-  const url = `${base}/v1beta/models/${model || 'gemini-3.5-flash'}:streamGenerateContent?alt=sse&key=${key}`;
+  const url = `${base}/v1beta/models/${model || 'gemini-4-hydrogen'}:streamGenerateContent?alt=sse&key=${key}`; // 🆕 E170：缺省模型 gemini-3.5-flash ⇒ gemini-4-hydrogen
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({
@@ -109,7 +114,7 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
-  const url = `${base}/v1beta/models/${model || 'gemini-3.5-flash'}:generateContent?key=${key}`;
+  const url = `${base}/v1beta/models/${model || 'gemini-4-hydrogen'}:generateContent?key=${key}`;
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({

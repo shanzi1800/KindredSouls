@@ -162,7 +162,7 @@ test('E1653-5 服务端接线：显式城市最高优先（不查 IP/不落档/�
   assert.ok(ep.includes("let _e1653TravelIpDone = false;"), '重试开关声明');
   assert.ok(ep.includes('if (_e1653TravelIp && text && !_e1653TravelIpDone && _e164 && _e164.g3 && !_e1653HasHint(text)) {'), '出行仅凭 IP 且缺透明提示 ⇒ 进入纠偏');
   assert.ok(ep.includes("console.log('[E165.3] travel-on-ip answer lacks proxy hint => retry');") || ep.includes("console.log('[E165.3] travel-on-ip answer lacks proxy hint ⇒ retry');"), '纠偏日志');
-  assert.ok(ep.includes('_e164.g3.e1653TravelIpRetryHint(lang, _e164Sense.city)') && ep.includes("model = 'gemini-3.5-flash:e1653-travel-ip-retry';"), '纠偏重试用六语纠偏句并标注模型');
+  assert.ok(ep.includes('_e164.g3.e1653TravelIpRetryHint(lang, _e164Sense.city)') && ep.includes("model = _e162Mdl + ':e1653-travel-ip-retry';"), '纠偏重试用六语纠偏句并标注模型');
   assert.equal(count(ep, 'systemText: _e165System,'), 6, '六处流调用共用 _e165System（纠偏重试不旁路）');
   assert.equal(count(ep, 'systemText,'), 0, '零旁路');
   // 纯天气询问屏蔽星盘徽章（客户端）

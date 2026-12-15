@@ -680,7 +680,7 @@ test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；�
   assert.ok(segs[segs.length - 1].includes('python'), 'python 恒链尾');
   assert.equal(segs.filter((s) => !/python/.test(s)).length, 133, 'node-only 133');
   // 封存守卫：下一役标识 e166/E166 落盘前不得出现
-  for (const bad of ['e170', 'E170']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）（🔴 后继化 E169 入编 2026-12-14：顺延 e170）
+  for (const bad of ['e171', 'E171']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）（🔴 后继化 E169 入编 2026-12-14：顺延 e170）（🔴 后继化 E170 入编 2026-12-15：顺延 e171）
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }
