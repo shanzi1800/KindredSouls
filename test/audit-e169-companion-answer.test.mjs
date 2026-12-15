@@ -52,7 +52,8 @@ test('E169-①b 权益块：四档定位真源对齐付费墙权益行、零价�
     for (const sku of E169.E169_TIER_ORDER) {
       assert.ok(block.includes(E169.E169_TIER_NAMES[sku][lang]), `${lang} 缺档名 ${sku}`);
       assert.ok(block.includes(E169.E169_TIER_SPAN[sku][lang]), `${lang} 缺时间跨度 ${sku}`);
-      for (const perk of E169.e169TierPerks(sku, lang)) assert.ok(block.includes(perk), `${lang} ${sku} 缺权益行：${perk}`);
+      // 🔴 后继化（E170.1 入编 2026-12-15）：注入块权益行经口语化重述（e169ChatPerks），真源行本身逐字不动（下一段校验）
+      for (const perk of E169.e169ChatPerks(sku, lang)) assert.ok(block.includes(perk), `${lang} ${sku} 缺权益行：${perk}`);
     }
     // 权益行真源＝E162_SKU_PERKS（仅剔除折扣数字行，不得增删改其余）
     for (const sku of E169.E169_TIER_ORDER) {
@@ -118,7 +119,7 @@ test('E169-③a 泪点信号命中：委屈 / 疲惫 / 压力 / 被误解 / 感�
 test('E169-③b 深层共情块：先接住少说教、不催泪、六语原生（无中英串台）', () => {
   const zh = E169.e169BuildDeepEmpathyBlock('zh', 0);
   assert.ok(/先接住，少说教/.test(zh) && /不列建议清单、不讲大道理/.test(zh), '须先接住少说教');
-  assert.ok(/微动作/.test(zh) && /至多一句，且放在最后/.test(zh), '微动作须让位为至多一句');
+  assert.ok(/微动作/.test(zh) && /在本档整体让位/.test(zh), '微动作须整体让位'); // 🔴 后继化（E170.1 入编 2026-12-15）：深层共情去打卡化 ⇒ 微动作由「至多一句」改为「整体让位、零时间点任务」
   assert.ok(/不夸张、不煽情、不堆苦情词/.test(zh), '须禁煽情堆砌');
   assert.ok(!/跨日回声/.test(zh), '无回声时不夹带回访指令');
   for (const lang of LANGS) {

@@ -145,13 +145,89 @@ export function e169TierPerks(sku, lang) {
   return (row[l] || row.en).filter((s) => !_isDiscountLine(s));
 }
 
-/** 权益答疑块（六语；块内零价格数字；末行＝机械客服尾缀黑名单） */
+/** 🆕 E170.1（主公军令 2026-12-15）：权益答疑口语化重述表（六语）——仅作用于对话注入块，付费墙真源 E162_SKU_PERKS 逐字不动。
+ *  把偏内部产品文档的生硬词换成灵宠日常口语（如中文「三场景单次深报」⇒「情爱、商道、挚友这三类双人深度报告」、「双层倾谈」⇒「随时找我深聊和每日校准」）。 */
+export const E169_COLLOQUIAL = Object.freeze({
+  zh: [
+    [/三场景单次深报 ×3/, '情爱、商道、挚友这三类双人深度报告各一份'],
+    [/任意双人 × 三场景单次深报/, '任意一对双人 × 情爱、商道、挚友这三类双人深度报告'],
+    [/三场景单次深报/, '情爱、商道、挚友这三类双人深度报告'],
+    [/缘分三场景年度报告/, '情爱、商道、挚友这三类双人年度报告'],
+    [/灵宠双层倾谈/, '随时找我深聊和每日校准'],
+    [/灵宠倾谈 (\d+) 轮/, '可以找我聊 $1 轮'],
+    [/灵宠长记忆/, '我会记得更久'],
+    [/单次深度报告/, '一份双人深度报告'],
+    [/本月月报 ＋ 财富深报 \/ 月报/, '这个月的月报 ＋ 财富深度报告和月报'],
+    [/财富年度报告 1 份（财年卷）/, '一份财富年度报告（按财年整理）'],
+    [/月卡全部权益/, '月度通行证里的全部权益'],
+    [/首日塔罗/, '第一天的塔罗'],
+  ],
+  en: [
+    [/single deep reports across all 3 scenes/, 'a deep report for each of the three pair scenes: Romance, Business and Friendship'],
+    [/deep reports across all 3 scenes/, 'a deep report for each of the three pair scenes: Romance, Business and Friendship'],
+    [/Up to 5 resonance annual reports \(3 scenes\)/, 'up to 5 pair annual reports (Romance, Business and Friendship)'],
+    [/two-tier familiar chat/, 'chat with me whenever you like, plus a daily check-in'],
+    [/(\d+) familiar-chat turns/, '$1 chats with me'],
+    [/Long-memory familiar/, 'I remember you for longer'],
+    [/single deep report/, 'one deep report for the two of you'],
+    [/This month's report \+ wealth deep \/ monthly reports/, "this month's report plus a deep wealth report and a monthly one"],
+    [/1 wealth annual report \(fiscal-year volume\)/, 'one wealth annual report (organised by fiscal year)'],
+  ],
+  fr: [
+    [/rapports approfondis dans les 3 dimensions/, 'un rapport approfondi pour chacune des trois dimensions du duo : Amour, Affaires et Amitié'],
+    [/Jusqu'à 5 bilans annuels de résonance \(3 dimensions\)/, "jusqu'à 5 bilans annuels de duo (Amour, Affaires et Amitié)"],
+    [/chat familier bi-niveau/, 'des échanges avec moi à tout moment, plus un point quotidien'],
+    [/(\d+) échanges avec votre familier/, '$1 échanges avec moi'],
+    [/Familier à mémoire longue/, 'je me souviens de vous plus longtemps'],
+    [/rapport approfondi unique/, 'un rapport approfondi pour votre duo'],
+    [/Rapport du mois \+ rapports richesse approfondi \/ mensuel/, 'le rapport du mois, plus un rapport richesse approfondi et un rapport mensuel'],
+    [/1 bilan annuel richesse \(exercice fiscal\)/, 'un bilan annuel richesse (organisé par exercice fiscal)'],
+  ],
+  es: [
+    [/informes profundos en las 3 dimensiones/, 'un informe profundo para cada una de las tres dimensiones de pareja: Romance, Negocios y Amistad'],
+    [/Hasta 5 informes anuales de resonancia \(3 dimensiones\)/, 'hasta 5 informes anuales de pareja (Romance, Negocios y Amistad)'],
+    [/chat con tu espíritu en dos niveles/, 'conversaciones conmigo cuando quieras, más un ajuste diario'],
+    [/(\d+) conversaciones con tu espíritu/, '$1 conversaciones conmigo'],
+    [/Espíritu con memoria larga/, 'te recuerdo durante más tiempo'],
+    [/informe profundo único/, 'un informe profundo para vuestra pareja'],
+    [/Informe del mes \+ informes de riqueza profundo \/ mensual/, 'el informe del mes, más un informe de riqueza profundo y uno mensual'],
+    [/1 informe anual de riqueza \(ejercicio fiscal\)/, 'un informe anual de riqueza (ordenado por ejercicio fiscal)'],
+  ],
+  th: [
+    [/รายงานเจาะลึกครบ 3 มิติ/, 'รายงานเจาะลึกคู่ทั้งสามแบบ คือ ความรัก ธุรกิจ และมิตรภาพ'],
+    [/รายงานประจำปีความสัมพันธ์สูงสุด 5 ฉบับ \(3 มิติ\)/, 'รายงานประจำปีคู่ของคุณสูงสุด 5 ฉบับ (ความรัก ธุรกิจ และมิตรภาพ)'],
+    [/สนทนาคู่หูดาวสองชั้น/, 'มาคุยกับฉันได้ทุกเมื่อ พร้อมปรับจิตใจทุกวัน'],
+    [/สนทนากับคู่หูดาว (\d+) รอบ/, 'มาคุยกับฉันได้ $1 รอบ'],
+    [/คู่หูดาวจำได้ยาวนาน/, 'ฉันจำคุณได้นานขึ้น'],
+    [/รายงานเจาะลึกครั้งเดียว/, 'รายงานเจาะลึกสำหรับคู่ของคุณ 1 ฉบับ'],
+    [/รายงานประจำเดือน \+ รายงานความมั่งคั่งรายเดือน/, 'รายงานประจำเดือนนี้ + รายงานความมั่งคั่งเชิงลึกและรายงานรายเดือน'],
+    [/รายงานประจำปีความมั่งคั่ง 1 ฉบับ \(ตามปีงบประมาณ\)/, 'รายงานประจำปีความมั่งคั่ง 1 ฉบับ (เรียงตามปีงบประมาณ)'],
+  ],
+  vi: [
+    [/báo cáo chuyên sâu cả 3 chiều/, 'báo cáo chuyên sâu cho cả ba phương diện của cặp đôi: Tình yêu, Sự nghiệp và Tình bạn'],
+    [/Tối đa 5 báo cáo năm quan hệ \(3 chiều\)/, 'tối đa 5 báo cáo năm cho cặp đôi (Tình yêu, Sự nghiệp và Tình bạn)'],
+    [/trò chuyện linh thú hai tầng/, 'trò chuyện với tôi bất cứ lúc nào, cùng một lần hiệu chỉnh hằng ngày'],
+    [/(\d+) lượt trò chuyện cùng linh thú/, '$1 lượt trò chuyện với tôi'],
+    [/Linh thú nhớ lâu/, 'tôi nhớ bạn được lâu hơn'],
+    [/báo cáo chuyên sâu một lần/, 'một báo cáo chuyên sâu cho cặp đôi của bạn'],
+    [/Báo cáo tháng này \+ báo cáo tài chính chuyên sâu \/ tháng/, 'báo cáo tháng này, kèm một báo cáo tài chính chuyên sâu và báo cáo tháng'],
+    [/1 báo cáo năm tài chính \(theo năm tài chính\)/, 'một báo cáo năm về tài chính (sắp theo năm tài chính)'],
+  ],
+});
+
+/** 对话注入用权益行（六语；真源行经口语化重述，条数与顺序不变；块内仍零价格数字） */
+export function e169ChatPerks(sku, lang) {
+  const rules = E169_COLLOQUIAL[_l(lang)] || [];
+  return e169TierPerks(sku, lang).map((s) => rules.reduce((acc, [re, to]) => acc.replace(re, to), s));
+}
+
+/** 权益答疑块（六语；块内零价格数字；权益行经 E170.1 口语化重述；末行＝机械客服尾缀黑名单） */
 export function e169BuildEntitlementBlock(lang) {
   const l = _l(lang);
   const lines = [ENTITLEMENT_RULES[l]];
   const sep = (l === 'zh' || l === 'th') ? '；' : (l === 'vi' ? '; ' : ' · ');
   for (const sku of E169_TIER_ORDER) {
-    const perks = e169TierPerks(sku, l);
+    const perks = e169ChatPerks(sku, l);
     lines.push(`- ${E169_TIER_NAMES[sku][l]}（${E169_TIER_SPAN[sku][l]}）：${perks.join(sep)}`);
   }
   lines.push(`- 客服尾缀黑名单（出现即失败）：${E169_CS_TAILS[l].join(' / ')}。`);
@@ -270,39 +346,45 @@ export function e169MarkEchoAsked(echo, todayISO) {
 const DEEP_EMPATHY_BLOCK = Object.freeze({
   zh: [
     '【深层共情档（E169 军令，违反即失败·仅主人此刻情绪脆弱/低谷时注入）】',
-    '- 先接住，少说教：这一轮不列建议清单、不讲大道理、不急着给方案；EMOTION SIGNAL TRANSLATION 里的「微动作」硬性要求在本档让位——至多一句，且放在最后，语气是「愿意就试试」，由主人决定。',
-    '- 用一两句克制而有温度的话，说出主人平时隐忍着、没说出口的那层感受（可借月亮星座的底色与此刻处境点到为止）；观察要准，不夸张、不煽情、不堆苦情词。',
-    '- 说完就停，留出空间让主人接话；不替主人下结论，不追问细节。',
+    '- 先接住，少说教：这一轮不列建议清单、不讲大道理、不急着给方案；EMOTION SIGNAL TRANSLATION 里的「微动作」在本档整体让位，不给主人布置任何带时间点的任务。',
+    '- 去打卡化（E170.1）：明确关闭「具体时间窗口＋微动作」指令——严禁硬塞「傍晚六点前花十分钟理顺安排」这类时间管理式说教，严禁给任何带具体时间点的任务或行动清单；本档优先级高于 TONE LAWS 与 EMOTION SIGNAL TRANSLATION 里的时间窗要求。',
+    '- 一句点破：用一两句克制而有温度的话，说出主人平时隐忍着、没说出口的那层感受，点破真心或处境（可借月亮星座的底色与此刻处境点到为止）；观察要准，不夸张、不煽情、不堆苦情词。',
+    '- 温柔留白收尾：结尾用一个低压力的轻问句或一句留白，自然留出让主人接着倾诉的接口；严禁「剩下的交给时间」这类把话头封死的句号式收尾，不替主人下结论，不追问细节。',
   ],
   en: [
     '[DEEP EMPATHY MODE (E169 directive — inject ONLY while the host is emotionally fragile or in a low place)]',
-    '- Hold the feeling first, teach less: no bulleted advice, no life lectures, no rushing to solutions this turn. The mandatory "micro-action" from EMOTION SIGNAL TRANSLATION yields here — at most one sentence, placed last, offered as "try it if you feel like it", the host decides.',
-    '- In one or two restrained, warm sentences, name the feeling the host usually keeps under the surface (you may touch the moon-sign undertone and what is happening right now, lightly). Be accurate, never dramatic, never milking the sadness.',
-    '- Then stop and leave room for the host to speak; do not conclude for them and do not press for details.',
+    '- Hold the feeling first, teach less: no bulleted advice, no life lectures, no rushing to solutions this turn. The "micro-action" from EMOTION SIGNAL TRANSLATION steps aside entirely here — never hand the host a task with a time attached.',
+    '- No chore-list tone (E170.1): the "precise time window + micro-action" instruction is switched OFF for this turn. Never slip in time-management advice like "take ten minutes before six to sort out your plans", and never assign any task with a specific time on it. This mode outranks the time-window rules in TONE LAWS and EMOTION SIGNAL TRANSLATION.',
+    '- One quiet insight: in one or two restrained, warm sentences, name the feeling the host usually keeps under the surface — what they truly mean or where they really stand (you may touch the moon-sign undertone and what is happening right now, lightly). Be accurate, never dramatic, never milking the sadness.',
+    '- End with gentle space: close on a low-pressure, gentle question or a soft open line that leaves room for the host to keep talking. Never close the conversation with a full stop such as "leave the rest to time"; do not conclude for them and do not press for details.',
   ],
   fr: [
     '[MODE EMPATHIE PROFONDE (directive E169 — à injecter UNIQUEMENT quand l’hôte est fragile ou en bas de vague)]',
-    '- Accueillir d’abord, expliquer moins : pas de liste de conseils, pas de leçon de vie, pas de précipitation vers des solutions ce tour. Le « micro-geste » imposé par EMOTION SIGNAL TRANSLATION s’efface ici — une phrase au plus, à la fin, proposée comme « à essayer si ça vous dit », c’est l’hôte qui décide.',
-    '- En une ou deux phrases retenues et chaleureuses, nommer ce que l’hôte garde habituellement pour lui (on peut effleurer la tonalité du signe lunaire et la situation présente, avec légèreté). Être juste, jamais dramatique, jamais appuyer sur la tristesse.',
-    '- Puis s’arrêter et laisser la place à l’hôte ; ne pas conclure à sa place et ne pas chercher les détails.',
+    '- Accueillir d’abord, expliquer moins : pas de liste de conseils, pas de leçon de vie, pas de précipitation vers des solutions ce tour. Le « micro-geste » imposé par EMOTION SIGNAL TRANSLATION s’efface entièrement ici — jamais de tâche avec une heure dessus.',
+    '- Zéro ton de liste de tâches (E170.1) : l’instruction « fenêtre de temps précise + micro-geste » est désactivée pour ce tour. Ne jamais glisser de conseil d’agenda du type « prends dix minutes avant dix-huit heures pour remettre de l’ordre », ni confier la moindre tâche à horaire fixe. Ce mode prime sur les règles de fenêtre de temps de TONE LAWS et EMOTION SIGNAL TRANSLATION.',
+    '- Une seule mise au jour : en une ou deux phrases retenues et chaleureuses, nommer ce que l’hôte garde habituellement pour lui — ce qu’il pense vraiment ou là où il en est (on peut effleurer la tonalité du signe lunaire et la situation présente, avec légèreté). Être juste, jamais dramatique, jamais appuyer sur la tristesse.',
+    '- Finir sur un espace doux : clore par une question légère et sans pression, ou une phrase ouverte qui laisse à l’hôte la place de continuer. Ne jamais refermer la conversation sur un point final du type « laisse le reste au temps » ; ne pas conclure à sa place et ne pas chercher les détails.',
   ],
   es: [
     '[MODO EMPATÍA PROFUNDA (directiva E169 — inyectar SOLO cuando el anfitrión está frágil o en un momento bajo)]',
-    '- Sostener primero, enseñar menos: sin listas de consejos, sin sermones, sin correr hacia soluciones en este turno. El «micro-gesto» obligatorio de EMOTION SIGNAL TRANSLATION cede aquí: como mucho una frase, al final, ofrecida como «pruébalo si te apetece», y el anfitrión decide.',
-    '- En una o dos frases contenidas y cálidas, nombra lo que el anfitrión suele callarse (puedes rozar el tono de su signo lunar y lo que vive ahora, con ligereza). Sé certero, nunca dramático, nunca exprimir la tristeza.',
-    '- Después detente y deja espacio para que el anfitrión hable; no concluyas por él ni insistas en los detalles.',
+    '- Sostener primero, enseñar menos: sin listas de consejos, sin sermones, sin correr hacia soluciones en este turno. El «micro-gesto» de EMOTION SIGNAL TRANSLATION se aparta por completo aquí: nunca entregar al anfitrión una tarea con hora.',
+    '- Cero tono de lista de tareas (E170.1): la instrucción «ventana de tiempo precisa + micro-gesto» queda desactivada en este turno. Nunca colar consejos de agenda tipo «tómate diez minutos antes de las seis para ordenar tus planes», ni asignar ninguna tarea con una hora concreta. Este modo prevalece sobre las reglas de ventana de tiempo de TONE LAWS y EMOTION SIGNAL TRANSLATION.',
+    '- Una sola intuición: en una o dos frases contenidas y cálidas, nombra lo que el anfitrión suele callarse — lo que de verdad siente o dónde está parado (puedes rozar el tono de su signo lunar y lo que vive ahora, con ligereza). Sé certero, nunca dramático, nunca exprimir la tristeza.',
+    '- Terminar dejando espacio: cierra con una pregunta ligera y sin presión, o una frase abierta que deje al anfitrión la posibilidad de seguir hablando. Nunca cierres la conversación con un punto final tipo «deja el resto al tiempo»; no concluyas por él ni insistas en los detalles.',
   ],
   th: [
     '[โหมดเข้าใจอย่างลึกซึ้ง (คำสั่ง E169 — ใส่เฉพาะเมื่อเจ้าของกำลังใจอ่อนหรืออยู่ในช่วงต่ำ)]',
-    '- รับใจก่อน สอนให้น้อยลง: รอบนี้ห้ามรายการคำแนะนำ ห้ามสอนชีวิต ห้ามรีบเสนอทางแก้ ข้อบังคับเรื่อง "การกระทำเล็กๆ" ใน EMOTION SIGNAL TRANSLATION ยอมลดหย่อนตรงนี้ ขอเพียงหนึ่งประโยคเป็นที่สุด วางไว้ท้ายสุด พูดแบบ "ลองดูถ้าอยาก" แล้วให้เจ้าของตัดสินใจเอง',
-    '- ใช้หนึ่งถึงสองประโยคที่คุมอารมณ์แต่อบอุ่น พูดถึงความรู้สึกที่เจ้าของมักเก็บไว้ในใจ (อาจแตะโทนของราศีดวงจันทร์กับสถานการณ์ตรงหน้าอย่างเบามือ) ให้ตรงจุด ไม่เว่อร์ ไม่เล่นน้ำตา ไม่ซ้ำคำเศร้า',
-    '- พูดแล้วหยุด เว้นที่ให้เจ้าของได้พูดต่อ ไม่สรุปแทน ไม่รื้อรายละเอียด',
+    '- รับใจก่อน สอนให้น้อยลง: รอบนี้ห้ามรายการคำแนะนำ ห้ามสอนชีวิต ห้ามรีบเสนอทางแก้ ข้อบังคับเรื่อง "การกระทำเล็กๆ" ใน EMOTION SIGNAL TRANSLATION ยอมลดหย่อนทั้งหมดตรงนี้ ห้ามมอบงานที่มีเวลากำหนดให้เจ้าของ',
+    '- เลิกน้ำเสียงตารางงาน (E170.1): คำสั่ง "ช่วงเวลาที่ชัดเจน + การกระทำเล็กๆ" ถูกปิดไว้สำหรับรอบนี้ ห้ามแอบสอนเรื่องจัดเวลาแบบ "ก่อนหกโมงเย็นใช้สิบนาทีจัดลำดับให้เรียบร้อย" และห้ามให้งานที่มีเวลาระบุ โหมดนี้สำคัญกว่ากฎช่วงเวลาใน TONE LAWS และ EMOTION SIGNAL TRANSLATION',
+    '- จุดใจหนึ่งประโยค: ใช้หนึ่งถึงสองประโยคที่คุมอารมณ์แต่อบอุ่น พูดถึงความรู้สึกที่เจ้าของมักเก็บไว้ในใจ ว่าใจจริงคิดอย่างไรหรือกำลังอยู่ตรงไหน (อาจแตะโทนของราศีดวงจันทร์กับสถานการณ์ตรงหน้าอย่างเบามือ) ให้ตรงจุด ไม่เว่อร์ ไม่เล่นน้ำตา ไม่ซ้ำคำเศร้า',
+    '- ปิดท้ายด้วยพื้นที่ว่างที่อ่อนโยน: จบด้วยคำถามเบาๆ ที่ไม่กดดัน หรือประโยคเปิดที่เว้นที่ให้เจ้าของได้พูดต่อ ห้ามปิดบทสนทนาด้วยวรรคทุกตอนแบบ "เรื่องที่เหลือฝากให้เวลา" ไม่สรุปแทน ไม่รื้อรายละเอียด',
   ],
   vi: [
     '[CHẾ ĐỘ THẤU CẢM SÂU (chỉ thị E169 — chỉ chèn khi chủ nhân đang tổn thương hoặc rơi vào lúc thấp)]',
-    '- Giữ lấy cảm xúc trước, dạy dỗ sau: vòng này không liệt kê lời khuyên, không giảng đạo lý, không vội đưa giải pháp. Yêu cầu "hành động nhỏ" bắt buộc trong EMOTION SIGNAL TRANSLATION nhường chỗ ở đây — nhiều nhất một câu, đặt cuối, nói kiểu "thử nếu bạn muốn", chủ nhân quyết định.',
-    '- Bằng một hai câu tiết chế mà ấm, gọi tên điều chủ nhân thường giấu trong lòng (có thể chạm nhẹ sắc thái cung Mặt Trăng và hoàn cảnh hiện tại). Chính xác, không kịch tính, không vắt lấy nỗi buồn.',
-    '- Rồi dừng lại, nhường chỗ cho chủ nhân nói; không kết luận thay, không truy hỏi chi tiết.',
+    '- Giữ lấy cảm xúc trước, dạy dỗ sau: vòng này không liệt kê lời khuyên, không giảng đạo lý, không vội đưa giải pháp. Yêu cầu "hành động nhỏ" trong EMOTION SIGNAL TRANSLATION nhường chỗ hoàn toàn ở đây — không giao cho chủ nhân việc nào có giờ giấc.',
+    '- Không giọng danh sách việc phải làm (E170.1): chỉ dẫn "khung giờ cụ thể + hành động nhỏ" bị tắt hoàn toàn trong vòng này. Tuyệt đối không lén nhắn nhủ kiểu "dùng mười phút trước sáu giờ tối để sắp xếp lại cho gọn", và không giao bất kỳ việc nào có giờ giấc cụ thể. Chế độ này ưu tiên hơn luật khung giờ trong TONE LAWS và EMOTION SIGNAL TRANSLATION.',
+    '- Một câu chạm đúng: bằng một hai câu tiết chế mà ấm, gọi tên điều chủ nhân thường giấu trong lòng — điều thật lòng nghĩ hoặc đang đứng ở đâu (có thể chạm nhẹ sắc thái cung Mặt Trăng và hoàn cảnh hiện tại). Chính xác, không kịch tính, không vắt lấy nỗi buồn.',
+    '- Kết thúc bằng khoảng trống dịu dàng: đóng lại bằng một câu hỏi nhẹ nhàng, không áp lực, hoặc một câu bỏ ngỏ để chủ nhân có thể nói tiếp. Tuyệt đối không đóng bộc trò chuyện bằng dấu chấm hết như "phần còn lại hãy để thời gian lo"; không kết luận thay, không truy hỏi chi tiết.',
   ],
 });
 
@@ -331,6 +413,6 @@ export function e169BuildDeepEmpathyBlock(lang, echoDays) {
 
 export default {
   E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
-  e169DetectIntents, e169TierPerks, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
+  e169DetectIntents, e169TierPerks, e169ChatPerks, E169_COLLOQUIAL, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
   e169ReadEcho, e169CaptureEcho, e169EchoDecision, e169MarkEchoAsked, e169BuildEchoLine, e169BuildDeepEmpathyBlock,
 };

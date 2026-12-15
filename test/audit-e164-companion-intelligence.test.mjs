@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 71000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000）
+  const ep = SERVER.slice(epIdx, epIdx + 76000); // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000；🔴 后继化 E170.1：快慢双模分流＋观测累加器入路由 ⇒ done 帧实距 71659 ⇒ 76000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
   assert.ok(ep.includes('const _e164 = await _e164Core();'), '路由内核加载');
@@ -287,7 +287,7 @@ test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算�
   assert.ok(ep.indexOf('_e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History)') < ep.indexOf('const _e164SenseP =') && ep.includes("_e1641GeoSync.eff.branch === 'A'") && ep.includes('timedOut: true'), 'E164.1：地理态同步段先行落档；网络段超时以同步段兜底（分支 A 城市绝不因超时丢失，分支 B 超时退回轻问）');
   assert.equal(ep.includes('timeoutMs: 2800'), false, '网络段单请求硬超时统一走 E164_NET_TIMEOUT_MS');
   assert.ok(ep.indexOf('_e164SenseP = _e164') < ep.indexOf('await resolveFamiliarChatTruth('), '气象解析与星历真值并行');
-  assert.ok(ep.includes('onDelta, model: _e162Mdl'), '主流/续写/重试/兜底走协议过滤器');
+  assert.ok(ep.includes('onDelta, model: _e1701Mdl'), '主流/续写/重试/兜底走协议过滤器'); // 🔴 后继化（E170.1 入编 2026-12-15）：模型实参改随分流模型 _e1701Mdl（_e162Mdl 经其派生）
   assert.equal(count(ep, 'onDelta: deltaGuard'), 0, 'deltaGuard 不再被流调用直接消费');
   assert.equal(count(ep, 'onDelta: emitDelta'), 0, 'emitDelta 不再被流调用直接消费（协议零外泄）');
   assert.ok(ep.includes('const delta = (t) => onDelta(t);'), '续写路径同走过滤器');

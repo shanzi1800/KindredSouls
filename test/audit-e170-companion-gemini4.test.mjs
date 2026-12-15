@@ -35,16 +35,17 @@ test('E170-① 模型真源：旗舰缺省 gemini-4-hydrogen，流式/非流式�
 
 test('E170-② 生成配置：thinkingLevel low ＋ maxOutputTokens 1600；零 thinkingBudget', () => {
   assert.ok(STREAM.includes('thinkingConfig: { thinkingLevel: \'low\' }'), '须显式 thinkingLevel: low（不设则默认 high，拖慢首字且挤占输出上限）');
-  assert.ok(!/thinkingConfig:\s*\{\s*thinkingBudget/.test(STREAM), 'Gemini 4 弃用 thinkingBudget（不报错但不生效）');
-  const caps = [...STREAM.matchAll(/maxOutputTokens: (\d+)/g)].map((m) => Number(m[1]));
-  assert.ok(caps.length >= 2, '主配置与兼容壳均须声明 maxOutputTokens');
-  for (const n of caps) assert.ok(n >= 1600, `maxOutputTokens 须 ≥1600（思考 token 计入输出），实际 ${n}`);
+  const main = STREAM.slice(STREAM.indexOf('const FAMILIAR_CHAT_GEN_CONFIG = {'), STREAM.indexOf('const FAMILIAR_CHAT_GEN_CONFIG_PLAIN'));
+  assert.ok(!/thinkingConfig:\s*\{\s*thinkingBudget/.test(main), 'Gemini 4 缺省配置弃用 thinkingBudget（不报错但不生效）'); // 🔴 后继化（E170.1 入编）：快通道配置另含 thinkingBudget:0，仅 gemini-3.5-flash 使用
+  const caps = [...main.matchAll(/maxOutputTokens: (\d+)/g)].map((m) => Number(m[1]));
+  const plainCap = Number((STREAM.match(/FAMILIAR_CHAT_GEN_CONFIG_PLAIN = \{[^}]*maxOutputTokens: (\d+)/) || [])[1]);
+  for (const n of [...caps, plainCap]) assert.ok(n >= 1600, `maxOutputTokens 须 ≥1600（思考 token 计入输出），实际 ${n}`);
 });
 
-test('E170-③ 留痕标签随真实模型：routes 不得硬编码 gemini-3.5-flash:', () => {
-  assert.ok(!ROUTES.includes("'gemini-3.5-flash:"), 'done 帧 / 日志的模型标签须随 _e162Mdl');
+test('E170-③ 留痕标签随真实模型：routes 不得硬编码 gemini-3.5-flash:', () => { // 🔴 后继化（E170.1 入编）：标签改随分流模型 _e1701Mdl
+  assert.ok(!ROUTES.includes("'gemini-3.5-flash:"), 'done 帧 / 日志的模型标签须随分流模型');
   for (const tail of ["':' + (_e1641CityVio", "':resumed'", "':once'", "':e1653-travel-ip-retry'"]) {
-    assert.ok(ROUTES.includes(`model = _e162Mdl + ${tail}`), `标签 ${tail} 须由 _e162Mdl 派生`);
+    assert.ok(ROUTES.includes(`model = _e1701Mdl + ${tail}`), `标签 ${tail} 须由 _e1701Mdl 派生`);
   }
 });
 

@@ -20,14 +20,21 @@ const FAMILIAR_CHAT_GEN_CONFIG = {
 };
 /** 兼容壳：未来模型版本若不接受 thinkingConfig（400），摘掉该字段重试 */
 const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutputTokens: 1600 };
+// 🆕 E170.1（主公军令 2026-12-15）：快慢双模分流——快通道生成配置（gemini-3.5-flash · 关闭思考）。
+//    · 容器探针实测：Hydrogen 最低只支持 thinkingLevel:'low'（minimal ⇒ 400），low 档首字 4.5s / 730 思考 token
+//      ⇒ 日常短寒暄走 gemini-3.5-flash＋thinkingBudget:0（探针首字 0.76s / 0 思考 token），深思轮仍走 Hydrogen low。
+//    · 仅由 routes 按分流裁决显式传入 genConfig；缺省仍为 Hydrogen low（零行为变更）。
+const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } };
 
-/** 🐾 E66：Gemini 流式（主通道，alt=sse 原生流） */
-async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
+/** 🐾 E66：Gemini 流式（主通道，alt=sse 原生流）
+ *  🆕 E170.1：genConfig 可注入（快通道配置；缺省 Hydrogen low）；onStats 回传 { ttftMs, thoughtTokens, outputTokens, inputTokens }（仅计数，绝不含正文） */
+async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta, model, genConfig, onStats }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   // 🧪 GEMINI_BASE_URL 仅用于本地离线验真（mock SSE），生产不设 ⇒ 默认官方端点
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
   const url = `${base}/v1beta/models/${model || 'gemini-4-hydrogen'}:streamGenerateContent?alt=sse&key=${key}`; // 🆕 E170：缺省模型 gemini-3.5-flash ⇒ gemini-4-hydrogen
+  const _e1701Gen = genConfig || FAMILIAR_CHAT_GEN_CONFIG; // 🆕 E170.1：分流裁决后的生成配置
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({
@@ -48,7 +55,7 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
     signal,
     body: buildBody(gen),
   });
-  let r = await post(FAMILIAR_CHAT_GEN_CONFIG);
+  let r = await post(_e1701Gen);
   if (r.status === 400) {
     console.warn('[E66] gemini 400 with thinkingConfig, retry plain');
     r = await post(FAMILIAR_CHAT_GEN_CONFIG_PLAIN);
@@ -62,6 +69,9 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   let buf = '';
   let out = '';
   let lastFinish = '';
+  const _e1701T0 = Date.now(); // 🆕 E170.1：服务端首字计时起点（发出请求前）
+  let _e1701Ttft = null;
+  let _e1701Usage = null;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -76,8 +86,9 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
       try {
         const j = JSON.parse(payload);
         if (j?.candidates?.[0]?.finishReason) lastFinish = j.candidates[0].finishReason;
+        if (j?.usageMetadata) _e1701Usage = j.usageMetadata; // 🆕 E170.1：末帧 usageMetadata（thoughts/candidates/prompt token 计数）
         const txt = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-        if (txt) { out += txt; onDelta(txt); }
+        if (txt) { out += txt; if (_e1701Ttft === null) _e1701Ttft = Date.now() - _e1701T0; onDelta(txt); }
       } catch { /* 半包忽略，下一轮补齐 */ }
     }
   }
@@ -85,7 +96,24 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   if (out && lastFinish && lastFinish !== 'STOP' && lastFinish !== 'MAX_TOKENS') {
     console.warn(`[E69] gemini 流 finishReason=${lastFinish}（非 STOP）len=${out.length}`);
   }
+  _e1701EmitStats(onStats, { ttftMs: _e1701Ttft, totalMs: Date.now() - _e1701T0, usage: _e1701Usage, finishReason: lastFinish });
   return out;
+}
+
+/** 🆕 E170.1：耗时与成本观测回传（仅计数；回调异常/缺席 ⇒ 静默零破坏） */
+function _e1701EmitStats(onStats, o) {
+  if (typeof onStats !== 'function') return;
+  try {
+    const u = o && o.usage;
+    onStats({
+      ttftMs: (o && Number.isFinite(o.ttftMs)) ? o.ttftMs : null,
+      totalMs: (o && Number.isFinite(o.totalMs)) ? o.totalMs : null,
+      thoughtTokens: (u && Number.isFinite(Number(u.thoughtsTokenCount))) ? Number(u.thoughtsTokenCount) : (u ? 0 : null),
+      outputTokens: (u && Number.isFinite(Number(u.candidatesTokenCount))) ? Number(u.candidatesTokenCount) : null,
+      inputTokens: (u && Number.isFinite(Number(u.promptTokenCount))) ? Number(u.promptTokenCount) : null,
+      finishReason: (o && o.finishReason) || null,
+    });
+  } catch { /* fail-soft */ }
 }
 
 /** E69：句子完整性守卫——正文不以终止符收尾 ⇒ 视为半句（触发断点续写） */
@@ -110,11 +138,12 @@ const E69_CONTINUE_HINT = {
 };
 
 /** 🐾 E66：Gemini 非流式兜底（复用既有线上验证形态 generateContent → 切块伪流式） */
-async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta, model }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）
+async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDelta, model, genConfig, onStats }) { // 🛍️ E162-刀四：model 可注入（旗舰/轻量双层）；🆕 E170.1：genConfig/onStats 随流式同款
   const key = getGeminiKey();
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   const base = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
   const url = `${base}/v1beta/models/${model || 'gemini-4-hydrogen'}:generateContent?key=${key}`;
+  const _e1701Gen = genConfig || FAMILIAR_CHAT_GEN_CONFIG; // 🆕 E170.1：分流裁决后的生成配置
   const buildBody = (gen) => JSON.stringify({
     systemInstruction: { parts: [{ text: systemText }] },
     contents: messages.map((m) => ({
@@ -123,11 +152,12 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
     })),
     generationConfig: gen,
   });
+  const _e1701T0 = Date.now();
   let r = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal,
-    body: buildBody(FAMILIAR_CHAT_GEN_CONFIG),
+    body: buildBody(_e1701Gen),
   });
   if (r.status === 400) {
     r = await fetch(url, {
@@ -139,6 +169,7 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
   }
   if (!r.ok) throw new Error(`gemini once http ${r.status}`);
   const j = await r.json();
+  const _e1701Total = Date.now() - _e1701T0;
   const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   if (!text) throw new Error('gemini once empty');
   // 伪流式：按 12 字切块，18ms 间隔（保留逐句质感，非真流但观感连续）
@@ -148,13 +179,16 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
     // eslint-disable-next-line no-await-in-loop
     await new Promise((res) => setTimeout(res, 18));
   }
+  // 🆕 E170.1：非流式无「首字」概念 ⇒ ttftMs 记为整包到达耗时，token 计数取响应 usageMetadata
+  _e1701EmitStats(onStats, { ttftMs: _e1701Total, totalMs: _e1701Total, usage: j?.usageMetadata || null, finishReason: j?.candidates?.[0]?.finishReason || null });
   return text;
 }
 
-/** 🐾 E66：DeepSeek 流式（降级通道，OpenAI 兼容 sse） */
-async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelta }) {
+/** 🐾 E66：DeepSeek 流式（降级通道，OpenAI 兼容 sse）🆕 E170.1：onStats 回传首字耗时与 token 计数（与 Gemini 主通道同款） */
+async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelta, onStats }) {
   const key = process.env.DEEPSEEK_API_KEY;
   if (!key) throw new Error('DEEPSEEK_API_KEY not configured');
+  const _e1701T0 = Date.now();
   const r = await fetch('https://api.deepseek.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Buffer.from(key).toString('ascii')}` },
@@ -172,6 +206,8 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
   const dec = new TextDecoder();
   let buf = '';
   let out = '';
+  let _e1701Ttft = null;
+  let _e1701Usage = null;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -185,11 +221,17 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
       if (!payload || payload === '[DONE]') continue;
       try {
         const j = JSON.parse(payload);
+        if (j?.usage) _e1701Usage = j.usage; // 🆕 E170.1：末帧 usage（OpenAI 形制）
         const txt = j?.choices?.[0]?.delta?.content || '';
-        if (txt) { out += txt; onDelta(txt); }
+        if (txt) { out += txt; if (_e1701Ttft === null) _e1701Ttft = Date.now() - _e1701T0; onDelta(txt); }
       } catch { /* 半包忽略 */ }
     }
   }
+  // 🆕 E170.1：DeepSeek usage 为 prompt_tokens/completion_tokens（无思考 token）⇒ 映射为 Gemini 同形
+  _e1701EmitStats(onStats, {
+    ttftMs: _e1701Ttft, totalMs: Date.now() - _e1701T0, finishReason: null,
+    usage: _e1701Usage ? { promptTokenCount: _e1701Usage.prompt_tokens, candidatesTokenCount: _e1701Usage.completion_tokens } : null,
+  });
   return out;
 }
 
@@ -203,6 +245,7 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
   return {
     FAMILIAR_CHAT_GEN_CONFIG,
     FAMILIAR_CHAT_GEN_CONFIG_PLAIN,
+    FAMILIAR_CHAT_GEN_CONFIG_FAST, // 🆕 E170.1：快通道生成配置（经 index.mjs 展开注入 routes ctx）
     streamFamiliarChatGemini,
     _e69IsCompleteSentence,
     E69_CONTINUE_HINT,

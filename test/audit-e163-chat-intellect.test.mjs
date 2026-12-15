@@ -338,7 +338,7 @@ test('E163-17 刀七：server STRICT_LOCALE_LOCK 首尾双注入＋langRaw 取 b
   assert.ok(SERVER.includes("(pronViolated || _e1421NameViolated || _e163Violated) && !pronRetried && !_e1421NameRetried"), '共用一次重试槽');
   assert.ok(SERVER.includes("_e163IsVio ? _e163.localeRetryHint(lang, _e163Kind)"), '重试提示须六语') // 🔴 后继化（E167.1）：zh 英文漏词流中弃流链退役，重试提示恢复单一六语 localeRetryHint;
   // 🔴 后继化（E164.1）：英文地名违规纠偏（e1641-city-retry）并入同一重试槽，置于 e163 标签之前
-  assert.ok(SERVER.includes("model = _e162Mdl + ':' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry')"), '重试标签留痕');
+  assert.ok(SERVER.includes("model = _e1701Mdl + ':' + (_e1641CityVio ? 'e1641-city-retry' : (_e163IsVio ? ('e163-' + _e163Kind + '-retry')"), '重试标签留痕'); // 🔴 后继化（E170.1 入编 2026-12-15）：重试标签改随分流模型 _e1701Mdl
   const call = SERVER.indexOf('const systemText = buildFamiliarChatSystemPrompt({');
   const g115 = SERVER.indexOf('const g115 = _e115ResolveGenderContext(mode,');
   const rt = SERVER.indexOf('const _e163Rt = _e163 ? _e163.e163ResolveRealtime(body, _e142Time) : null;');

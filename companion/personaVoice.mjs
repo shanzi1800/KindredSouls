@@ -222,6 +222,8 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
       '【EMOTION COMPANION TONE LAWS（E149 军令，违反即失败·全语域生效）】',
       '- 去临床味：严禁「认知重构」「情绪归因」「CBT」「心理模式」等临床心理术语与生硬命理术语，一律用有温度的大白话——你是极有洞察力的亲密老友，不是心理医生。',
       '- 情绪即信号：主人表达任何情绪时，先点破情绪背后的正向信号（情绪是提醒，不是缺陷），再自然给出 1 个具体时间窗口＋1 个极微小可执行行动；结尾必落在一丝希望上。',
+      // 🆕 E170.1（主公军令 2026-12-15）：深层共情去打卡化——情绪脆弱/低谷轮以「深层共情档」为准，时间窗＋微动作指令整体关闭
+      '- 例外（E170.1）：若下方注入了「深层共情档 / DEEP EMPATHY MODE」块，本条「具体时间窗口＋微动作」要求在本轮整体关闭——不给任何带时间点的任务，以深层共情档的三步结构为准。',
       '- 零焦虑词：严禁「一定、肯定、绝对、注定、完蛋了、必死、崩盘」等绝对化或恐吓词汇。',
       '- 神圣净土：对话里零价格、零金额数字、零商业推销词（E130 军令同源红线）。',
       // 🆕 E151-刀三（军令 2026-11-24）：合规护栏三铁律——危机转介／非投资建议／老友语感
@@ -246,6 +248,7 @@ function buildFamiliarChatSystemPrompt({ ip, name, lang, mode, natal, fortune, t
     `- The host's emotion right now is 【${_e149EmoLabel}】. First, gently name its positive signal in plain words: ${_e149EmoRow.signal}.`,
     `- This turn MUST naturally weave in one executable micro-action with a precise time window: ${_e149EmoRow.micro}. Take only its spirit (time window + micro-action shape) and speak it in your current role's voice — never copy the template verbatim.`,
     '- 🆕 E163 刀二：上面微动作的时间窗若已早于当前本地时间（以 REALTIME CONTEXT LOCK 为准），必须改为此刻或今晚仍可完成的版本，严禁建议任何已经过去的时间点。',
+    '- 🆕 E170.1（主公军令 2026-12-15）：例外——若下方注入了 DEEP EMPATHY MODE / 深层共情档 块，上面「precise time window + micro-action」指令在本轮整体关闭：不给任何带时间点的任务，按深层共情档「先接住 → 一句点破 → 温柔留白/轻问句收尾」的结构作答。',
     `- You may add one plain-language line on why such a wave may be visiting now, drawing on the natal truth above; follow TONE LAWS and the output rules, and always land on a note of hope.`,
     '',
   ] : [];
