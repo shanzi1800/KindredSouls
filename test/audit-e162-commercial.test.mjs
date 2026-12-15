@@ -189,15 +189,15 @@ test('E162-3 刀三 · 配额原子扣减 × 零误扣 × 硬限额矩阵 × SQL
   // 缓存命中 ⇒ 0 扣
   const hit = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now, hitCache: true });
   assert.equal(hit.deducted, 0); assert.equal(hit.reason, 'CACHE_HIT_ZERO_DEDUCT');
-  assert.equal((await store.read('u1', '2026-12')), null, '命中缓存不落账');
+  assert.equal((await store.read('u1', 'once:single')), null, '命中缓存不落账（E170.6：一次性档走终身固定键）');
   // 匿名 ⇒ 放行
   assert.equal((await Q.e162QuotaGate(store, { userId: '', sku: 'single_report', bucket: 'deep', now })).reason, 'ANONYMOUS');
   // 真实生成 ⇒ 扣 1；失败 ⇒ release 回滚
   const g = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now });
-  assert.equal(g.deducted, 1); assert.equal((await store.read('u1', '2026-12')).deep_reports_used, 1);
+  assert.equal(g.deducted, 1); assert.equal((await store.read('u1', 'once:single')).deep_reports_used, 1);
   await g.release(); await g.release();
-  assert.equal((await store.read('u1', '2026-12')).deep_reports_used, 0, '回滚幂等');
-  // 单次档深报 1/月硬顶
+  assert.equal((await store.read('u1', 'once:single')).deep_reports_used, 0, '回滚幂等');
+  // 单次档深报 1 次买断硬顶（🛠️ E170.6：固定账本键，不跨月刷新）
   const a = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now });
   assert.equal(a.ok, true);
   const b = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'single_report', bucket: 'deep', now });
@@ -259,11 +259,12 @@ test('E162-4 刀四 · 双层路由 pro/lite/cap × 滑动窗口 × 600 截断 �
   assert.deepEqual(adm.revoked, ['s2'], '最早（s1 已刷新 ⇒ s2 最旧）被吊销');
   assert.equal(adm.active.length, 2);
   // 服务端接线
-  assert.ok(SERVER.includes("const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim() : _e162ProModel;"), 'PRO/LITE 模型路由');
+  assert.ok(SERVER.includes("String(process.env.LITE_CHAT_MODEL || 'gemini-3.5-flash').trim()"), 'PRO/LITE 模型路由（E170.6：轻量缺省回落快通道 flash，不随旗舰）');
   assert.ok(SERVER.includes("process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen'"), '旗舰模型 env（E170：Gemini 4 Hydrogen）');
   assert.ok(SERVER.includes('e162TruncateInput(m.content, E162_INPUT_MAX_CHARS)'), '600 截断');
   assert.ok(SERVER.includes('messages = e162ChatWindow(messages, { tier: _e162Tier, singleSku: _e162SingleSku });'), '滑动窗口');
-  assert.ok(SERVER.includes("e162T('quota_chat_soft_cap', lang)") && SERVER.includes("model: 'quota-soft-cap'"), '软顶温和话术（绝不裸 429）');
+  // 🔁 后继化 E170.6：触顶话术三态分流（单次用尽 / 日限 / 月限），原单键 quota_chat_soft_cap 退役
+  assert.ok(SERVER.includes("e162T(_e162CapKey, lang)") && SERVER.includes('chat_cap_once_exhausted') && SERVER.includes('chat_cap_daily') && SERVER.includes('chat_cap_monthly') && SERVER.includes("model: 'quota-soft-cap'"), '软顶温和话术三态（绝不裸 429）');
   assert.ok(SERVER.includes('async function e162DeviceAdmit(req, userId)') && SERVER.includes('const out = e162SessionAdmission(_e162Sessions.get(userId) || [], sid, nowMs);') && SERVER.includes('device cap (2)'), '设备 2 台');
   assert.ok(SERVER.includes("if (_e162Prev) await Promise.race([_e162Prev, new Promise((r) => setTimeout(r, 30000))])"), '在途并发 1（排队等待）');
   assert.ok(SERVER.includes("bucket: _e162Route.model === 'lite' ? 'chat_lite' : 'chat_pro'"), '成稿后账本扣减');
@@ -436,7 +437,8 @@ test('E162-8 刀八 · Stripe 验签/幂等/四事件闭环 × 四 Price env × 
   assert.ok(SERVER.includes("code: 'PRICE_NOT_CONFIGURED'"), 'live 未配置 Price ⇒ 友好 400');
   assert.ok(SERVER.includes('stripe.webhooks.constructEvent'), 'webhook 验签常驻');
   // 字典 12 键 × 6 语逐字（非空；泰语零拉丁残留）
-  assert.equal(I.E162_I18N_KEYS.length, 12);
+  // 🔁 后继化 E170.6：新增对话触顶三态话术 chat_cap_daily / chat_cap_monthly / chat_cap_once_exhausted ⇒ 15 键
+  assert.equal(I.E162_I18N_KEYS.length, 15);
   for (const k of I.E162_I18N_KEYS) for (const l of LANGS) {
     const v = I.E162_I18N[k][l];
     assert.ok(typeof v === 'string' && v.trim().length > 0, `${k}/${l} 空`);

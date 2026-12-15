@@ -192,7 +192,6 @@ async function readCompatSSEStream(
     bonusDetail: { zh:'看透TA此时此刻对你的真实想法', en:'See what they truly think about you now', es:'Descubre qué piensan realmente de ti ahora', fr:'Découvrez ce qu\'ils pensent vraiment de vous maintenant', th:'ดูสิ่งที่พวกเขาคิดเกี่ยวกับคุณตอนนี้', vi:'Xem họ thực sự nghĩ gì về bạn ngay bây giờ' },
     priceLabel: { zh:'单次', en:'one-time', es:'una vez', fr:'une fois', th:'ครั้งเดียว', vi:'lần dùng' },
     unlockBtn: { zh:'立即解锁', en:'Unlock Now', es:'Desbloquear Ahora', fr:'Débloquer Maintenant', th:'ปลดล็อกเลย', vi:'Mở khóa ngay' },
-    subscription: { zh:'月 · 无限次解读', en:'mo · Unlimited', es:'mes · Ilimitado', fr:'mois · Illimité', th:'เดือน · ไม่จำกัด', vi:'tháng · Không giới hạn' },
     trustItems: {
       zh: ['安全支付','即时生成','支持退款'],
       en: ['Secure','Instant','Refundable'],

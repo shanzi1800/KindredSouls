@@ -5,7 +5,7 @@ export type E162Locale = 'zh' | 'en' | 'fr' | 'es' | 'th' | 'vi';
 export type E162Key =
   | 'sku_single_title' | 'sku_bundle_title' | 'sku_monthly_title' | 'sku_vip_title'
   | 'tarot_member_upsell' | 'annual_vip_only_hint' | 'annual_sealed_banner' | 'wealth_fy_rollover_badge'
-  | 'quota_report_soft_cap' | 'quota_chat_soft_cap' | 'almanac_card_title' | 'almanac_card_subtitle';
+  | 'quota_report_soft_cap' | 'quota_chat_soft_cap' | 'chat_cap_daily' | 'chat_cap_monthly' | 'chat_cap_once_exhausted' | 'almanac_card_title' | 'almanac_card_subtitle';
 export interface E162Sku { id: E162SkuId; price: number; mode: 'payment' | 'subscription'; interval?: string; legacyPlans?: readonly string[] }
 export interface KVLike { getItem(key: string): string | null; setItem(key: string, v: string): void; removeItem(key: string): void }
 

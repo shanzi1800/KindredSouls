@@ -92,6 +92,8 @@ interface TarotDailyData {
 
 const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz, onPurchase, gate = null, accordion = null, scene = 'romance', onPhaseChange, partnerBirthDate = '' }: TarotDailyCardProps) => {
   const [phase, setPhase] = useState<'probe' | 'locked' | 'limit' | 'error' | 'done' | 'gate'>('probe');
+  // 🛠️ E170.6：服务端限流话术（E162_QUOTA_SOFT_CAP 六语；空串 ⇒ 回退 L_LIMIT 日限文案）
+  const [limitMsg, setLimitMsg] = useState('');
   const [data, setData] = useState<TarotDailyData | null>(null);
   const probingRef = useRef(false);
 
@@ -128,6 +130,11 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
       } else if (res.status === 401 || res.status === 402) {
         setPhase('locked');
       } else if (res.status === 403 || res.status === 429) {
+        // 🛠️ E170.6（主公军令 2026-12-15）：403 E162_QUOTA_SOFT_CAP ⇒ 优先透传服务端六语话术
+        //   （月上限 45 次 / 年上限用尽时准确提示「下周期自动刷新」；仅服务端无文本时回退「明天再来」）
+        let _srvMsg = '';
+        try { const j = await res.json(); if (j && j.code === 'E162_QUOTA_SOFT_CAP' && typeof j.message === 'string' && j.message.trim()) _srvMsg = j.message.trim(); } catch { /* 非 JSON ⇒ 回退日限文案 */ }
+        setLimitMsg(_srvMsg);
         setPhase('limit');
       } else {
         setPhase('error');
@@ -231,8 +238,8 @@ const TarotDailyCard = ({ lang, accessToken, birthDate, birthTime, lat, lon, tz,
       )}
 
       {phase === 'limit' && (
-        <div style={{ fontSize: '12px', color: '#c9c9e0', lineHeight: 1.6 }}>
-          ✦ {L_LIMIT[lang] || L_LIMIT.en}
+        <div style={{ fontSize: '12px', color: '#c9c9e0', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+          ✦ {limitMsg || L_LIMIT[lang] || L_LIMIT.en}
         </div>
       )}
 

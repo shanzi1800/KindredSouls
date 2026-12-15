@@ -5,7 +5,7 @@
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
 export function createFamiliarRoutes(ctx) {
-  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
+  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
 async function familiarChatHandler(req, res) {
   const body = req.body || {};
@@ -127,13 +127,19 @@ async function familiarChatHandler(req, res) {
   // 双层路由判定（账本行读取失败 ⇒ 按空行＝配额内）
   let _e162Route = { tier: 'pro', model: 'pro', reason: 'NO_SKU' };
   if (_e162Sku && auth.userId) {
-    const _e162Row = await e162LedgerStore().read(auth.userId, e162MonthKey(_e162Now)).catch(() => null);
+    // 🛠️ E170.6：账本键随档位——一次性档位走终身固定键（买断不跨月刷新），会员档走自然月键
+    const _e162Row = await e162LedgerStore().read(auth.userId, e162CycleKeys(_e162Sku, _e162Now).monthKey).catch(() => null);
     _e162Route = e162ChatRoute({ tier: _e162Tier, singleSku: _e162SingleSku, monthRow: _e162Row, now: _e162Now });
   }
   const _e162ProModel = String(process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen').trim();
-  const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim() : _e162ProModel;
+  // 🛠️ E170.6（主公军令 2026-12-15）：轻量档缺省模型纠偏——未配 LITE_CHAT_MODEL 时回落快通道 gemini-3.5-flash（关思考），
+  //   严禁再回落旗舰 gemini-4-hydrogen（降档只改记账标签却继续烧深思成本）。
+  const _e162Mdl = _e162Route.model === 'lite' ? String(process.env.LITE_CHAT_MODEL || 'gemini-3.5-flash').trim() : _e162ProModel;
   if (_e162Route.tier === 'cap') {
-    const _e162Soft = e162T('quota_chat_soft_cap', lang);
+    // 🛠️ E170.6：触顶话术三态分流——单次档用尽 / 日限触顶 / 月限触顶（零价格数字、六语真值）
+    const _e162CapKey = _e162Route.reason === 'SINGLE_HARD_CAP' ? 'chat_cap_once_exhausted'
+      : /DAILY/.test(String(_e162Route.reason)) ? 'chat_cap_daily' : 'chat_cap_monthly';
+    const _e162Soft = e162T(_e162CapKey, lang);
     console.log('[E162] chat soft-cap user=' + String(auth.userId).slice(0, 8) + ' reason=' + _e162Route.reason);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -790,6 +796,8 @@ async function familiarChatHandler(req, res) {
   const _e1701Lane = _e1701Rt ? _e1701Rt.e1701PickLane({
     text: _e164LastUserText, lang, intents: _e169It, mood: _e123Mood, emotionIntent: _e164IntentPre,
     ritual: _e165Bless, disabled: String(process.env.CHAT_DUAL_LANE || '') === '0',
+    // 🛠️ E170.6：轻量档强制快通道——已落入 chat_lite 降档桶 ⇒ 无视情绪/星盘/字数阈值，一律 fast（gemini-3.5-flash 关思考）
+    forceFastLane: _e162Route.model === 'lite',
   }) : { lane: 'deep', model: null, thinkingLevel: 'low', reason: 'NO_CORE' };
   const _e1701Mdl = _e1701Lane.lane === 'fast'
     ? (String(process.env.FAST_CHAT_MODEL || _e1701Lane.model || 'gemini-3.5-flash').trim() || 'gemini-3.5-flash')

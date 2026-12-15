@@ -54,11 +54,12 @@ export function e1701IsLongTurn(text, lang) {
 /**
  * 快慢分流裁决（纯同步）。
  * @param {{ text: string, lang: string, intents?: { entitlement?: boolean, dualTarot?: boolean, deepEmotion?: boolean },
- *   mood?: string|null, emotionIntent?: string|null, ritual?: boolean, disabled?: boolean }} o
+ *   mood?: string|null, emotionIntent?: string|null, ritual?: boolean, disabled?: boolean, forceFastLane?: boolean }} o
  * @returns {{ lane: 'fast'|'deep', model: string|null, thinkingLevel: string, reason: string }}
  *   model：fast ⇒ E1701_FAST_MODEL；deep ⇒ null（由路由沿用旗舰/轻量双层真值 _e162Mdl）
  *   🆕 E170.2：权益答疑 / 双塔罗归属 ⇒ 快通道（reason 仍记 ENTITLEMENT / DUAL_TAROT，便于日志对照）；
  *   仅当同句夹带情绪脆弱（EMOTION）或深度决策拆解措辞（FACT_QA_DECISION）时留深思。
+ *   🆕 E170.6：forceFastLane（配额已降入 chat_lite 桶）⇒ 无视情绪 / 星盘 / 字数阈值，一律快通道（reason=QUOTA_LITE）。
  */
 export function e1701PickLane(o) {
   const l = _l(o && o.lang);
@@ -68,6 +69,7 @@ export function e1701PickLane(o) {
   try {
     const text = String((o && o.text) || '').trim();
     if (o && o.disabled) return deep('DISABLED');
+    if (o && o.forceFastLane) return fast('QUOTA_LITE');
     if (o && o.ritual) return deep('RITUAL');
     // ① 深层情绪脆弱/委屈/矛盾倾诉（E169 泪点 / 罗盘低落 / E164 情绪意图）
     if (it.deepEmotion || (o && o.mood) === 'melancholy' || (o && o.emotionIntent) === 'emotional_support') return deep('EMOTION');

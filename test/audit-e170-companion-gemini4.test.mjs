@@ -27,7 +27,7 @@ const SERVER = readServerWithCompanion();
 
 test('E170-① 模型真源：旗舰缺省 gemini-4-hydrogen，流式/非流式缺省同名', () => {
   assert.ok(ROUTES.includes("process.env.PRO_CHAT_MODEL || 'gemini-4-hydrogen'"), '旗舰缺省模型须为 gemini-4-hydrogen');
-  assert.ok(ROUTES.includes("String(process.env.LITE_CHAT_MODEL || _e162ProModel).trim()"), 'LITE 未设则随旗舰');
+  assert.ok(ROUTES.includes("String(process.env.LITE_CHAT_MODEL || 'gemini-3.5-flash').trim()"), 'LITE 未设 ⇒ 回落快通道 gemini-3.5-flash（E170.6：不再随旗舰 Hydrogen）');
   assert.ok(STREAM.includes("model || 'gemini-4-hydrogen'}:streamGenerateContent"), '流式缺省模型');
   assert.ok(STREAM.includes("model || 'gemini-4-hydrogen'}:generateContent"), '非流式缺省模型');
   assert.ok(!/model \|\| 'gemini-3\.5-flash'/.test(STREAM), '流通道不得残留旧缺省 gemini-3.5-flash');

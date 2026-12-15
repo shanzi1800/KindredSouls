@@ -498,7 +498,7 @@ import { LEGAL_COMPLIANCE_GUARDRAILS, detectComplianceViolations } from './lib/r
 import { buildRomanceOnceOverlay, romanceSectionMissing, romanceForbiddenHits, romanceWash, ROMANCE_ONCE_CACHE_VER, ROMANCE_ONCE_MIN_LEN } from './lib/resonance/romanceOnceI18n.mjs';  // 💞 E161.5-刀二/三/四：情爱四章节深报（六语标题真源＋去凶锁＋缓存升版）  // ⚖️ E157: 全球/澳洲合规护栏（四引擎 System Prompt 统一尾部注入；纯核在 lib/resonance）  // 🤝 E156: 场景叠加层（商道/挚友长在 /api/ai-advisor 黄金漏斗上；纯核在 lib/resonance）
 // 🛍️ E162（主公军令 2026-12-03）：四档定价 × 配额账本 × 双轨年报封卷 × Stripe Live 预埋（纯核在 lib/commercial）
 import { E162_SKUS, E162_SKU_IDS, E162_RETIRED_PLANS, e162ResolveSku, e162TierOf, e162ReportAccess, e162RequiredSku, e162MergeGrant, e162CompatKey } from './lib/commercial/e162Kernel.mjs';
-import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX } from './lib/commercial/e162Quota.mjs';
+import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX, e162CycleKeys, e162CompatAnnualScope } from './lib/commercial/e162Quota.mjs';
 import { e162PairSealPeriod, e162PairSealState, e162PairSealKey, e162WealthFy, e162WealthFyKey, e162WealthFyDecision, e162FyQuarterOf, e162WealthComplianceHits, e162WealthWash, E162_FY_QUARTERS } from './lib/commercial/e162AnnualLock.mjs';
 import { e162StripePriceId, e162StripeMode, buildE162StripeWebhookHandler, createEventDedupe, e162WebhookReduce, e162TierPayload } from './lib/commercial/e162Stripe.mjs';
 import { e162T } from './lib/i18n/e162I18n.mjs';
@@ -17101,8 +17101,16 @@ app.use('/api/ai-advisor', async (req, res) => {
       }
       // 🛡️ E162-刀三：生成前配额闸（缓存/封卷命中已在上方 return ⇒ 此处必为真实新生成；
       //   模型报错 ⇒ 外层 catch release 回滚不扣额度；表缺席 ⇒ fail-open＋告警一次）
+      // 🛡️ E162-刀三：生成前配额闸（缓存/封卷命中已在上方 return ⇒ 此处必为真实新生成；
+      //   模型报错 ⇒ 外层 catch release 回滚不扣额度；表缺席 ⇒ fail-open＋告警一次）
+      //   🛠️ E170.6（主公军令 2026-12-15）：缘分年报「5 份/年」账本层强锁——VIP 同一 UTC 自然年
+      //   新生成缘分年报走独立账本键 compat-annual:<年>（复用 annual_reports_used 桶列，零 DDL）；
+      //   归档封卷复读已在上方命中 return ⇒ 不扣次数、照常放行。
       if (_cEnt.userId && E162_SKU_IDS.indexOf(String(_cEnt.method)) !== -1) {
-        _e162Q = await e162QuotaGuard({ userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false });
+        _e162Q = await e162QuotaGuard({
+          userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false,
+          ...(reportType === 'yearly' ? { scope: e162CompatAnnualScope(String(_cEnt.method), new Date()) || undefined } : {}),
+        });
         if (!_e162Q.ok) {
           console.log('[E162] compat quota soft-cap sku=' + _cEnt.method + ' bucket=' + (reportType === 'yearly' ? 'annual' : 'deep') + ' reason=' + _e162Q.reason);
           return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162T('quota_report_soft_cap', lang) });
@@ -19896,6 +19904,7 @@ const companion = createCompanionModule({
   e162ChatWindow,
   e162LedgerStore,
   e162MonthKey,
+  e162CycleKeys,
   e162ChatRoute,
   e162T,
   e162QuotaGuard,

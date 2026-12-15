@@ -201,9 +201,10 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   const src = ROUTES.slice(segStart, segEnd);
   const run = async (text, lang, o) => {
     const logs = [];
-    const names = ['_e1701RoutingCore', '_e164LastUserText', 'lang', '_e169It', '_e123Mood', '_e164IntentPre', '_e165Bless', 'process', '_e162Mdl', 'FAMILIAR_CHAT_GEN_CONFIG_FAST', 'console'];
+    // 🔁 后继化 E170.6：裁决段新增 forceFastLane: _e162Route.model === 'lite'（轻量档强制快通道）⇒ 沙盒注入 _e162Route
+    const names = ['_e1701RoutingCore', '_e164LastUserText', 'lang', '_e169It', '_e123Mood', '_e164IntentPre', '_e165Bless', 'process', '_e162Mdl', 'FAMILIAR_CHAT_GEN_CONFIG_FAST', 'console', '_e162Route'];
     const vals = [async () => (o && o.noCore ? null : ROUTE), text, lang, (o && o.intents) || {}, (o && o.mood) || null, null, false,
-      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 0 }, { log: (...a) => logs.push(a.join(' ')) }];
+      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 0 }, { log: (...a) => logs.push(a.join(' ')) }, { model: (o && o.lite) ? 'lite' : 'pro' }];
     const fn = new Function(...names, `return (async () => { ${src}\n return { lane: _e1701Lane, mdl: _e1701Mdl, gen: _e1701Gen }; })();`);
     const r = await fn(...vals);
     return { ...r, logs };
@@ -219,6 +220,11 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   assert.equal(deep.gen, undefined, '深思通道不覆盖生成配置（缺省 Hydrogen low）');
   const off = await run('你好', 'zh', { env: { CHAT_DUAL_LANE: '0' } });
   assert.equal(off.lane.reason, 'DISABLED', 'CHAT_DUAL_LANE=0 一键回退全量深思');
+  // 🛠️ E170.6：轻量档（_e162Route.model === 'lite'）⇒ 情绪脆弱长句也强制快通道
+  const lite = await run('今天好委屈', 'zh', { lite: true, intents: { deepEmotion: true } });
+  assert.equal(lite.lane.lane, 'fast', '轻量档须强制快通道');
+  assert.equal(lite.lane.reason, 'QUOTA_LITE');
+  assert.equal(lite.mdl, 'gemini-3.5-flash', '轻量档不得调度 Hydrogen');
   const noCore = await run('你好', 'zh', { noCore: true });
   assert.equal(noCore.lane.reason, 'NO_CORE', '核缺席 ⇒ 深思零降级');
   const custom = await run('你好', 'zh', { env: { FAST_CHAT_MODEL: 'gemini-3.5-flash-lite' } });
