@@ -343,7 +343,7 @@ test('E167-2e 六语预报摘要／日期标签／作答铁令：目的地×目�
 
 const WINDOW_RE = { zh: /1\.5–2 小时/, en: /1\.5–2 hours/, fr: /1,5 à 2 heures/, es: /1,5 a 2 horas/, th: /1\.5–2 ชั่วโมง/, vi: /1,5–2 tiếng/ };
 test('E167-3a 助眠类补剂/晚间饮品：系统提示恒注入「睡前 1.5–2 小时」校准，养生引擎六语文案不再写「睡前 45 分钟」', () => {
-  assert.ok(PERSONA().includes("'9. 作息常识校准（E167 军令，违反即失败）"), '恒注入作息校准规则');
+  assert.ok(PERSONA().includes("'7. 作息常识校准（E167 军令，违反即失败）"), '恒注入作息校准规则'); // 🔴 后继化 E171：输出铁律去重合并 ⇒ 第 9 条顺位为第 7 条（条文与睡前 1.5–2 小时校准不变）
   assert.ok(PERSONA().includes('睡前 1.5–2 小时（约 20:30–21:30'), '统一睡前 1.5–2 小时');
   assert.ok(PERSONA().includes('严禁说「入睡前半小时」'), '封杀「入睡前半小时」');
   for (const l of LANGS) {
@@ -449,7 +449,7 @@ test('E167.1-5c 餐厅推荐零误杀：外文店名/商圈缩写/楼层门牌/�
 
 test('E167-5b zh 漏词两层防线接线：系统指令（规则 10）＋终帧静默替换；流中零弃流（E167.1）', () => {
   const P = PERSONA();
-  assert.ok(P.includes("'10. 语种纯净："), '系统指令：规则 10');
+  assert.ok(P.includes('严禁夹杂其他语言日常词（中文回复不得出现 Outside、Weekend、Sorry、Okay、Babe 这类英文生活词）'), '系统指令：规则 10'); // 🔴 后继化 E171：原第 10 条「语种纯净」与第 7 条「必须用当前语种」合并为第 5 条（产线漏词清单逐字保留）
   assert.ok(P.includes('Outside、Weekend、Sorry、Okay、Babe'), '系统指令须点名产线漏词');
   assert.ok(ROUTES.includes('e167StripZhLatin(_e163Healed.text, _e118Name ? [_e118Name] : [])'), '终帧静默替换');
   const fin = ROUTES.slice(ROUTES.indexOf('e167StripZhLatin(_e163Healed.text'));

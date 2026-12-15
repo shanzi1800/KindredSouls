@@ -149,7 +149,7 @@ test('E126-06 server 接线锚：标头提取＋时区随行＋geoZone 入参＋
   assert.ok(src.includes('const geoZone = await _e167GeoZoneP;'), 'endpoint geoZone 求值缺失') // 🔴 后继化（E167 入编）：geoZone 求值改为此前并行发起的同一 Promise（首字提速）;
   assert.ok(/function buildFamiliarChatSystemPrompt\(\{[^}]*geoZone\b/.test(src), 'prompt 装配函数 geoZone 入参缺失');
   // 覆盖块注入（lifestyleGeoBlock 紧随 lifestyleBlock）
-  assert.ok(src.includes('const lifestyleGeoBlock = (geoZone && LIFESTYLE_GEO_CONTEXT[geoZone]) || null'), 'geo 块 fail-closed 求值缺失');
+  assert.ok(src.includes('const lifestyleGeoBlock = (_e171LifestyleOn && geoZone && LIFESTYLE_GEO_CONTEXT[geoZone]) || null'), 'geo 块 fail-closed 求值缺失'); // 🔴 后继化 E171：生活方式缪斯/地理块按意图门控（日常轮零注入），geoZone 非白名单仍 fail-closed
   const li = src.indexOf('...(lifestyleBlock || []),');
   const gi = src.indexOf('...(lifestyleGeoBlock || []),');
   assert.ok(li >= 0 && gi > li, 'geo 覆盖块须紧随语言生活区块注入');

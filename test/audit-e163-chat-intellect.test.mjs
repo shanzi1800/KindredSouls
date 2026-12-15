@@ -251,7 +251,8 @@ test('E163-12 刀四：对话质感块六语恒注入＋套话黑名单覆盖军
   const hits = E163.detectBannedCliche('记得泡个脚早点睡，别理那个乱糟糟的我。', 'zh');
   assert.ok(hits.length >= 2, '套话探测须命中');
   assert.equal(E163.detectBannedCliche('今晚早点休息。', 'zh').length, 0);
-  assert.ok(SERVER.includes("_e163.buildCompanionCraftLock(lang, { ip })"), '路由须恒注入质感块');
+  assert.ok(SERVER.includes("_e163.buildStrictLocaleLockTail(lang)"), '路由仍注入语种尾锁'); // 🔴 后继化 E171：对话质感块（buildCompanionCraftLock）六语长块不再恒注入，其纪律合并为 personaVoice 常驻总纲「口吻与优先级（E171 单一真源）」
+  assert.ok(SERVER.includes('【口吻与优先级（E171 单一真源，违反即失败）】') && SERVER.includes('神棍腔'), '总纲须承接质感块纪律（先逻辑情绪后星象/禁神棍腔）');
 });
 
 /* ═══════════ 五 · 刀五：按盘持久化＋塔罗独立出牌 ═══════════ */
@@ -332,7 +333,7 @@ test('E163-17 刀七：server STRICT_LOCALE_LOCK 首尾双注入＋langRaw 取 b
     if (l !== 'zh') assert.equal(CJK.test(h) || CJK.test(t), false, `${l} 首尾锁须零汉字`);
   }
   assert.ok(SERVER.includes("const langRaw = String(body.locale || body.lang || 'zh').slice(0, 2).toLowerCase();"), 'locale 第一顺位');
-  assert.ok(SERVER.includes('const _e163LocaleHead = _e163 ? _e163.buildStrictLocaleLockHead(lang) : \'\';'), '头锁构造');
+  assert.ok(SERVER.includes("const _e163LocaleHead = '';"), '头锁构造'); // 🔴 后继化 E171：语种头锁并入顶部四合一感知锁（e171BuildSpaceLock 自带 STRICT_LOCALE_LOCK 行）；构造器 localeLockHead 入参与尾锁不变
   assert.ok(SERVER.includes("+ '\\n\\n' + _e163.buildStrictLocaleLockTail(lang);"), '尾锁注入');
   assert.ok(SERVER.includes('_e163.localeDrift(lang, _e163Acc, _e118Name ? [_e118Name] : [])'), '流中守卫须剔除昵称后判偏移');
   assert.ok(SERVER.includes("(pronViolated || _e1421NameViolated || _e163Violated) && !pronRetried && !_e1421NameRetried"), '共用一次重试槽');

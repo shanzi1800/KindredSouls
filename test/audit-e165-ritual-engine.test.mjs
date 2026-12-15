@@ -433,7 +433,7 @@ test('E165-15 六语字典逐字（军令钦定三键）：六语 locales famili
 
 test('E165-16 服务端接线：仪式判定＋探针零模型帧直回＋回礼幂等锁＋心愿封存＋五处流调用共用 _e165System；零新端点、零 DDL、PAYMENT_MODE 不碰', () => {
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(i, i + 68000); // 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 60000 ⇒ 64000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 68000
+  const ep = SERVER.slice(i, i + 72000); // 🔴 后继化 E171（入编 2026-12-15）：意图门控改造入路由 ⇒ 68000 ⇒ 72000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 60000 ⇒ 64000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 68000
   assert.ok(SERVER.includes("_e165Mod = await import('../web/src/lib/e165RitualCalendar.mjs')"), '纯核加载');
   assert.ok(ep.includes('_e165Ritual = _e165.e165ResolveRitual({'), '路由内仪式判定');
   assert.ok(ep.includes("const _e165IsProbe = body.ritualProbe === true;"), '探针标记');
@@ -620,8 +620,8 @@ test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活�
   assert.equal(R.e165MoonPhaseName(T('2024-01-01T00:00:00Z'), 'en'), '', '月相表外年份 ⇒ 空');
   // ③ 服务端：常规（非探针）轮注入锚点；近 3 轮穿搭片段进气象块
   const chat = SERVER.slice(SERVER.indexOf("app.post('/api/familiar/chat'"));
-  assert.ok(chat.includes("} else if (_e165 && !_e165IsProbe) {") && chat.includes('const _e165Anchor = _e165.e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body));'), '常规对话同步今日时间锚点（有/无仪式日皆注入）');
-  assert.equal(count(chat, 'e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body))'), 1);
+  assert.ok(chat.includes('const _e165Anchor = _e165 ? _e165.e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body)) :'), '常规对话同步今日时间锚点（有/无仪式日皆注入）'); // 🔴 后继化 E171：锚点前移并入顶部四合一感知锁（仪式轮/常规轮均注入；字面调用点仍唯一）
+  assert.equal(count(chat, 'e165TodayAnchor(lang, _e165Ritual, Date.now(), _e165PlaceOf(auth.plans, _e164Sense, body))'), 1); // 🔴 后继化 E171：调用前加 _e165 存在性守卫，字面调用点仍唯一
   assert.equal(count(chat, 'e165TodayAnchor('), 1, '🩹 E165.3：锚点唯一调用点（当地日按归属地时区）');
   assert.ok(chat.includes('recentStyle: _e164.wxp.e164RecentStyleMentions(messages, lang),'), '近 3 轮穿搭/配色片段随气象块注入');
   // ④ 气象块：活人腔＋防复读（六语）
@@ -680,7 +680,7 @@ test('E165-18 链位自保：入编于 audit-e164 后、audit-e40-compat 前；�
   assert.ok(segs[segs.length - 1].includes('python'), 'python 恒链尾');
   assert.equal(segs.filter((s) => !/python/.test(s)).length, 133, 'node-only 133');
   // 封存守卫：下一役标识 e166/E166 落盘前不得出现
-  for (const bad of ['e171', 'E171']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）（🔴 后继化 E169 入编 2026-12-14：顺延 e170）（🔴 后继化 E170 入编 2026-12-15：顺延 e171）
+  for (const bad of ['e172', 'E172']) { // 🔴 后继化（E166.2 入编）：下一役封存窗顺延 e168（🔴 后继化 E167 入编）（🔴 后继化 E168 入编 2026-12-13：顺延 e169）（🔴 后继化 E169 入编 2026-12-14：顺延 e170）（🔴 后继化 E170 入编 2026-12-15：顺延 e171）（🔴 后继化 E171 入编 2026-12-15：顺延 e172）
     assert.equal(APP.includes(bad), false, `App.tsx 出现下一役标识：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 出现下一役标识：${bad}`);
   }
