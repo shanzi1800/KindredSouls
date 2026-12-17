@@ -218,11 +218,18 @@ test('E162.5-6 刀三 · 退款政策六语：新四档价签全在位 / 旧价�
 });
 
 /* ═══════ 四 · 刀四：年鉴认新 SKU × 沙盒一键重置 ═══════ */
-test('E162.5-7 刀四 · 灵魂成长年鉴权益：VIP 年卡 ⇒ 双模块；月卡 ⇒ 单模块（姻缘）；旧键只读兼容不废', () => {
+test('E162.5-7 刀四 · 灵魂成长年鉴权益：VIP 年卡 ⇒ 双模块；月卡连续满 6 月 ⇒ 双模块（E171.2 校准）；旧键只读兼容不废', () => {
   const future = new Date(Date.now() + 30 * 86400000).toISOString();
   const past = new Date(Date.now() - 30 * 86400000).toISOString();
   assert.deepEqual(CHRON.chronicleEntitlementFor({ kindred_vip_annual: true, kindred_vip_annual_expires_at: future }), { romance: true, wealth: true, basis: 'kindred_vip_annual' });
-  assert.deepEqual(CHRON.chronicleEntitlementFor({ kindred_pass_monthly: true, kindred_pass_monthly_expires_at: future }), { romance: true, wealth: false, basis: 'kindred_pass_monthly' });
+  // 🛠️ E171.2（主公军令 2026-12-17）：月卡「即放行姻缘模块」退役——纳入与旧月订同等的
+  //   「连续订阅满 6 个月」累计规则：未满（含首月）保持锁定；满 6 个月 ⇒ 双模块。
+  //   （原断言 romance:true/basis:'kindred_pass_monthly' 依 E171.2 军令改写，非削弱：锁定态与满月态双向断言。）
+  assert.deepEqual(CHRON.chronicleEntitlementFor({ kindred_pass_monthly: true, kindred_pass_monthly_expires_at: future }), { romance: false, wealth: false, basis: null });
+  assert.deepEqual(
+    CHRON.chronicleEntitlementFor({ kindred_pass_monthly: true, kindred_pass_monthly_expires_at: future, kindred_pass_monthly_streak: 6 }),
+    { romance: true, wealth: true, basis: 'kindred_pass_monthly_streak6' },
+  );
   // 过期 ⇒ 不认
   assert.equal(CHRON.chronicleEntitlementFor({ kindred_vip_annual: true, kindred_vip_annual_expires_at: past }).basis, null);
   assert.equal(CHRON.chronicleEntitlementFor({ kindred_pass_monthly: true, kindred_pass_monthly_expires_at: past }).basis, null);

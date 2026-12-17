@@ -8,6 +8,9 @@ export declare const L_CHRONICLE_STATE: {
   exportCta: Readonly<Record<string, string>>;
 };
 export declare const L_CHRONICLE_CHARGING: Readonly<Record<string, string>>;
+export declare const CHRONICLE_STREAK_MONTHS: number;
+export declare const CHRONICLE_UPGRADE_PLAN: 'kindred_vip_annual';
+export declare const L_CHRONICLE_LOCKED: Readonly<Record<string, Readonly<{ locked: string; cta: string }>>>;
 export declare const CHRONICLE_RIPEN_DAYS: number;
 export declare const CHRONICLE_MIN_TRAJECTORY: number;
 export declare const CHRONICLE_STATE_KEY: string;

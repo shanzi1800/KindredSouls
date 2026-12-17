@@ -5,12 +5,22 @@
  *   下方旧四档（$29.99 年报 / 旧月订 streak / 旧年卡）降为只读兼容，历史已购用户权益不回缩。
  * ═══════════════════════════════════════════════════════════════════════════
  * 军令钦定（立即开通＋按权益免费解锁——替主人「沉淀生命资产」）：
- *   · 权益四档（严格落码校验，fail-closed）：
- *     ① 已购姻缘年度报告（$29.99 / paid_plans.love_yearly）⇒ 姻缘模块免费；
+ *   ① 已购姻缘年度报告（$29.99 / paid_plans.love_yearly）⇒ 姻缘模块免费；
  *     ② 已购财富年度报告（$29.99 / paid_plans.wealth_yearly_report）⇒ 财富模块免费；
  *     ③ 连续支付满 6 个月 $9.99 月度全通（all_pass_monthly 在期＋
  *        all_pass_monthly_streak ≥ 6）⇒ 双模块免费；
  *     ④ $99.99 年度全通（all_pass_yearly 在期）⇒ 双模块免费。
+ *   （以上 ①~④ 均为退役零售档，E171.2 起仅保留只读兼容，历史已购用户权益不回缩。）
+ * 🛠️ E171.2（主公军令 2026-12-17）：现役档位接入校准——
+ *   · VIP 年度全通（kindred_vip_annual 在期）⇒ 双模块放行（basis 'kindred_vip_annual'）；
+ *   · 全站月度通行证（kindred_pass_monthly）纳入与 ③ 同等的「连续订阅满 6 个月」累计规则
+ *     （kindred_pass_monthly_streak ≥ 6 ⇒ 双模块，basis 'kindred_pass_monthly_streak6'）；
+ *     未满 6 个月的普通月卡（含首月）保持锁定——E162.5-刀四「月卡即放行姻缘模块」自 E171.2 起退役；
+ *   · 免费档 / once:compat / once:wealth（$4.99）/ once:bundle3（$9.99）保持锁定；
+ *   · 锁定态升级入口统一指向现役 VIP（CHRONICLE_UPGRADE_PLAN＝'kindred_vip_annual'），
+ *     绝不触发退役 $29.99 年报 / $99.99 旧年卡结账键。
+ *   ⚠️ 红线留痕：现役月卡连续月数目前无记账方（Stripe webhook 主链路禁改），字段缺席时
+ *     fail-closed 保持锁定；待记账落地后本核零改动即生效。
  *   · 年鉴正文＝前端本地排版导出（阶段星象/关键塔罗/情绪蜕变/灵犀羁绊
  *     轨迹；Blob HTML 下载——零重型服务端渲染）。
  * 🔴 纪律：纯逻辑核（零 DOM/零 i18n/零网络）；六语自容 L_ 字典（零 i18n
@@ -53,10 +63,51 @@ export const L_CHRONICLE_STATE = Object.freeze({
 });
 
 /**
- * 灵魂成长年鉴权益四档判定（与 wealthEntitledFor 同口径的「在期」校验）
+ * 🛠️ E171.2（主公军令 2026-12-17）：锁定态升级入口唯一真源——现役 VIP 年度全通。
+ * 页面侧 onUpgrade 回调恒以此值为参；严禁回退到退役 $29.99 年报 / $99.99 旧年卡结账键。
+ */
+export const CHRONICLE_UPGRADE_PLAN = 'kindred_vip_annual';
+
+/**
+ * 🛠️ E171.2：锁定态六语文案（零价格字眼——对话舱红线安全；套餐名对齐 e162I18n 档位标题）
+ *   locked：权益指引（VIP 直解锁 / 月卡连续满 6 个月）；cta：升级入口按钮。
+ */
+export const L_CHRONICLE_LOCKED = Object.freeze({
+  zh: Object.freeze({
+    locked: '开通 VIP 年度全通即可解锁；月度通行证连续订阅满 6 个月亦可免费开放',
+    cta: '了解 VIP 年度全通',
+  }),
+  en: Object.freeze({
+    locked: 'Unlocks with VIP Annual All-Access; also free after 6 consecutive months of Kindred Pass',
+    cta: 'Explore VIP Annual',
+  }),
+  fr: Object.freeze({
+    locked: 'Débloqué avec le VIP Annuel Intégral ; également gratuit après 6 mois consécutifs de Pass Mensuel',
+    cta: 'Découvrir le VIP Annuel',
+  }),
+  es: Object.freeze({
+    locked: 'Se desbloquea con el VIP Anual Total; también gratis tras 6 meses consecutivos de Pase Mensual',
+    cta: 'Conocer el VIP Anual',
+  }),
+  th: Object.freeze({
+    locked: 'ปลดล็อกได้กับสมาชิก VIP รายปี หรือต่อเนื่องสมาชิกรายเดือนครบ 6 เดือน',
+    cta: 'ดูรายละเอียด VIP รายปี',
+  }),
+  vi: Object.freeze({
+    locked: 'Mở khóa với VIP Toàn Quyền Năm; cũng miễn phí sau 6 tháng liên tiếp Thẻ Toàn Quyền Tháng',
+    cta: 'Tìm hiểu VIP Năm',
+  }),
+});
+
+/** 连续订阅满 N 个月解锁双模块（现役月卡与退役旧月订同口径） */
+export const CHRONICLE_STREAK_MONTHS = 6;
+
+/**
+ * 灵魂成长年鉴权益判定（与 wealthEntitledFor 同口径的「在期」校验）
  * @param {object|null} paidPlans user_profiles.paid_plans（jsonb 原档）
  * @returns {{romance: boolean, wealth: boolean, basis: string|null}}
- *   basis: 'kindred_vip_annual' | 'kindred_pass_monthly' | 'love_yearly' | 'wealth_yearly' | 'monthly_streak6' | 'all_pass_yearly' | null
+ *   basis: 'kindred_vip_annual' | 'kindred_pass_monthly_streak6' | 'love_yearly' | 'wealth_yearly'
+ *        | 'monthly_streak6' | 'all_pass_yearly' | null
  */
 export function chronicleEntitlementFor(paidPlans) {
   const none = { romance: false, wealth: false, basis: null };
@@ -65,15 +116,20 @@ export function chronicleEntitlementFor(paidPlans) {
   const now = Date.now();
   const expOk = (v) => !v || new Date(v).getTime() > now; // 缺失 ⇒ 视为永续（同 wealthEntitledFor 口径）
   // ✦ E162.5-刀四（主公军令 2026-12-03）：新四档订阅正式接入（旧键 ①~④ 仅保留只读兼容）——
-  //   VIP 年度全通（kindred_vip_annual 在期）⇒ 双模块；全站月卡（kindred_pass_monthly 在期）⇒ 单模块（姻缘）。
+  //   VIP 年度全通（kindred_vip_annual 在期）⇒ 双模块。
   const e162Tier = e162TierOf(p, new Date(now));
   if (e162Tier === 'vip_annual') return { romance: true, wealth: true, basis: 'kindred_vip_annual' };
-  if (e162Tier === 'pass_monthly') return { romance: true, wealth: false, basis: 'kindred_pass_monthly' };
-  // ④ $99.99 年度全通（在期）⇒ 双模块
+  // 🛠️ E171.2（主公军令 2026-12-17）：现役全站月卡纳入「连续订阅满 6 个月」同等累计规则——
+  //   kindred_pass_monthly_streak ≥ 6 ⇒ 双模块；未满（含首月）保持锁定（fail-closed 缺省锁定）。
+  const passStreak = Number(p.kindred_pass_monthly_streak);
+  if (e162Tier === 'pass_monthly' && Number.isFinite(passStreak) && passStreak >= CHRONICLE_STREAK_MONTHS) {
+    return { romance: true, wealth: true, basis: 'kindred_pass_monthly_streak6' };
+  }
+  // ④ $99.99 年度全通（在期）⇒ 双模块（退役 · 只读兼容）
   if (p.all_pass_yearly === true && expOk(p.all_pass_expires_at)) {
     return { romance: true, wealth: true, basis: 'all_pass_yearly' };
   }
-  // ③ 连续支付满 6 个月 $9.99 月度全通（在期＋streak ≥6）⇒ 双模块
+  // ③ 连续支付满 6 个月 $9.99 月度全通（在期＋streak ≥6）⇒ 双模块（退役 · 只读兼容）
   const streak = Number(p.all_pass_monthly_streak);
   if (p.all_pass_monthly === true && expOk(p.all_pass_monthly_expires_at)
     && Number.isFinite(streak) && streak >= 6) {

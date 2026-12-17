@@ -3920,15 +3920,18 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         )}
 
         {/* 🆕 E145-刀四（军令 2026-11-19）：灵魂成长年鉴卡（财富模块）——
-            权益四档判定（soulChronicleEntitlement 纯核）：$29.99 财富年报 ⇒
-            本模块免费；$29.99 姻缘年报 ⇒ 姻缘模块；月订连续满 6 月/$99.99
-            年度全通 ⇒ 双模块。前端本地排版导出（Blob HTML——零服务端渲染）；
-            六语自容零 i18n 键扰动；零价格字眼（权益态仅「已解锁/待解锁」）。 */}
+            🛠️ E171.2（主公军令 2026-12-17）：权益判定走 soulChronicleEntitlement 纯核——
+            现役 VIP 年度全通 ⇒ 双模块放行；现役月卡连续订阅满 6 个月 ⇒ 双模块；
+            退役旧年报 / 旧年卡键仅只读兼容。锁定态 CTA 恒走 handlePurchase('kindred_vip_annual')
+            既有付费漏斗（登录门 / 沙盒收银台 / Stripe 单源；严禁 window.open）。
+            前端本地排版导出（Blob HTML——零服务端渲染）；六语自容零 i18n 键扰动；
+            零价格字眼（权益态仅「已解锁/待解锁」）。 */}
         <SoulChronicleCard
           module="wealth"
           lang={currentLang}
           paidPlans={paidPlans}
           companionName={familiarLead?.name || undefined}
+          onUpgrade={() => handlePurchase('kindred_vip_annual')}
           summaryLines={reportData ? [
             `${birthDate} · ${String((reportData as any)?.title || t('wealthReport.reportTitle')).slice(0, 40)}`,
           ] : undefined}

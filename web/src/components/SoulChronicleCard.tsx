@@ -2,10 +2,12 @@
  * 🏆 E145-刀四（军令 2026-11-19）：灵魂成长年鉴卡（Soul Growth Chronicle）
  * ═══════════════════════════════════════════════════════════════════════════
  * 军令钦定：立即上线「生成与导出」能力（沉淀阶段星象/关键塔罗/情绪蜕变/
- * 灵犀羁绊轨迹——前端本地排版导出，零重型服务端渲染）＋按权益免费解锁：
- *   love_yearly($29.99 姻缘年度) ⇒ 姻缘模块；wealth_yearly_report($29.99
- *   财富年度) ⇒ 财富模块；all_pass_monthly 连续满 6 个月 ⇒ 双模块；
- *   all_pass_yearly($99.99 年度全通) ⇒ 双模块（soulChronicleEntitlement 纯核判定）。
+ * 灵犀羁绊轨迹——前端本地排版导出，零重型服务端渲染）＋按权益免费解锁
+ * （soulChronicleEntitlement 纯核判定）。
+ * 🛠️ E171.2（主公军令 2026-12-17）：现役 VIP 年度全通（kindred_vip_annual）⇒ 双模块；
+ *   现役月卡连续订阅满 6 个月 ⇒ 双模块（未满保持锁定）；退役旧年报 / 旧年卡键仅只读兼容。
+ *   锁定态升级 CTA 恒指向现役 VIP（CHRONICLE_UPGRADE_PLAN），经页面 onUpgrade 回调走
+ *   既有付费漏斗（登录门 / 沙盒收银台 / Stripe 全链单源）；🔴 严禁 window.open 弹窗。
  * 🔴 纪律：六语自容（零 i18n 键扰动）；对话舱红线＝零价格字眼（权益态仅
  *   「已解锁/待解锁」中性词）；导出走 Blob text/html 本地排版。
  */
@@ -14,6 +16,7 @@ import React, { useState } from 'react';
 import {
   buildSoulChronicleHTML, L_CHRONICLE_TITLE, L_CHRONICLE_STATE,
   chronicleModuleGate, readChronicleState, chronicleChargingLabel,
+  L_CHRONICLE_LOCKED, CHRONICLE_UPGRADE_PLAN,
 } from '../lib/soulChronicleEntitlement.mjs';
 // @ts-ignore —— soulBondState.mjs 纯 JS 逻辑核（形状由 E143 闸门守备）
 import { readSoulBondState } from '../lib/soulBondState.mjs';
@@ -27,21 +30,23 @@ interface SoulChronicleCardProps {
   /** 年鉴星象概要行（报告页/结果区供料；缺省 ⇒ 章节降级为羁绊轨迹） */
   summaryLines?: string[];
   companionName?: string;
+  /** 🛠️ E171.2：锁定态升级回调——入参恒为现役 VIP 年度全通（kindred_vip_annual） */
+  onUpgrade?: (plan: 'kindred_vip_annual') => void;
 }
 
 const CHRONICLE_LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
 
-const L_UI: Record<string, { hint: string; locked: string }> = {
-  zh: { hint: '沉淀你的阶段星象、情绪蜕变与灵犀羁绊轨迹', locked: '解锁对应年度报告后，此模块年鉴免费开放' },
-  en: { hint: 'Preserve your phase stars, emotional shifts and bond trail', locked: 'Unlocks free with the matching yearly report' },
-  fr: { hint: 'Conservez vos phases astrales, mutations émotionnelles et lien', locked: 'Gratuit avec le rapport annuel correspondant' },
-  es: { hint: 'Guarda tus fases astrales, cambios y vínculo', locked: 'Gratis con el informe anual correspondiente' },
-  th: { hint: 'บันทึกดวงดารา อารมณ์ และสายใยผูกพัน', locked: 'ฟรีเมื่อมีรายงานรายปีที่ตรงกัน' },
-  vi: { hint: 'Lưu giữ tinh tượng, chuyển hóa cảm xúc và sợi dây tâm linh', locked: 'Miễn phí khi có báo cáo năm tương ứng' },
+const L_UI: Record<string, { hint: string }> = {
+  zh: { hint: '沉淀你的阶段星象、情绪蜕变与灵犀羁绊轨迹' },
+  en: { hint: 'Preserve your phase stars, emotional shifts and bond trail' },
+  fr: { hint: 'Conservez vos phases astrales, mutations émotionnelles et lien' },
+  es: { hint: 'Guarda tus fases astrales, cambios y vínculo' },
+  th: { hint: 'บันทึกดวงดารา อารมณ์ และสายใยผูกพัน' },
+  vi: { hint: 'Lưu giữ tinh tượng, chuyển hóa cảm xúc và sợi dây tâm linh' },
 };
 
 const SoulChronicleCard: React.FC<SoulChronicleCardProps> = ({
-  module, lang, paidPlans, summaryLines, companionName,
+  module, lang, paidPlans, summaryLines, companionName, onUpgrade,
 }) => {
   const [exported, setExported] = useState(false);
   const l = CHRONICLE_LANGS.includes(String(lang || '')) ? String(lang) : 'en';
@@ -131,7 +136,23 @@ const SoulChronicleCard: React.FC<SoulChronicleCardProps> = ({
           </button>
         </>
       ) : (
-        <p className="ks-chronicle-locked">{ui.locked}</p>
+        <>
+          {/* 🛠️ E171.2（主公军令 2026-12-17）：锁定态升级引导——文案与 CTA 六语真源
+              L_CHRONICLE_LOCKED（零价格字眼）；CTA 恒指向现役 VIP 年度全通（CHRONICLE_UPGRADE_PLAN），
+              经页面 onUpgrade 走既有付费漏斗；回调缺席 ⇒ 仅展示指引不渲染空按钮（fail-soft）。 */}
+          <p className="ks-chronicle-locked">{(L_CHRONICLE_LOCKED[l] || L_CHRONICLE_LOCKED.en).locked}</p>
+          {typeof onUpgrade === 'function' && (
+            <button
+              type="button"
+              className="ks-chronicle-cta ks-chronicle-upgrade"
+              onClick={() => onUpgrade(CHRONICLE_UPGRADE_PLAN)}
+              data-upgrade-plan={CHRONICLE_UPGRADE_PLAN}
+              data-testid="soul-chronicle-upgrade"
+            >
+              {(L_CHRONICLE_LOCKED[l] || L_CHRONICLE_LOCKED.en).cta}
+            </button>
+          )}
+        </>
       )}
     </div>
   );
