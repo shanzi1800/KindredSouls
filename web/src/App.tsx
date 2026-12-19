@@ -34,6 +34,8 @@ import { slotNext } from './components/TimeInput';
 import { CitySearchInput } from './components/CitySearchInput';
 import type { CityRecord } from './hooks/useCitySearch';
 import ManageSubscriptionButton from './components/ManageSubscriptionButton';
+// @ts-ignore —— e1713ManageSubscription.mjs 为纯 JS 逻辑核（类型面 e1713ManageSubscription.d.mts）
+import { e1713CanManageSubscription } from './lib/e1713ManageSubscription.mjs';
 import { supabase } from './lib/supabase';
 import { SUPABASE_REST_URL } from './lib/supabase';
 import { e1635PreRenderSync, e1635ClearAccountSnapshot, useE1635Lock } from './lib/e1635AccountSync'; // 🔒 E163.5 刀二
@@ -1271,6 +1273,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   const e162Member = e162Tier === 'pass_monthly' || e162Tier === 'vip_annual';
   const e162Pass = e162Tier === 'pass_monthly';
   const e162Vip = e162Tier === 'vip_annual';
+  // 🛠️ E171.3（主公军令 2026-12-19）：「管理订阅」入口显隐总闸 —— 已登录 ∧ 有效周期性订阅（现役月通/VIP ＋ 在期历史包月包年）∧ 不在付费墙态；
+  //   未登录 / 免费档 / 仅一次性商品（$4.99、$9.99）一律不渲染（纯核 e1713ManageSubscription.mjs 与 /wealth/report 共用）。
+  const e1713ShowManage = e1713CanManageSubscription({ loggedIn: !!currentAccessToken, paywallVisible: showPaywall, plans: paidPlansLocal });
   const e159OwnedLabel = (kind: 'monthly' | 'yearly'): string | null => {
     if (!e159KindUnlocked(kind)) return null;
     return '✓ ' + resReportTitle(lang, e156Scene, kind) + ' · ' + resT(lang, 'btn_unlocked_view');
@@ -2556,8 +2561,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
                   )}
                 </div>
               )}
-              {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转） */}
-              {e162Member && <ManageSubscriptionButton lang={lang} />}
+              {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转）
+                  ✦ E171.3：显隐收紧为 e1713ShowManage（已登录 ∧ 有效周期性订阅 ∧ 非付费墙态）；组件内再做登录/订阅双兜底 */}
+              {e1713ShowManage && <ManageSubscriptionButton lang={lang} plans={paidPlansLocal} />}
               {/* ✦ E158-刀七：场景月/年报收起态——黑金折叠条（全文已在本页生成 ⇒ 点击原地重开，零请求零重复计费） */}
               {(['monthly', 'yearly'] as const).filter((k) => k !== e158ReportKind && e158Archived[k]).map((k) => (
                 <button key={k} type="button" className="ks-e158-bar" lang={lang} data-testid={`e158-bar-${k}`} onClick={() => e158Reopen(k)} aria-expanded="false">

@@ -265,8 +265,10 @@ test('E1708-⑥ /api/billing/portal：有效订阅返回门户 URL；沙盒 / �
   assert.match(SERVER, /app\.post\('\/api\/billing\/portal', billing\.billingPortalHandler\)/);
   assert.match(MANAGE, /window\.location\.href = j\.url/);
   assert.doesNotMatch(MANAGE, /window\.open\(/);
-  assert.match(read('web/src/App.tsx'), /\{e162Member && <ManageSubscriptionButton lang=\{lang\} \/>\}/);
-  assert.match(read('web/src/pages/WealthReportPage.tsx'), /\(e162Vip \|\| e162Pass\) && <ManageSubscriptionButton lang=\{currentLang\} \/>/);
+  // 🔴 后继化 E171.3（2026-12-19）：两调用点显隐收紧为 e1713ShowManage（已登录 ∧ 有效周期性订阅 ∧ 非付费墙态）＋ 透传 plans；
+  //    显隐矩阵与接线断言移交 audit-e1713-manage-subscription-visibility。
+  assert.match(read('web/src/App.tsx'), /\{e1713ShowManage && <ManageSubscriptionButton lang=\{lang\} plans=\{paidPlansLocal\} \/>\}/);
+  assert.match(read('web/src/pages/WealthReportPage.tsx'), /\{e1713ShowManage && <ManageSubscriptionButton lang=\{currentLang\} plans=\{paidPlans\} \/>\}/);
   delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; delete process.env.STRIPE_SECRET_KEY;
 });
 

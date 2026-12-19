@@ -28,6 +28,8 @@ import { useTranslation } from 'react-i18next';
 import WealthDataGrid from '../components/WealthDataGrid';
 import WealthPaywall from '../components/WealthPaywall';
 import ManageSubscriptionButton from '../components/ManageSubscriptionButton';
+// @ts-ignore —— e1713ManageSubscription.mjs 为纯 JS 逻辑核（类型面 e1713ManageSubscription.d.mts）
+import { e1713CanManageSubscription } from '../lib/e1713ManageSubscription.mjs';
 import WealthInsightCard from '../components/WealthInsightCard';
 // 🤝 E156：幸福坐标卡（财富报告底部；wealth_abundance 主题）
 import HappinessCard from '../components/HappinessCard';
@@ -1268,6 +1270,11 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const e162Tier = e162TierOf(paidPlans || {});
   const e162Vip = e162Tier === 'vip_annual';
   const e162Pass = e162Tier === 'pass_monthly';
+  // 🛠️ E171.3（主公军令 2026-12-19）：「管理订阅」入口显隐总闸 —— 已登录 ∧ 有效周期性订阅（现役月通/VIP ＋ 在期历史包月包年）∧ 不在未付费付费墙态；
+  //   未登录 / 免费档 / 仅一次性商品（$4.99、$9.99）/ 付费墙态（含 E138 测试账号演练期）一律不渲染，付费墙上方零残留空白。
+  //   纯核 e1713ManageSubscription.mjs 与 /result 共用；组件内再做登录/订阅双兜底。
+  const e1713ShowManage = !authChecking
+    && e1713CanManageSubscription({ loggedIn: !!currentToken, paywallVisible: !isUnlocked && showPaywall, plans: paidPlans });
   const e162InRolloverWindow = e162InFyRolloverWindow(new Date());
   // ✦ E162-刀二（主公军令 2026-12-03）：已付费报告仅「当次新支付回跳自动出稿」瞬间默认展开；刷新/跨页返回/重登 ⇒ 一律折叠为
   //   「✦ <报告名> · 已解锁 ｜ 展开重温 ▼」（点击展开零重调 AI；生成中恒展开）
@@ -3460,8 +3467,9 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           />
         )}
 
-        {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转） */}
-        {!authChecking && (e162Vip || e162Pass) && <ManageSubscriptionButton lang={currentLang} />}
+        {/* 🛠️ E170.8（主公军令 2026-12-15 · A2）：已订阅会员（月卡 / VIP）⇒「管理订阅」入口（Stripe 官方门户，整页跳转）
+            ✦ E171.3：显隐收紧为 e1713ShowManage（已登录 ∧ 有效周期性订阅 ∧ 非付费墙态），否则零渲染零占位；组件内再做登录/订阅双兜底 */}
+        {e1713ShowManage && <ManageSubscriptionButton lang={currentLang} plans={paidPlans} />}
         {!authChecking && !isUnlocked && showPaywall && (
           <div ref={paywallRef}>
             <WealthPaywall
