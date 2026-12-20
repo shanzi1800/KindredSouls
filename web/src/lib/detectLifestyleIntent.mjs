@@ -12,6 +12,9 @@
  *   密函优先级更高：消费端先查 detectScribeIntent，静默才落本网）。
  * ═══════════════════════════════════════════════════════════════════════════
  */
+// 🐾 E171.4（主公军令 2026-12-20）：穿搭严格触发门控——关键词命中之外还须「穿搭名词 ∧ 询问/求助信号」同现，
+//    日常闲聊偶提衣物（买件新衣服 / 夸鞋子好看）不再误弹穿搭卡；roadtrip 规则零改动。
+import { e1714StyleAsk } from './e1714CompanionPolish.mjs';
 
 /** 军令钦定生活方式关键词网（六语——includes 子串匹配） */
 export const LIFESTYLE_INTENT_RULES = Object.freeze([
@@ -61,7 +64,10 @@ export function detectLifestyleIntent(text) {
   if (!s.trim()) return null;
   for (const rule of LIFESTYLE_INTENT_RULES) {
     for (const kw of rule.keywords) {
-      if (s.includes(kw.toLowerCase())) return { type: rule.type, keyword: kw };
+      if (s.includes(kw.toLowerCase())) {
+        if (rule.type === 'style' && !e1714StyleAsk(s)) continue; // 🐾 E171.4：仅明确求助穿搭/着装才出卡
+        return { type: rule.type, keyword: kw };
+      }
     }
   }
   return null;

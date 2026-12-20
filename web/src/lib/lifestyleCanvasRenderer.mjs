@@ -29,7 +29,8 @@ export const LIFESTYLE_LAYOUT_ANCHORS = Object.freeze({
   windowPlateY: 1540,
   separatorY: 1640,
   domainY: 1682,
-  stampY: 1698,
+  stampY: 1683, // 🐾 E171.4：与域名基线光学对齐（原 1698 贴底压内框）
+  stampRightInset: 96, // 🐾 E171.4：防伪编号右缘内收（原 W-40 恰压内金色边框线与右下星芒）
   frameOuterInset: 28,
   frameInnerInset: 40,
   textMaxWidth: CANVAS_TEXT_SAFE_BOUNDS.maxTextWidth, // E125 军令锁死 800（x∈[140,940]）
@@ -530,7 +531,8 @@ export async function renderLifestyleToCanvas(canvas, template, locale, options 
   // 吉时/共振窗标牌（Y:1540 等宽暗金）
   // E125 热修：宽度闸——先置字距再度量（Chromium measureText 含 letterSpacing，
   // 严防「度量不含字距、绘制增宽」逃逸），自适应缩字号，触底仍超宽走引擎折行兜底
-  const windowPlate = `${template.bestWindowPrefix}: ${template.defaultTiming}`;
+  // 🐾 E171.4：穿搭动态卡 bestWindowPrefix 置空 ⇒ 标牌直接呈现动态场景时段（如「明晚赴约定调 · 18:00–22:00」）
+  const windowPlate = template.bestWindowPrefix ? `${template.bestWindowPrefix}: ${template.defaultTiming}` : String(template.defaultTiming || '');
   ctx.font = fontOf(28, MONO_STACK);
   trySet(ctx, 'letterSpacing', '1px');
   const plateFit = shrinkPlateFontSize(
@@ -570,11 +572,13 @@ export async function renderLifestyleToCanvas(canvas, template, locale, options 
   ctx.globalAlpha = 1;
   trySet(ctx, 'letterSpacing', '0px');
   const stamp = composeLifestyleStamp(type, locale, options.hashId);
+  // 🐾 E171.4（主公军令 2026-12-20）：右下角防伪编号不再压内金色边框——右缘自 W-40（恰压内框线＋四角星芒）内收 stampRightInset(96)，
+  //    基线与底部域名光学对齐（stampY＝domainY＋1，22px 等宽字号相对 26px 域名字号的视觉中线校正），四周留白呼吸感充足。
   ctx.textAlign = 'right';
   ctx.font = fontOf(22, MONO_STACK);
   ctx.fillStyle = GOLD;
   ctx.globalAlpha = 0.6;
-  ctx.fillText(stamp, W - 40, A.stampY);
+  ctx.fillText(stamp, W - A.stampRightInset, A.stampY);
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   return canvas;

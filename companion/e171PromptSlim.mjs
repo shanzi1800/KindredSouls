@@ -11,6 +11,8 @@
 // ════════════════════════════════════════════════════════════════════
 import { E163_L } from '../web/src/lib/e163ChatIntellect.mjs';
 import { e164WeatherSummary } from '../web/src/lib/e164WeatherPrompt.mjs';
+// 🐾 E171.4（主公军令 2026-12-20）：穿搭严格门控（穿搭名词 ∧ 询问信号同现）—— KS_STYLE 同源协议仅此类意图轮按需注入
+import { e1714StyleAsk } from '../web/src/lib/e1714CompanionPolish.mjs';
 
 export const E171_LANGS = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
 const L = (lang) => (E171_LANGS.includes(String(lang || '').toLowerCase().slice(0, 2)) ? String(lang).toLowerCase().slice(0, 2) : 'zh');
@@ -71,22 +73,25 @@ const TAROT_RE = /塔罗|抽牌|今日牌|牌面|底牌|流日牌|金卡|tarot|\
  * 按意图门控：返回本轮应注入的非日常块开关。
  * @param {string} text 末条用户消息
  * @param {string} lang
- * @param {{ intent?: string|null, activeMood?: string|null, emotionSignal?: string|null, deepEmotion?: boolean, dualTarot?: boolean, travelText?: boolean, travelAsk?: boolean, routeAsk?: boolean, dailyCalibration?: boolean }} o
+ * @param {{ intent?: string|null, activeMood?: string|null, emotionSignal?: string|null, deepEmotion?: boolean, dualTarot?: boolean, travelText?: boolean, travelAsk?: boolean, routeAsk?: boolean, dailyCalibration?: boolean, roadtripContinue?: boolean }} o
  *   intent ＝ e164ClassifyIntent 预判（可选；缺省时情绪/实用仅凭关键词兜底）。
+ *   roadtripContinue ＝ E171.4 多轮换线续接裁决（上一轮路书候选待选态 ∧ 本轮换选/追问 ⇒ 强制延续 travel，路书协议继续注入）。
  */
 export function e171DetectBlocks(text, lang, o) {
   const s = String(text || '').trim();
   const l = L(lang);
   const x = o || {};
   const intent = String(x.intent || '') || null;
-  const travel = !!(x.travelText || x.travelAsk || x.routeAsk || TRAVEL_RE[l].test(s));
+  const travel = !!(x.travelText || x.travelAsk || x.routeAsk || x.roadtripContinue === true || TRAVEL_RE[l].test(s));
   const lifestyle = LIFESTYLE_RE[l].test(s);
+  // 🐾 E171.4：穿搭严格门控——仅明确求助穿搭/着装时为 true（KS_STYLE 同源协议块、done 帧 style 仅此类轮次；日常闲聊偶提衣物不触发）
+  const styleAsk = e1714StyleAsk(s);
   const weather = WEATHER_RE[l].test(s) || travel || (lifestyle && /穿|着装|outfit|wear|tenue|ropa|เสื้อผ้า|trang phục/i.test(s));
   const dailyCraft = CRAFT_RE[l].test(s) || x.dailyCalibration === true || intent === 'practical_daily' || lifestyle;
   const emotion = intent === 'emotional_support' || !!x.activeMood || !!x.emotionSignal || x.deepEmotion === true;
   const tarot = TAROT_RE.test(s) || x.dualTarot === true;
   // E170.1：深层共情档在场标记透传给构造器（情绪核心仅在该轮追加「时间窗微动作整体关闭」例外行）
-  return { travel, lifestyle, weather, dailyCraft, emotion, tarot, deepEmotion: x.deepEmotion === true };
+  return { travel, lifestyle, weather, dailyCraft, emotion, tarot, deepEmotion: x.deepEmotion === true, styleAsk };
 }
 
 /* ─────────────── ② 感知与时间锁 四合一 ─────────────── */

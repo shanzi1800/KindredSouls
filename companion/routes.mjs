@@ -70,6 +70,9 @@ async function familiarChatHandler(req, res) {
   const _e164 = await _e164Core();
   // 🆕 E169（主公军令 2026-12-14）：按需答疑纯核（权益答疑 × 双塔罗归属 × 深层共情与跨日回声；核缺席 ⇒ 零破坏）
   const _e169 = await _e169Core();
+  // 🐾 E171.4（主公军令 2026-12-20）：灵宠交互质感精修纯核——多轮换线续接 / 穿搭同源 KS_STYLE 协议 / 隐藏标签与裸 Markdown 清洗
+  //    （ESM 模块缓存 ⇒ 重复 await 零开销；核缺席 ⇒ 续接/清洗/动态卡全部静默零破坏，退回 E164 关键词网）
+  const _e1714 = await (async () => { try { return await import('../web/src/lib/e1714CompanionPolish.mjs'); } catch { return null; } })();
 
   // ① 权益门控（必须在 SSE header 之前）
   //    🔴 后继化（E163.5 刀一，主公军令 2026-12-05）：E107 沙盒匿名直通/本地灵宠档放行两条绿道已封 ——
@@ -203,12 +206,15 @@ async function familiarChatHandler(req, res) {
   const _e1641History = (Array.isArray(body.messages) ? body.messages : [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .slice(-60);
+  // 🐾 E171.4（主公军令 2026-12-20）：多轮自驾换线续接——上一条助手消息处于「路书候选待选态」（≥2 候选线路/胶囊）
+  //    ∧ 本轮表达换选/否决/追问语义（六语）⇒ 强制延续 roadtrip 意图（路书协议继续注入）；前几轮已推荐线路提取为避重名单（防换一批又推回原路线）
+  const _e1714Road = _e1714 ? _e1714.e1714RoadtripContext({ userText: _e164LastUserText, lang, history: _e1641History }) : { continue: false, mode: null, avoid: [] };
   const _e1641GeoSync = _e164 ? _e1641ResolveGeoSync(_e164, auth, _e164LastUserText, lang, _e1641History) : null;
   // 🆕 E167（主公军令 2026-12-11）：出行目标日回看——最近 8 条更早的用户消息（新 → 旧）＋客户端当地日期（缺 ⇒ 服务端 UTC 日）
   const _e167HistUser = _e1641History.filter((m) => m.role === 'user').slice(0, -1).reverse().slice(0, 8).map((m) => m.content);
   const _e167ClientDate = String((body.clientTimeContext && body.clientTimeContext.localISO) || '').slice(0, 10);
   const _e164SenseP = _e164 ? _e164ResolveSense(_e164, req, auth, _e164LastUserText, lang,
-    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang), _e1641History, _e1641GeoSync,
+    _e164.e164ClassifyIntent(_e164LastUserText, lang, {}) === 'practical_daily' || _e164.e164IsTravelText(_e164LastUserText, lang) || _e1714Road.continue === true, _e1641History, _e1641GeoSync,
     { historyTexts: _e167HistUser, clientDate: _e167ClientDate }) : Promise.resolve(null);
   // 🆕 E167（主公军令 2026-12-11 · 首字提速）：地理生活区解析 / 会话首击节律检索 / 养生·财商引擎加载 与 星历真值、感知 **并行发起**
   //    （原先在真值与感知之后逐个串行 await ⇒ 延迟累加；现统一在此起步，下方原位置只消费结果，异常 ⇒ null 零破坏）
@@ -486,7 +492,7 @@ async function familiarChatHandler(req, res) {
   //    刀七：STRICT_LOCALE_LOCK 头部块（首尾双注入之首）。
   const _e163Rt = _e163 ? _e163.e163ResolveRealtime(body, _e142Time) : null;
   const _e163LastUserText = String((_e137LastUser && _e137LastUser.content) || '');
-  const _e163TravelAsk = _e163 ? _e163.detectTravelAsk(_e163LastUserText, lang) : false;
+  const _e163TravelAsk = (_e163 ? _e163.detectTravelAsk(_e163LastUserText, lang) : false) || _e1714Road.continue === true; // 🐾 E171.4：换线续接轮同按出行轮处理
   const _e163CityKnown = !!((_e163Rt && typeof _e163Rt.city === 'string' && _e163Rt.city) || (_e164Sense && _e164Sense.city)); // 🔴 后继化（E164 刀二）：感知城市（亲口告知/已存/IP）并入已知判据
   // 🩺 E171（主公军令 2026-12-15）：感知与时间锁四合一——实时上下文锁（E163）＋终端时钟同步（E142）＋语种锁头（E163 刀七）＋今日锚点（E165）
   //    合并为一个紧凑块（原 ≈720 Token ⇒ ≤220）；今日锚点原串逐字保留（唯一调用点）。语种锁尾锚（E163 刀七尾注入）维持原位。
@@ -503,6 +509,7 @@ async function familiarChatHandler(req, res) {
     dualTarot: !!(_e169It && _e169It.dualTarot), travelAsk: _e163TravelAsk,
     travelText: _e164 ? _e164.e164IsTravelText(_e163LastUserText, lang) : false,
     dailyCalibration: !!(_e164 && _e164.e167 && _e164.e167.e167IsDailyCalibration(_e163LastUserText)),
+    roadtripContinue: _e1714Road.continue === true, // 🐾 E171.4：多轮换线续接 ⇒ 强制 travel
   });
   const _e171VoiceCard = _e164 ? e171BuildVoiceCard(lang, mode, _e164.wp.e1641Pack(lang)) : ''; // E164.1 角色四维声纹卡（瘦身后随总纲注入）
   if (_e171Blocks.travel || _e171Blocks.lifestyle || _e171Blocks.emotion || _e171Blocks.tarot) console.log(`[E171] on-demand blocks travel=${_e171Blocks.travel} lifestyle=${_e171Blocks.lifestyle} weather=${_e171Blocks.weather} craft=${_e171Blocks.dailyCraft} emotion=${_e171Blocks.emotion} tarot=${_e171Blocks.tarot}`);
@@ -719,7 +726,10 @@ async function familiarChatHandler(req, res) {
           //    日常闲聊轮只补一行体感（城市＋天气摘要，替代冗长天气长块）；深夜低噪块维持原位。
           const _e171WxLine = _e171Blocks.weather ? _e164Env : e171BuildWeatherLine(lang, { city: _e164Sense ? _e164Sense.city : '', weather: _e164Sense ? _e164Sense.weather : null });
           return (_e171WxLine ? '\n\n' + _e171WxLine : '')
-            + (_e171Blocks.travel ? '\n\n' + _e164.pb.buildProtocolBlock(lang) : '')
+            + (_e171Blocks.travel ? '\n\n' + _e164.pb.buildProtocolBlock(lang)
+              + (_e1714 ? '\n' + _e1714.e1714BuildRouteTagLine(lang) : '') // 🐾 E171.4：线路标签行（每轮候选线路均输出 KS_ROUTES，防多轮格式漂移；仅出行轮）
+              + (_e1714Road.continue ? '\n\n' + _e1714.e1714BuildRoadtripContinuationBlock(lang, { avoid: _e1714Road.avoid, mode: _e1714Road.mode }) : '') : '') // 🐾 E171.4：换线/追问续接块 ＋ 避重名单（仅续接轮）
+            + ((_e1714 && _e171Blocks.styleAsk) ? '\n\n' + _e1714.e1714BuildStyleProtocolBlock(lang, { seasonLabel: _e163Rt ? _e163.e163SeasonLabel(_e163Rt, lang) : '' }) : '') // 🐾 E171.4：穿搭同源 KS_STYLE 协议（仅穿搭意图轮）
             + (_e171Blocks.dailyCraft ? '\n\n' + _e164.pb.buildDailyCraftBlock(lang) : '')
             + (_e164Late ? '\n\n' + _e164.pb.buildLowNoiseBlock(lang) : '');
         } catch (e164) {
@@ -903,14 +913,32 @@ async function familiarChatHandler(req, res) {
   // 🆕 E164（主公军令 2026-12-07）：回复尾协议 ⟪KS164:{json}⟫ 流中剥离——deltaGuard 之前唯一入口
   //    （主链/续写/非流式兜底/降级/重试全路径共用 onDelta；协议对象回填 _e164Proto，干净文本才进出流口）。
   let _e164Proto = null;
-  const _e164Filter = _e164 ? _e164.createProtocolFilter(deltaGuard, (p) => { _e164Proto = Object.assign({}, _e164Proto || {}, p); }) : null;
-  const onDelta = (t) => { if (_e164Filter) _e164Filter.push(t); else deltaGuard(t); };
+  // 🐾 E171.4（主公军令 2026-12-20）：出流三层过滤——① 隐藏标签 <!--KS_ROUTES:[...]--> / <!--KS_STYLE:{...}-->（流中缓冲拦截，绝不露在气泡里）
+  //    → ② E164 协议 ⟪KS164:{json}⟫ → ③ 裸 Markdown 跨分片清洗（** / __ 被拆在相邻 chunk 也不漏网）→ deltaGuard 守卫。顺序铁律：先完整抽取剥离协议块，再清洗可见正文。
+  let _e1714TagRoutes = null; // KS_ROUTES 标签候选（协议 routes 缺席时的双保险）
+  let _e1714StyleRaw = null; // KS_STYLE 原始对象（done 帧校验后随行）
+  const _e1714OnTag = (t) => {
+    if (t && Array.isArray(t.routes) && t.routes.length) _e1714TagRoutes = t.routes.slice(0, 5);
+    if (t && t.style && typeof t.style === 'object') _e1714StyleRaw = t.style;
+  };
+  const _e1714Md = _e1714 ? _e1714.e1714CreateMarkdownFilter(deltaGuard) : null;
+  const _e164Filter = _e164 ? _e164.createProtocolFilter(_e1714Md ? (t) => _e1714Md.push(t) : deltaGuard, (p) => { _e164Proto = Object.assign({}, _e164Proto || {}, p); }) : null;
+  const _e1714TagFilter = _e1714 ? _e1714.e1714CreateHiddenTagFilter((t) => { if (_e164Filter) _e164Filter.push(t); else if (_e1714Md) _e1714Md.push(t); else deltaGuard(t); }, _e1714OnTag) : null;
+  const onDelta = (t) => { if (_e1714TagFilter) _e1714TagFilter.push(t); else if (_e164Filter) _e164Filter.push(t); else if (_e1714Md) _e1714Md.push(t); else deltaGuard(t); };
   /** 终文本协议收口：解析回填 ＋ 剥离（幂等；续写后可重复调用） */
   const _e164Settle = () => {
     if (!_e164) return;
     try {
+      // 🐾 E171.4：先抽取隐藏标签（routes / style）并剥离，再对可见终文本做完整 Markdown 清洗（与流中过滤同一纯核、同一口径）
+      if (_e1714) {
+        const _e1714Tg = _e1714.e1714ParseHiddenTags(text);
+        if (_e1714Tg.routes && _e1714Tg.routes.length) _e1714TagRoutes = _e1714Tg.routes.slice(0, 5);
+        if (_e1714Tg.style && typeof _e1714Tg.style === 'object') _e1714StyleRaw = _e1714Tg.style;
+        text = _e1714.e1714StripHiddenTags(text);
+      }
       _e164Proto = Object.assign({}, _e164Proto || {}, _e164.parseProtocol(text) || {});
       text = _e164.stripProtocol(text);
+      if (_e1714) text = _e1714.e1714CleanMarkdown(text);
     } catch (e164) { console.warn('[E164] protocol settle failed:', e164 && e164.message); }
   };
 
@@ -1043,7 +1071,7 @@ async function familiarChatHandler(req, res) {
         _e1421NameAcc = '';
         _e163Acc = '';
         _e163Violated = false;
-        if (_e164Filter) _e164Filter.reset(); // 🆕 E164：弃流重试 ⇒ 协议过滤器持有缓冲同步清空
+        if (_e164Filter) _e164Filter.reset(); if (_e1714Md) _e1714Md.reset(); if (_e1714TagFilter) _e1714TagFilter.reset(); _e1714TagRoutes = null; _e1714StyleRaw = null; // 🆕 E164：弃流重试 ⇒ 协议过滤器持有缓冲同步清空
         try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
         ctrl = new AbortController();
         _e1651Ctl.ctrl = ctrl; // 🩹 E165.1
@@ -1119,7 +1147,7 @@ async function familiarChatHandler(req, res) {
       console.log('[E165.3] travel-on-ip answer lacks proxy hint ⇒ retry');
       try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
       pronAcc = ''; _e1421NameAcc = ''; _e163Acc = ''; _e163Violated = false;
-      if (_e164Filter) _e164Filter.reset();
+      if (_e164Filter) _e164Filter.reset(); if (_e1714Md) _e1714Md.reset(); if (_e1714TagFilter) _e1714TagFilter.reset(); _e1714TagRoutes = null; _e1714StyleRaw = null;
       ctrl = new AbortController();
       _e1651Ctl.ctrl = ctrl;
       try {
@@ -1186,7 +1214,9 @@ async function familiarChatHandler(req, res) {
     }
     // 🆕 E164：续写/自愈后二次收口 ＋ 过滤器残尾 flush（幂等）
     _e164Settle();
+    if (_e1714TagFilter) _e1714TagFilter.flush(); // 🐾 E171.4：三层过滤器残尾按序放出（隐藏标签 → 协议 → Markdown）
     if (_e164Filter) _e164Filter.flush();
+    if (_e1714Md) _e1714Md.flush();
     // 🩹 E165.1（主公军令 2026-12-09）：祝福轮兜底——模型超时/空回/异常 ⇒ 预制角色声纹祝福平滑落地（绝不吞仪式、零提示零报错）
     let _e1651Fallback = false;
     if (_e165 && _e165Bless && _e165.hot && (!text || !text.trim())) {
@@ -1213,14 +1243,35 @@ async function familiarChatHandler(req, res) {
     if (_e164) {
       try {
         const _e164PrevAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+        // 🐾 E171.4：KS_ROUTES 标签候选 ⇒ 协议 routes 缺席时的双保险（协议 routes 在场则以协议为准，既有行为零改动）
+        let _e1714Proto = _e164Proto;
+        const _e1714HasProtoRoutes = Boolean(_e164Proto && Array.isArray(_e164Proto.routes) && _e164Proto.routes.length);
+        if (_e1714 && !_e1714HasProtoRoutes) {
+          // 续接轮三保险：协议、标签双缺席 ⇒ 既有书名号/编号行 ＋ 拉丁引号名提取（抽不到 ⇒ 保持空，fail-closed）
+          const _e1714TextRoutes = (_e1714TagRoutes && _e1714TagRoutes.length >= 2) ? _e1714TagRoutes
+            : (_e1714Road.continue === true ? _e1714.e1714CandidatesOf(text) : []);
+          if (_e1714TextRoutes.length >= 2) _e1714Proto = Object.assign({}, _e164Proto || {}, { routes: _e1714TextRoutes });
+        }
         const _e164Stage = _e164.e164ResolveRouteStage({
           userText: _e164LastUserText,
           prevAssistantText: _e164PrevAssistant ? String(_e164PrevAssistant.content || '') : '',
-          lang, proto: _e164Proto, assistantText: text,
+          lang, proto: _e1714Proto, assistantText: text,
+          travel: _e1714Road.continue === true, // 🐾 E171.4：换线/追问续接轮按出行轮裁决（fr/es 换线句不含出行关键词也能续上）
         });
         const _e164Intent = _e164.e164MergeIntent(_e164IntentPre, _e164Proto);
         const _e164CityOut = (_e164Sense && _e164Sense.explicit) ? null : ((_e1641Eff && _e1641Eff.city) || (_e164Proto && _e164Proto.city) || null); // 🩹 E165.3：显式查询城市不落档
-        _e164Done = { intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut };
+        // 🐾 E171.4：气场穿搭灵感笺动态同源——仅穿搭意图轮随行 style（本轮 KS_STYLE 校验后的卡片；标签缺席/非法 ⇒ 季节分桶静态兜底，由同一纯核产出）
+        let _e1714StyleDone = {};
+        if (_e1714 && _e171Blocks.styleAsk) {
+          try {
+            _e1714StyleDone = { style: _e1714.e1714CleanStyleCard(_e1714StyleRaw, {
+              lang, now: Date.now(),
+              season: (_e163Rt && _e163Rt.season && _e163Rt.season.season) || null, // 冬季卡片出现棉麻类反季面料 ⇒ 降级兜底
+              hour: _e163Rt ? _e163Rt.hour : null,
+            }) };
+          } catch (e1714s) { console.warn('[E171.4] style settle failed:', e1714s && e1714s.message); }
+        }
+        _e164Done = { intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut, ..._e1714StyleDone };
         // 🆕 E165：仪式帧（祝福轮：ritual 元数据＋太阳回归签卡素材；回礼轮：ritualEcho；心愿轮：ritualWish）
         if (_e165 && _e165Ritual && _e165Bless) {
           _e165Done.ritual = { key: _e165Ritual.key, cycleKey: _e165Ritual.cycleKey, fx: _e165Ritual.fx, name: _e165Ritual.name, hemisphere: _e165Ritual.hemisphere,

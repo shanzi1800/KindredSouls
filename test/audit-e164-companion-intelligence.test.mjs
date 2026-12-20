@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 80000); // 🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
+  const ep = SERVER.slice(epIdx, epIdx + 86000); // 🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
   // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000；🔴 后继化 E170.1：快慢双模分流＋观测累加器入路由 ⇒ done 帧实距 71659 ⇒ 76000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
@@ -471,7 +471,7 @@ test('E164.1-19 记忆块分支互斥：A 不反问、B 亮明转译地名并兜
 
 test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源／分支 A 不查 IP／流中禁词守卫／终帧剔除／画像蒸馏落盘', () => {
   const epIdx2 = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep2 = SERVER.slice(epIdx2, epIdx2 + 80000) // 🔴 后继化 E171（入编 2026-12-15）：意图门控改造入路由 ⇒ 72000 ⇒ 80000; 🔴 后继化 E165.3：62000 ⇒ 64000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 68000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 72000
+  const ep2 = SERVER.slice(epIdx2, epIdx2 + 86000) // 🔴 后继化 E171.4（入编 2026-12-20）：同上 80000 ⇒ 86000; 🔴 后继化 E171（入编 2026-12-15）：意图门控改造入路由 ⇒ 72000 ⇒ 80000; 🔴 后继化 E165.3：62000 ⇒ 64000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 68000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 72000
   assert.ok(ep2.indexOf('_w.buildWisdomHead(lang, mode)') < ep2.indexOf('const systemTextOut =') && ep2.includes('const systemTextOut = _e1641Head ? `${_e1641Head}\\n\\n${systemText}` : systemText;'), '睿智内核＋角色声纹卡＋活体记忆物理置顶');
   // 🔴 后继化（E165）：五处流调用改吃 _e165System（＝systemTextOut 或叠加仪式祝福头/回应纪律；E165 闸门守备其构造）
   assert.equal(count(ep2, 'systemText: _e165System,'), 6, 'Gemini 主链/续写/兜底/重试＋E165.3 出行 IP 纠偏重试六处共用置顶文本（双通道一致；🔴 后继化 E165.3：5 ⇒ 6）');

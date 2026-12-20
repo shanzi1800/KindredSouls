@@ -2877,6 +2877,21 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 html[lang="th"] .ks-e164-route-cta,
 html[lang="th"] [data-testid="e164-roadbook-route"] { overflow-wrap: anywhere; line-height: 1.55; }
 
+/* 🐾 E171.4（主公军令 2026-12-20）：第 3 颗低饱和次级胶囊「换两条别的线路」——透明暗底＋细金描边＋香槟浅字，
+   饱和度低于主胶囊金渐变（视觉上明确为次级动作）；六语同款折行卫生，泰/法/西/越强制 anywhere。 */
+.ks-e164-route-cta.ks-e1714-reroute-cta {
+  color: #D4BC7A;
+  background: rgba(212, 175, 55, 0.07);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: none;
+  font-weight: 500;
+}
+.ks-e164-route-cta.ks-e1714-reroute-cta:hover { background: rgba(212, 175, 55, 0.14); border-color: rgba(212, 175, 55, 0.75); }
+html[lang="th"] .ks-e1714-reroute-cta,
+html[lang="fr"] .ks-e1714-reroute-cta,
+html[lang="es"] .ks-e1714-reroute-cta,
+html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.5; }
+
 .ks-chat-bar {
   display: flex;
   align-items: center;

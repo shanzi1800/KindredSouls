@@ -23,6 +23,9 @@ import { createLifestyleCanvas, renderLifestyleToCanvas, isLifestyleGoldenRatio 
 import RoadtripRouteMap from './RoadtripRouteMap';
 // @ts-ignore —— nativeMapDeepLink.mjs 纯 JS 逻辑核（形状由 E134 闸门守备）
 import { roadtripWaypointsOf, buildMultiStopMapsUrl } from '../../lib/nativeMapDeepLink.mjs';
+// 🐾 E171.4（主公军令 2026-12-20）：气场穿搭灵感笺动态同源——styleCard 覆写模板（色盘/定妆方案/质感提醒/场景时段）＋季节分桶静态兜底
+import { e1714ApplyStyleCard, e1714FallbackStyleCard } from '../../lib/e1714CompanionPolish.mjs';
+import type { E1714StyleCard } from '../../lib/e1714CompanionPolish.mjs';
 
 type Lang = 'zh' | 'en' | 'fr' | 'es' | 'th' | 'vi';
 export type LifestyleCardType = 'style' | 'roadtrip';
@@ -56,6 +59,18 @@ function applyRoadbook<T extends object>(tpl: T | null, book?: E164Roadbook | nu
  * null ⇒ 回退语言基准模板，现行为零破坏）；会话内物理位置不变 ⇒ 模块级一次求值。
  */
 const GEO_ZONE: string | null = resolveBrowserGeoZone();
+/** 🐾 E171.4：终端时区（南半球季节镜像 / 热带常夏判据；Intl 缺席 ⇒ null ⇒ 北半球兜底） */
+const LOCAL_TZ: string | null = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })();
+
+/**
+ * 🐾 E171.4：穿搭卡模板覆写——动态 styleCard 在场 ⇒ 与本轮对话 100% 同源（服务端 KS_STYLE 校验后随行）；
+ * 缺席（解析失败 / 历史旧消息）⇒ 按当前月份季节（南北半球镜像）与本地时间分桶的静态兜底，不再硬编码棉麻与早间时段。
+ */
+function styleTemplateOf(lang: string, styleCard?: E1714StyleCard | null) {
+  const base = getLifestyleTemplate('style', (lang as Lang), GEO_ZONE || undefined);
+  if (!base) return base;
+  return e1714ApplyStyleCard(base, styleCard || e1714FallbackStyleCard({ lang, now: Date.now(), timezone: LOCAL_TZ }));
+}
 
 /** 插槽自容六语字典（军令钦定 7 键对照表——逐字录入） */
 const LIFESTYLE_SLOT_UI: Record<Lang, { styleTitle: string; roadtripTitle: string; viewStyle: string; viewRoadtrip: string; auraColor: string; heading: string; save: string; close: string; renderFail: string }> = {
@@ -147,13 +162,18 @@ export interface LifestyleMuseSlotCardProps {
   lang: string;
   /** 🆕 E164 刀一：动态路书（roadtrip 且已确认落地时必带；style/静态形态缺省） */
   book?: E164Roadbook | null;
+  /** 🐾 E171.4：动态穿搭卡（style 型；本轮模型 KS_STYLE 校验后随行。缺席 ⇒ 季节分桶静态兜底） */
+  styleCard?: E1714StyleCard | null;
   onOpen: (type: LifestyleCardType, book?: E164Roadbook | null) => void;
 }
 
-export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ type, lang, book, onOpen }) => {
+export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ type, lang, book, styleCard, onOpen }) => {
   if (!isLifestyleCardType(type)) return null; // fail-closed：白名单外不渲染
   const l = (LIFESTYLE_SLOT_UI as Record<string, (typeof LIFESTYLE_SLOT_UI)['zh']>)[lang] || LIFESTYLE_SLOT_UI.en;
-  const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
+  // 🐾 E171.4：style ⇒ 动态卡/季节兜底覆写（色盘、定妆方案、质感提醒、场景时段与本轮对话同源）；roadtrip 零改动
+  const tpl = type === 'style'
+    ? styleTemplateOf(lang, styleCard)
+    : applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
   if (!tpl) return null; // 模板缺失 fail-closed
   const isStyle = type === 'style';
   const title = isStyle ? l.styleTitle : l.roadtripTitle;
@@ -275,13 +295,16 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
         borderRadius: 12, cursor: 'pointer',
         backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
         boxShadow: '0 8px 28px rgba(0,0,0,0.5), 0 0 18px rgba(212,175,55,0.08)',
-        display: 'flex', alignItems: 'center', gap: 12,
+        display: 'flex', flexDirection: 'column', gap: 6,
         transition: 'border-color .2s ease, box-shadow .2s ease',
       }}
       onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(212,175,55,0.85)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(212,175,55,0.4)'; }}
     >
-      {/* 左徽章：style ⇒ 三色盘小色块（E124 版式零改动） */}
+      {/* 🐾 E171.4：行区（徽章｜标题区｜按钮）——时段行不再挤在徽章与按钮之间（真机 390 宽中列仅余 ~100px，
+          「08:00 - 10:3...」被两行夹断）；改为整卡宽独占一行置于行区之下，六语动态时段完整可读 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
+      {/* 左徽章：style ⇒ 三色盘小色块（E124 版式零改动；🐾 E171.4 色值取本轮动态卡） */}
       <div
         data-testid="lifestyle-slot-emblem"
         aria-hidden="true"
@@ -296,23 +319,23 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
         {palette.map((p, i) => (
           <span
             key={i}
+            data-testid="lifestyle-slot-swatch"
+            data-hex={p.hex}
             style={{ display: 'block', width: 30, height: 13, borderRadius: 3, background: p.hex, border: '1px solid rgba(255,255,255,0.25)' }}
           />
         ))}
       </div>
-      {/* 中：卡片标题＋生活区标签 */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, letterSpacing: 1.5, color: '#F3E5AB', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      {/* 中：卡片标题＋能量主色（🐾 E171.4：弹性布局——文案区可收缩，右按钮 flex-shrink:0 锁定不挤压） */}
+      <div style={{ flex: '1 1 0', minWidth: 0 }}>
+        {/* 🐾 E171.4：标题单行省略（「Capsule d…」）改受控四行折行（4×16px 仍在 84px 徽章高度内）——法/西/越/泰长标题与右侧按钮（flex-shrink:0）并处时不再被截断 */}
+        <div style={{ fontSize: 13, letterSpacing: 1.5, color: '#F3E5AB', fontWeight: 600, overflowWrap: 'anywhere', lineHeight: 1.25, whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
           {title}
         </div>
         <div style={{ fontSize: 10.5, color: 'rgba(212,188,122,0.8)', marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           ✧ {l.auraColor}
         </div>
-        <div style={{ fontSize: 9.5, color: 'rgba(159,199,232,0.65)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          ✧ {String(tpl.bestWindowPrefix || '')}: {String(tpl.defaultTiming || '')}
-        </div>
       </div>
-      {/* 右：金色 CTA 按钮（军令钦定句式） */}
+      {/* 右：金色 CTA 按钮（军令钦定句式；🐾 E171.4 flex-shrink:0 锁定不挤压） */}
       <button
         type="button"
         data-testid="lifestyle-slot-open"
@@ -327,6 +350,14 @@ export const LifestyleMuseSlotCard: React.FC<LifestyleMuseSlotCardProps> = ({ ty
       >
         {l.viewStyle}
       </button>
+      </div>
+      {/* 场景时段行：整卡宽、受控两行自然折行（泰/法/西/越 overflow-wrap:anywhere）；🐾 E171.4 动态 timeSlot 与高清卡同源 */}
+      <div
+        data-testid="lifestyle-slot-timeslot"
+        style={{ width: '100%', fontSize: 9.5, color: 'rgba(159,199,232,0.65)', marginTop: 0, lineHeight: 1.5, overflowWrap: 'anywhere', wordBreak: 'break-word', whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+      >
+        ✧ {String(tpl.bestWindowPrefix || '') ? `${String(tpl.bestWindowPrefix || '')}: ` : ''}{String(tpl.defaultTiming || '')}
+      </div>
     </div>
   );
 };
@@ -337,12 +368,14 @@ export interface LifestylePreviewModalProps {
   type: string | null;
   /** 🆕 E164 刀一：动态路书（在场 ⇒ 画布按已选路线渲染） */
   book?: E164Roadbook | null;
+  /** 🐾 E171.4：动态穿搭卡（在场 ⇒ 画布与微缩卡同一份数据：色盘 / 定妆方案 / 质感提醒 / 场景时段） */
+  styleCard?: E1714StyleCard | null;
   lang: string;
   hostName?: string;
   onClose: () => void;
 }
 
-export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ type, book, lang, hostName, onClose }) => {
+export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ type, book, styleCard, lang, hostName, onClose }) => {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [renderErr, setRenderErr] = useState(false);
 
@@ -352,7 +385,7 @@ export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ ty
       setDataUrl(null); setRenderErr(false);
       if (!type || !isLifestyleCardType(type)) return; // fail-closed
       try {
-        const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
+        const tpl = type === 'style' ? styleTemplateOf(lang, styleCard) : applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), book);
         if (!tpl) throw new Error('template missing');
         const canvas = createLifestyleCanvas();
         await renderLifestyleToCanvas(canvas, tpl, lang, {
@@ -369,11 +402,11 @@ export const LifestylePreviewModal: React.FC<LifestylePreviewModalProps> = ({ ty
       }
     })();
     return () => { alive = false; };
-  }, [type, lang, hostName, book]);
+  }, [type, lang, hostName, book, styleCard]);
 
   if (!type || !isLifestyleCardType(type)) return null;
   const l = (LIFESTYLE_SLOT_UI as Record<string, (typeof LIFESTYLE_SLOT_UI)['zh']>)[lang] || LIFESTYLE_SLOT_UI.en;
-  const tpl = applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), type === 'roadtrip' ? book : null);
+  const tpl = type === 'style' ? styleTemplateOf(lang, styleCard) : applyRoadbook(getLifestyleTemplate(type, (lang as Lang), GEO_ZONE || undefined), book);
   const stampName = tpl ? String(tpl.title || 'lifestyle') : 'lifestyle';
   const fileName = lifestyleFileName(type);
 

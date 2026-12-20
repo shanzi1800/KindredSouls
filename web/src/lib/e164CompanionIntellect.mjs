@@ -407,14 +407,15 @@ function sameRoute(a, b) {
  * 第一阶段（多方案比选期）：候选 ≥2 且主人未选定 ⇒ roadbooks 强制 []。
  * 第二阶段（确认落地期）：点选胶囊/自然语言选定/首轮指定单一/明确全都要 ⇒ 出卡；
  *   模型路书与选中路线错配 ⇒ 以选中路线为准重建（严禁错配另一条）。
- * @param {{userText:string, prevAssistantText?:string, lang:string, proto?:object|null, assistantText?:string}} p
+ * @param {{userText:string, prevAssistantText?:string, lang:string, proto?:object|null, assistantText?:string, travel?:boolean}} p
+ *   travel ＝ 🐾 E171.4 出行轮显式覆盖（多轮换线续接裁决为真 ⇒ 不再要求本轮文本命中出行关键词；缺省 ⇒ 既有行为零改动）
  * @returns {{stage:'propose'|'commit'|'none', routes:string[], roadbooks:object[], picked:string|null, ask:string|null}}
  */
 export function e164ResolveRouteStage(p) {
   const o = p || {};
   const lang = e164Locale(o.lang);
   const ask = e164RouteAskKind(o.userText, lang);
-  const travel = e164IsTravelText(o.userText, lang);
+  const travel = o.travel === true || e164IsTravelText(o.userText, lang);
   const none = { stage: 'none', routes: [], roadbooks: [], picked: null, ask };
   if (!ask && !travel) return none;
   const prevCands = o.prevAssistantText ? e164ExtractRouteCandidates(o.prevAssistantText) : [];

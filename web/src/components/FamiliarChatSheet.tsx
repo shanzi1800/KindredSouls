@@ -106,6 +106,10 @@ import type { LifestyleCardType, E164Roadbook } from './companion/LifestyleMuseS
 // 🆕 E164（主公军令 2026-12-07）：灵宠「活人感」纯核——两段式路书确认状态机 / 意图分流 / 六语分时胶囊
 // @ts-ignore —— e164CompanionIntellect.mjs 纯 JS 逻辑核（形状由 E164 闸门守备）
 import { e164RouteConfirmLabel, e164RouteAskKind, e164ExtractRouteCandidates, e164IsRouteConfirmText } from '../lib/e164CompanionIntellect.mjs';
+// 🐾 E171.4（主公军令 2026-12-20）：灵宠交互质感精修纯核——第 3 颗「换两条别的线路」胶囊 / 多轮换线续接兜底 /
+//    气场穿搭灵感笺动态卡（styleCard 随行）/ 气泡可见正文清洗（隐藏标签 → 协议 → 裸 Markdown）
+import { E1714_REROUTE, e1714CandidatesOf, e1714RoadtripContext, e1714VisibleText } from '../lib/e1714CompanionPolish.mjs';
+import type { E1714StyleCard } from '../lib/e1714CompanionPolish.mjs';
 // @ts-ignore —— e164CityMemory.mjs 纯 JS 逻辑核（常驻地记忆：ks_active_city 写入）
 import { writeActiveCity } from '../lib/e164CityMemory.mjs';
 // 🆕 E137-刀二（军令 2026-11-12）：星盘时令能量处方卡（服务端 meta 帧 wellnessRx
@@ -274,7 +278,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
   const [amuletPreview, setAmuletPreview] = useState<ScribeAmuletType | null>(null);
   /* 🏆 E124-LIFESTYLE-MUSE：生活卡插槽状态（E121 同构单轮防刷——绑定本轮
    * aid；密函命中时本槽恒 null 互斥）＋大图预览弹层开关（null=关）。 */
-  const [lifestyleSlot, setLifestyleSlot] = useState<{ aid: string; type: LifestyleCardType; books: E164Roadbook[] } | null>(null);
+  /* 🐾 E171.4：lifestyleSlot.style ＝本轮服务端 done 帧随行的动态穿搭卡（模型 KS_STYLE 校验后；
+   * 历史旧消息/字段缺席 ⇒ undefined ⇒ 微缩卡与高清卡温和降级到季节分桶静态兜底） */
+  const [lifestyleSlot, setLifestyleSlot] = useState<{ aid: string; type: LifestyleCardType; books: E164Roadbook[]; style?: E1714StyleCard | null } | null>(null);
   /* 🆕 E164 刀一（主公军令 2026-12-07）：两段式路书——候选路线确认胶囊（第一阶段：提案期挂本轮
    * assistant 气泡底部；点击 ⇒ 自动代发「选定「X」· 生成路书」确认意图 ⇒ 第二阶段才出卡）。
    * routes/books 真源＝服务端 done 帧（e164RoutesRef/e164BooksRef 流中回填，finally 消费）。 */
@@ -306,6 +312,8 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
   const [wealthSlot, setWealthSlot] = useState<{ aid: string; rx: WealthAdvisoryMeta } | null>(null);
   const [lifestylePreview, setLifestylePreview] = useState<LifestyleCardType | null>(null);
   const [lifestylePreviewBook, setLifestylePreviewBook] = useState<E164Roadbook | null>(null); // 🆕 E164：动态路书大图预览载体
+  const [lifestylePreviewStyle, setLifestylePreviewStyle] = useState<E1714StyleCard | null>(null); // 🐾 E171.4：动态穿搭卡大图预览载体
+  const e1714StyleRef = useRef<E1714StyleCard | null>(null); // 🐾 E171.4：done 帧 style 回填（finally 消费）
   /* ⚖️ E130：E129-刀四长卷/支付托盘五 state 全数清退（神圣净土零收银）。 */
 
   const flowRef = useRef<HTMLDivElement | null>(null);
@@ -889,6 +897,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     setMsgs((prev) => [...prev, { id: uid, role: 'user', text }, { id: aid, role: 'assistant', text: '' }]);
     e164RoutesRef.current = []; // 🆕 E164 刀一：新轮次先清候选/路书真源（done 帧回填）
     e164BooksRef.current = [];
+    e1714StyleRef.current = null; // 🐾 E171.4：新轮次先清动态穿搭卡（done 帧回填）
     setRouteCtas(null);
     setWellnessSlot(null); // 🆕 E137：新轮次先清处方槽（meta 帧命中即重挂）
     setCalSlot(null); // 🆕 E144：新轮次先清日历锁槽（收口探测命中即重挂）
@@ -1144,6 +1153,12 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
             if (j.done && Array.isArray(j.roadbooks)) {
               e164BooksRef.current = j.roadbooks.filter((b: unknown) => !!isE164Roadbook(b)).slice(0, 2) as E164Roadbook[];
             }
+            // 🐾 E171.4：done 帧 style ⇒ 气场穿搭灵感笺动态卡（服务端单一真源：本轮 KS_STYLE 校验后随行；形状守卫 fail-closed）
+            if (j.done && j.style && typeof j.style === 'object') {
+              const _e1714S = j.style as E1714StyleCard;
+              e1714StyleRef.current = (Array.isArray(_e1714S.palette) && _e1714S.palette.length === 3
+                && typeof _e1714S.lookSummary === 'string' && typeof _e1714S.timeSlot === 'string') ? _e1714S : null;
+            }
             if (j.done && typeof j.city === 'string' && j.city.trim()) {
               // 用户亲口告知城市 ⇒ 写入灵宠常驻地记忆（ks_active_city；下一轮请求 currentCity 随行）
               try {
@@ -1275,6 +1290,17 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
        * 确认胶囊代发文案按路线名重建单卡。 */
       let _e164Routes = e164RoutesRef.current;
       let _e164Books = e164BooksRef.current;
+      // 🐾 E171.4：多轮换线续接兜底——服务端 routes 字段缺席、但上一轮处于「路书候选待选态」且本轮为换线/追问
+      //    ⇒ 仍按 roadtrip 轮消费：从本轮回复抽新候选（服务端已判续接时 routes 在场，此处不触发）
+      const _e1714Road = e1714RoadtripContext({
+        userText: text, lang,
+        history: listRef.current.map((m) => ({ role: m.role, content: m.text })), // 含本轮 user 消息为末条（与服务端口径一致）
+      });
+      if (!_e164Routes.length && !_e164Books.length && _e1714Road.continue && !lifestyleIntent) {
+        const _e1714LastA = [...listRef.current].reverse().find((x) => x.id === aid && x.role === 'assistant' && x.text);
+        const _e1714Cands = _e1714LastA ? e1714CandidatesOf(e1714VisibleText(_e1714LastA.text)) : []; // E171.4：书名号/编号行 ＋ 拉丁引号名（"" «» 《》），前轮文本已由 e1714VisibleText 洗净隐藏标签
+        if (_e1714Cands.length >= 2) _e164Routes = _e1714Cands;
+      }
       // 🔴 E164 刀一补刀（真页血训 12-07）：done 帧已裁决 ⇒ 回复关键词网不再二次门控（否则模型确认轮
       //    回复不含「路书」类词时路书卡被吞）；关键词网仅在服务端字段缺席时作兜底。
       if (_e164Routes.length || _e164Books.length || (lifestyleIntent && lifestyleIntent.type === 'roadtrip')) {
@@ -1294,7 +1320,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       }
       setRouteCtas(_e164Routes.length >= 2 ? { id: aid, routes: _e164Routes } : null);
       const _e164Card = !scribeIntent && _e164Books.length ? { aid, type: 'roadtrip' as LifestyleCardType, books: _e164Books } : null;
-      setLifestyleSlot(_e164Card || (lifestyleIntent ? { aid, type: (lifestyleIntent.type as LifestyleCardType), books: lifestyleIntent.type === 'roadtrip' ? _e164Books : [] } : null));
+      setLifestyleSlot(_e164Card || (lifestyleIntent ? { aid, type: (lifestyleIntent.type as LifestyleCardType), books: lifestyleIntent.type === 'roadtrip' ? _e164Books : [], style: lifestyleIntent.type === 'style' ? e1714StyleRef.current : null } : null));
       /* 🆕 E144-刀四（军令 2026-11-18）＋E144.1-刀二（补刀军令 2026-11-18）：
        * 天时日程锁双保险触发——①精确时窗优先（detectAstralCalendarEvent
        * 有钟点时窗，原 fail-closed 逻辑不动）；②锁A 快捷胶囊直通：本轮用户
@@ -1628,8 +1654,9 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
                   ▫️ 嘴替行（parseProxyLine 命中）⇒ 行级轻点复制（✓ 已复制
                   1.5s 内联闪现＋默契 +5）；其余行原样（空行保白维持 \n\n 留白）；
                   user 气泡仍走 pre-wrap 原文（零扰动）。 */}
+              {/* 🐾 E171.4：assistant 气泡可见正文兜底清洗（隐藏标签 → 协议 → 裸 Markdown 装饰符）——服务端已流中清洗，此处幂等，兼顾历史旧消息 */}
               {m.role === 'assistant' && m.text
-                ? m.text.replace(/\n+$/, '').split('\n').map((line, idx) => {
+                ? e1714VisibleText(m.text).replace(/\n+$/, '').split('\n').map((line, idx) => {
                     const proxy = parseProxyLine(line);
                     if (proxy) {
                       const isCopied = !!(copiedProxy && copiedProxy.id === m.id && copiedProxy.idx === idx);
@@ -1675,6 +1702,15 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
                       {e164RouteConfirmLabel(r, lang)}
                     </button>
                   ))}
+                  {/* 🐾 E171.4（主公军令 2026-12-20）：第 3 颗低饱和次级胶囊「换两条别的线路」——点击自动代发六语换线追问，全程免打字连续翻牌 */}
+                  <button
+                    type="button"
+                    className="ks-e164-route-cta ks-e1714-reroute-cta"
+                    data-testid="e1714-reroute-cta"
+                    onClick={() => { void send((E1714_REROUTE as Record<string, { msg: string }>)[lang]?.msg || E1714_REROUTE.zh.msg); }}
+                  >
+                    {(E1714_REROUTE as Record<string, { label: string }>)[lang]?.label || E1714_REROUTE.zh.label}
+                  </button>
                 </div>
               )}
               {/* 🆕 E165：太阳回归黑金签卡——全引擎唯一入口（仅生日当天、太阳回归寄语下；暗金细线、无营销） */}
@@ -1727,7 +1763,7 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
                     <LifestyleMuseSlotCard key={b.route} type={lifestyleSlot.type} lang={lang} book={b}
                       onOpen={(tp, bk) => { setLifestylePreviewBook(bk || null); setLifestylePreview(tp); }} />
                   ))
-                  : <LifestyleMuseSlotCard type={lifestyleSlot.type} lang={lang} onOpen={(tp) => { setLifestylePreviewBook(null); setLifestylePreview(tp); }} />}
+                  : <LifestyleMuseSlotCard type={lifestyleSlot.type} lang={lang} styleCard={lifestyleSlot.style || null} onOpen={(tp) => { setLifestylePreviewBook(null); setLifestylePreviewStyle(lifestyleSlot.style || null); setLifestylePreview(tp); }} />}
               </div>
             );
           })()}
@@ -1818,6 +1854,7 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
       <LifestylePreviewModal
         type={lifestylePreview}
         book={lifestylePreviewBook}
+        styleCard={lifestylePreviewStyle}
         lang={lang}
         hostName={profileNameRef.current || undefined}
         onClose={() => setLifestylePreview(null)}
