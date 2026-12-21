@@ -127,7 +127,8 @@ import { e165RitualCue, E165_BOND_BONUS } from '../lib/e165RitualCalendar.mjs';
 // @ts-ignore —— e165RitualFx.mjs 纯 JS 粒子引擎（按需挂载、播完即毁）
 import { e165PlayRitualFx } from '../lib/e165RitualFx.mjs';
 // @ts-ignore —— e1651Hotfix.mjs 产线实弹急救纯核（E165.1 主公军令 2026-12-09）
-import { E1651_PROBE_TIMEOUT_MS } from '../lib/e1651Hotfix.mjs';
+// 🐂 E171.5（主公军令 2026-12-21）：首句防迟到覆盖闸——情绪打卡首句绝对优先；异步开场白世代号＋AbortController 硬超时（≤5s）
+import { E1715_OPENER_TIMEOUT_MS, e1715AcceptOpener, e1715CreateOpenerGate, e1715MoodLocked } from '../lib/e1715OpenerGuard.mjs';
 import { exportSolarReturnCard, solarSignLabel, solarArchetype } from '../lib/solarReturnCard.mjs';
 import type { SolarCardLang } from '../lib/solarReturnCard.mjs';
 // ⚖️ E130-PURE-SANCTUARY-RESTORE（主公军令 2026-11-09）：对话舱＝神圣陪伴净土——
@@ -418,6 +419,15 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
    *  第一条消息时执行 markMicroActionFollowedUp 单次死锁归档（防翻旧账）。
    *  归档延至发送期：切语言重渲染重合成首语时档仍在，不丢句不闪变。 */
   const _e149P3ShownRef = useRef(false);
+  /* 🐂 E171.5：开场白世代号闸（单调递增 epoch ＋ AbortController）——关窗/切情绪/切语言/用户开聊/超时 ⇒ 迟到响应静默丢弃 */
+  const e1715GateRef = useRef<ReturnType<typeof e1715CreateOpenerGate> | null>(null);
+  if (!e1715GateRef.current) e1715GateRef.current = e1715CreateOpenerGate();
+  const e1715OpenRef = useRef(false);
+  const e1715UserSpokeRef = useRef(false);
+  /** 情绪打卡首句锁定判据（refs 即时值：探针 effect 与开舱 effect 同一提交内 helloMode 状态尚未落定） */
+  const e1715MoodLock = useCallback((): boolean => e1715MoodLocked({
+    helloMode, activeMood: activeMoodRef.current, todayMood: todayMoodRef.current,
+  }), [helloMode]);
   /* 🏆 E114-刀一：首语插值真值锚（open 时读报告真值一次；helloFor 按当前
    * 语言即时查表——舱开着切语言 t 变更效应会用当前 lang 重渲染首语） */
   const helloTruthRef = useRef<{ tarotId: number | null; trineKey: string | null }>({ tarotId: null, trineKey: null });
@@ -491,6 +501,10 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
   }, [t, name, lang]);
   useEffect(() => {
     if (!open) return;
+    // 🐂 E171.5：新一次开舱＝新世代（作废上一次开舱遗留的在途开场白请求；用户发言标记复位）
+    e1715OpenRef.current = true;
+    e1715UserSpokeRef.current = false;
+    if (e1715GateRef.current) e1715GateRef.current.bump();
     const store = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
     const today = chatSessionDateKey();
     // 🏆 E113-刀三：chartSig 会话键真源——认领档绑定签名优先，本命真值推导兜底
@@ -720,6 +734,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
    *  会话档复原全部聊天记录，禁首语复读；私密内容随当日 24:00 过期自动清理） */
   useEffect(() => {
     if (open) return;
+    // 🐂 E171.5：关舱即作废在途开场白（abort ＋ 世代号翻面）——迟到的异步首句不得写进下一次开舱
+    e1715OpenRef.current = false;
+    if (e1715GateRef.current) e1715GateRef.current.bump();
     setDragY(0);
     setNotice(null);
     setStreaming(false);
@@ -785,6 +802,16 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
   const e165ProbeRequest = useCallback(async (cue: string) => {
     const cueText = String(cue || '').trim();
     if (!cueText) return;
+    // 🐂 E171.5：情绪打卡首句绝对优先——携带当日心情进舱 ⇒ 直接跳过异步开场白（禁覆盖硬闸）
+    if (e1715MoodLock()) return;
+    // 🐂 E171.5：世代号 ＋ AbortController（硬超时 ≤5s；关窗/切情绪/用户开聊 ⇒ gate.bump() 中止）
+    const e1715Gate = e1715GateRef.current;
+    const e1715Ticket = e1715Gate ? e1715Gate.begin() : null;
+    let e1715Timer: ReturnType<typeof setTimeout> | null = null;
+    if (e1715Ticket) {
+      e1715Timer = setTimeout(() => { try { e1715Ticket.controller.abort(); } catch { /* noop */ } }, E1715_OPENER_TIMEOUT_MS);
+    }
+    try {
     const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
     const list = listRef.current;
     if (list.some((m) => m.ritual)) return;
@@ -824,8 +851,8 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     let acc = '';
     let meta: E165RitualMeta | null = null;
     try {
-      const ac: AbortSignal | undefined = typeof AbortSignal !== 'undefined' && typeof (AbortSignal as unknown as { timeout?: unknown }).timeout === 'function'
-        ? AbortSignal.timeout(E1651_PROBE_TIMEOUT_MS) : undefined;
+      // 🐂 E171.5：探针信号改绑世代号闸的 AbortController（5s 硬超时；旧 15s AbortSignal.timeout 退役——迟到的开场白一律丢弃）
+      const ac: AbortSignal | undefined = e1715Ticket ? e1715Ticket.signal : undefined;
       const res = await fetch('/api/familiar/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -869,9 +896,16 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     } catch { return; /* 静默放弃：探针失败绝不打扰 */ }
     const text = acc.trim();
     if (!meta || !text) return;
+    // 🐂 E171.5：迟到响应裁决——世代号过期 / 已中止（含 5s 超时）/ 舱已关 / 情绪锁定 / 用户已开聊 ⇒ 静默丢弃，绝不覆写既有消息
+    if (!e1715AcceptOpener({
+      epochOk: e1715Gate && e1715Ticket ? e1715Gate.accept(e1715Ticket.epoch) : true,
+      open: e1715OpenRef.current, moodLocked: e1715MoodLock(), userSpoke: e1715UserSpokeRef.current,
+    })) return;
     let appended = false;
     setMsgs((prev) => {
       if (prev.some((m) => m.ritual && String(m.ritual.cycleKey || '') === String(meta.cycleKey || ''))) return prev;
+      // 🐂 E171.5：不可逆守卫——状态更新瞬间再判一次（切情绪/用户发言可能发生在 await 与 setState 之间）
+      if (e1715MoodLock() || e1715UserSpokeRef.current) return prev;
       const head = prev[0];
       const pristine = !!helloBackup && prev.length === 1 && head && head.id === 'hello'
         && head.role === 'assistant' && !head.ritual && String(head.text || '').trim() === helloBackup.trim();
@@ -885,11 +919,17 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       const el = flowRef.current;
       if (el) el.scrollTop = el.scrollHeight;
     }
-  }, [lang]);
+    } finally {
+      if (e1715Timer) clearTimeout(e1715Timer);
+    }
+  }, [lang, e1715MoodLock]);
 
   const send = useCallback(async (raw: string) => {
     const text = String(raw || '').trim();
     if (!text || streaming) return;
+    // 🐂 E171.5：用户开聊 ⇒ 在途异步开场白立即中止并作废（迟到的首句不得插进对话）
+    e1715UserSpokeRef.current = true;
+    if (e1715GateRef.current) e1715GateRef.current.bump();
     setNotice(null);
     const uid = `u-${Date.now()}`;
     const aid = `a-${Date.now()}`;
@@ -1390,6 +1430,8 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
     if (stored && stored.meta && typeof stored.meta.fx === 'string' && stored.text) {
       const sm = stored.meta; const st = stored.text;
       // 🩹 E165.2：仪式气泡可在任意位置（已有对话时为独立气泡）⇒ 按文本逐字匹配回挂，不再假定它一定是首条
+      // 🐂 E171.5：情绪打卡首句绝对优先——当日情绪在场时，已留存的仪式祝福不得顶替情绪首句（回挂仅限非情绪首语）
+      if (e1715MoodLock()) { e165ProbeRef.current = 'done'; return undefined; }
       setMsgs((prev) => {
         if (prev.some((m) => m.ritual)) return prev;
         if (prev.length === 1 && prev[0].id === 'hello') return [{ ...prev[0], text: st, ritual: sm }];
@@ -1399,7 +1441,10 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
       e165ProbeRef.current = 'done';
       return undefined;
     }
+    // 🐂 E171.5：携带当日情绪进舱 ⇒ 不发异步开场白探针（情绪首句即最终首句；仪式留待无情绪的开舱再绽放）
+    if (e1715MoodLock()) { e165ProbeRef.current = 'idle'; return undefined; }
     if (e165ProbeRef.current !== 'idle') return undefined;
+    if (e1715GateRef.current) e1715GateRef.current.bump(); // 🐂 E171.5：切语言重跑探针 ⇒ 作废上一语言在途请求
     e165ProbeRef.current = 'armed';
     const tm = window.setTimeout(() => {
       if (e165ProbeRef.current !== 'armed') return;
@@ -1407,7 +1452,7 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
       void e165ProbeRequest(e165RitualCue(lang));
     }, 700);
     return () => { window.clearTimeout(tm); if (e165ProbeRef.current === 'armed') e165ProbeRef.current = 'idle'; };
-  }, [open, e165ProbeRequest, lang]);
+  }, [open, e165ProbeRequest, lang, e1715MoodLock]);
   /* 🆕 E165：仪式祝福随档留存（流式落地后写；重开同日复原 ✨ 与签卡入口） */
   useEffect(() => {
     if (!open || streaming) return;

@@ -53,6 +53,9 @@ const CombinedPouchModal: React.FC<CombinedPouchModalProps> = ({ open, pouch, la
   const [stowed, setStowed] = useState(false);
   const [fading, setFading] = useState(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** 🐂 E171.5（主公军令 2026-12-21）：存图同步锁＋按钮禁用态——连点/重渲染在锁释放前恒只导出 1 张 PNG */
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   useEffect(() => () => { timersRef.current.forEach(clearTimeout); }, []);
   useEffect(() => { if (!open) { setStowed(false); setFading(false); } }, [open]);
 
@@ -74,12 +77,17 @@ const CombinedPouchModal: React.FC<CombinedPouchModalProps> = ({ open, pouch, la
   /** 军令刀三时序：点击 ⇒ ✓＋300ms shimmer ⇒ 400ms 后淡出 ⇒ onClose＋Toast
    *  🏆 E123-刀二：并行触发 Canvas 实体卡静默下载（fire-and-forget——
    *  不阻断三态收口时序；渲染失败 fail-soft 静默） */
-  const handleStow = () => {
-    if (stowed || alreadyStowedToday) return;
+  const handleStow = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation(); // 🐂 E171.5：阻止冒泡（防与遮罩层/宿主点击链重复触发）
+    if (stowed || alreadyStowedToday || savingRef.current) return;
+    savingRef.current = true; // 🐂 E171.5：同步锁（finally 释放）——同一次点击只会触发 1 次 Canvas 导出
+    setSaving(true);
     setStowed(true);
     try {
-      void downloadStarWhisperCard(pouch, lang).catch(() => { /* fail-soft */ });
-    } catch { /* fail-soft */ }
+      void downloadStarWhisperCard(pouch, lang)
+        .catch(() => { /* fail-soft */ })
+        .finally(() => { savingRef.current = false; setSaving(false); });
+    } catch { savingRef.current = false; setSaving(false); /* fail-soft */ }
     timersRef.current.push(setTimeout(() => setFading(true), 400));
     timersRef.current.push(setTimeout(() => {
       try { if (onStowed) onStowed(); } catch { /* Toast 宿主异常不阻断收口 */ }
@@ -228,7 +236,7 @@ const CombinedPouchModal: React.FC<CombinedPouchModalProps> = ({ open, pouch, la
         <button
           type="button"
           data-testid="pouch-stow"
-          disabled={alreadyStowedToday || stowed}
+          disabled={alreadyStowedToday || stowed || saving}
           onClick={handleStow}
           style={{
             marginTop: 12, width: '100%', padding: '10px 0', borderRadius: 10,

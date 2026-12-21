@@ -13,13 +13,14 @@
 /* ═══════════════ ① 超时窗口 ═══════════════ */
 
 /** 前端仪式探测等待上限（超时 ⇒ 静默清理，零提示零占位） */
-export const E1651_PROBE_TIMEOUT_MS = 15000;
+export const E1715_OPENER_TIMEOUT_MS = 5000; // 🐂 E171.5（2026-12-21）：异步开场白前端硬超时（15s ⇒ 5s；迟到响应一律丢弃）
+export const E1651_PROBE_TIMEOUT_MS = E1715_OPENER_TIMEOUT_MS;
 /**
  * 服务端仪式祝福轮绝对 deadline（自请求到达起算，覆盖感知段＋模型生成段；到点 ⇒ 中止上游模型、下发预制声纹兜底祝福）。
  * 🔴 不变量：必须比前端探测超时早 ≥ E1651_DEADLINE_SLACK_MS ⇒ 兜底祝福必能在前端放弃前完整送达（绝不吞仪式）。
  *   旧设计「感知 15s ＋ 生成 15s」合计可超前端 15s ⇒ 前端先断连、祝福落地无人接收（E165.1 真页实测暴露）。
  */
-export const E1651_BLESS_DEADLINE_MS = 12500;
+export const E1651_BLESS_DEADLINE_MS = 3000; // 🐂 E171.5（2026-12-21）：12.5s ⇒ 3s——前端 5s 硬超时下兜底祝福仍能提前 ≥2s 送达
 /** 服务端 deadline 相对前端探测超时的最小提前量 */
 export const E1651_DEADLINE_SLACK_MS = 2000;
 /** active_stay 软时效：5 天 ⇒ 48 小时 */

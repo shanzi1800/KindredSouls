@@ -60,6 +60,9 @@ export function e1641ReadProfile(plans) {
     prefs: arr(p.prefs).filter((k) => PREF_KW[k]).slice(0, E1641_PROFILE_CAP.prefs),
     avoid: arr(p.avoid).slice(0, E1641_PROFILE_CAP.avoid),
     events: arr(p.events).slice(0, E1641_PROFILE_CAP.events),
+    // 🐂 E171.5（主公军令 2026-12-21）：近期大事首次入库时间戳（事件文本 ⇒ ms）——开场白路径据此做 3 天新鲜度过滤（无时间戳的老事件一律视为陈年）
+    events_ts: (p.events_ts && typeof p.events_ts === 'object' && !Array.isArray(p.events_ts))
+      ? Object.fromEntries(Object.entries(p.events_ts).filter(([k, v]) => typeof k === 'string' && k && Number.isFinite(Number(v)) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {},
     tone: { n: Math.floor(num(t.n)), avg_chars: num(t.avg_chars), q_rate: num(t.q_rate), ex_rate: num(t.ex_rate) },
     updated_at: num(p.updated_at),
     // 🆕 E165：仪式心愿封存（{text,date,ritual}；随活体画像持久化，供来年今日灵宠主动回访）
@@ -103,6 +106,7 @@ export function e1641Distill(messages, prev, lang, now) {
   const prefs = base.prefs.slice();
   const avoid = base.avoid.slice();
   const events = base.events.slice();
+  const eventsTs = { ...(base.events_ts || {}) };
   for (const u of users) {
     for (const [k, kw] of Object.entries(PREF_KW)) {
       if (!prefs.includes(k) && new RegExp(kw[l], 'i').test(u)) prefs.push(k);
@@ -111,13 +115,14 @@ export function e1641Distill(messages, prev, lang, now) {
     if (m) { const v = clip(String(m[1] || '').replace(/^(?:跟我|和你|给你|向您|向你们)?(?:提|说|讲|劝|建议|提起|再提|再说起?)+/, '').replace(/(?:了|啦|呢)$/, ''), 16); if (v.length >= 1) { const i = avoid.indexOf(v); if (i !== -1) avoid.splice(i, 1); avoid.unshift(v); } }
     if (new RegExp(EVENT_KW[l], 'i').test(u)) {
       const v = clip(u.replace(/[，。！？,.!?;；\n].*$/g, '') || u, 40);
-      if (!events.includes(v)) { events.unshift(v); }
+      if (!events.includes(v)) { events.unshift(v); eventsTs[v] = now; } // 🐂 E171.5：新事件记首次入库时间戳
     }
   }
   const out = {
     prefs: prefs.slice(0, E1641_PROFILE_CAP.prefs),
     avoid: avoid.slice(0, E1641_PROFILE_CAP.avoid),
     events: events.slice(0, E1641_PROFILE_CAP.events),
+    events_ts: Object.fromEntries(Object.entries(eventsTs).filter(([k]) => events.slice(0, E1641_PROFILE_CAP.events).includes(k))),
     tone: mergeTone(base.tone, toneOf(users)),
     wishes: base.wishes, // 🆕 E165：心愿封存随蒸馏原样透传（不参与 changed 判定）
     echo: base.echo, // 🆕 E169：回声单槽随蒸馏原样透传（不参与 changed 判定）
@@ -143,6 +148,7 @@ export function e1641ProfilePayload(p) {
   if (p.prefs.length) out.prefs = p.prefs;
   if (p.avoid.length) out.avoid = p.avoid;
   if (p.events.length) out.events = p.events;
+  if (p.events_ts && Object.keys(p.events_ts).length) out.events_ts = p.events_ts; // 🐂 E171.5
   if (p.wishes && p.wishes.length) out.wishes = p.wishes; // 🆕 E165
   if (p.echo) out.echo = p.echo; // 🆕 E169
   if (p.tone.n > 0) out.tone = { n: p.tone.n, avg_chars: Math.round(p.tone.avg_chars * 10) / 10, q_rate: Math.round(p.tone.q_rate * 100) / 100, ex_rate: Math.round(p.tone.ex_rate * 100) / 100 };

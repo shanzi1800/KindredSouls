@@ -73,6 +73,7 @@ async function familiarChatHandler(req, res) {
   // 🐾 E171.4（主公军令 2026-12-20）：灵宠交互质感精修纯核——多轮换线续接 / 穿搭同源 KS_STYLE 协议 / 隐藏标签与裸 Markdown 清洗
   //    （ESM 模块缓存 ⇒ 重复 await 零开销；核缺席 ⇒ 续接/清洗/动态卡全部静默零破坏，退回 E164 关键词网）
   const _e1714 = await (async () => { try { return await import('../web/src/lib/e1714CompanionPolish.mjs'); } catch { return null; } })();
+  const _e1715 = await (async () => { try { return await import('../web/src/lib/e1715OpenerGuard.mjs'); } catch { return null; } })(); // 🐂 E171.5：开场白纪律纯核（缺席 ⇒ 既有祝福路径零改动）
 
   // ① 权益门控（必须在 SSE header 之前）
   //    🔴 后继化（E163.5 刀一，主公军令 2026-12-05）：E107 沙盒匿名直通/本地灵宠档放行两条绿道已封 ——
@@ -785,8 +786,38 @@ async function familiarChatHandler(req, res) {
   let _e165System = systemTextOut;
   try {
     if (_e165 && _e165Ritual && _e165Bless) {
-      const _sun = truth && truth.natal && truth.natal.sun && truth.natal.sun.sign ? String(truth.natal.sun.sign) : '';
-      _e165System = `${_e1641Head}\n\n${_e165.e165RitualHead(lang, _e165Ritual, { sun: _sun })}\n\n${systemText}`;
+      // 🐂 E171.5（主公军令 2026-12-21）：开场白独立组装路径——① 太阳星座仅在太阳回归日作锚点（其余仪式不再把星座拼进祝福）；
+      //    ② 记忆块只带「3 天内带时间戳」的短期事件（陈年出差/旅行等一律剔除）；③ 注入开场白纪律块（单锚点＞时段套话禁令＞地点不自相矛盾）；
+      //    ④ 祝福轮改用「精简总纲」（无常驻运势/牌面/报告/处方等块，仅人设＋声纹律＋输出铁律）——常驻总纲 personaVoice 零改动（E171 预算不回弹）。
+      const _sun = (_e165Ritual.key === 'solar_return' && truth && truth.natal && truth.natal.sun && truth.natal.sun.sign) ? String(truth.natal.sun.sign) : '';
+      const _e1715Fresh = (_e1715 && _e1641Profile) ? _e1715.e1715FreshEvents(_e1641Profile, Date.now()) : [];
+      const _e1715Daypart = _e1715 ? _e1715.e1715DaypartOfLocalISO(_e142Time && _e142Time.localISO, undefined) : 'day';
+      const _e1715Home = _e1641GeoNow && typeof _e1641GeoNow.home_city === 'string' ? _e1641GeoNow.home_city : '';
+      const _e1715OpenerBlock = _e1715 ? _e1715.e1715BuildOpenerBlock(lang, { daypart: _e1715Daypart, mood: _e123Mood, freshEvents: _e1715Fresh, ritualName: _e165Ritual.name, homeCity: _e1715Home }) : '';
+      const _e1715OpenerHead = (_e164 && _e1715 && _e1641Profile) ? (function () {
+        try {
+          const _w = _e164.wp;
+          return _w.buildMemoryBlock(lang, {
+            geo: _e1641GeoNow, eff: _e1641Eff, profile: _e1715.e1715OpenerProfile(_e1641Profile, Date.now()), now: Date.now(),
+            ipRaw: String((_e164Sense && _e164Sense.ipRaw) || ''),
+            toneBand: _e164.lp.e1641ToneBand(_e1641Profile && _e1641Profile.tone),
+          });
+        } catch (e1715) { return _e1641Head; }
+      })() : _e1641Head;
+      let _e1715Base = systemText; // 精简总纲：祝福轮不需要运势/牌面/报告/处方/节律等对话块（构建失败 ⇒ 回退完整总纲，零破坏）
+      if (_e1715) {
+        try {
+          _e1715Base = buildFamiliarChatSystemPrompt({
+            ip, name, lang, mode, natal: (truth && truth.natal) || {}, fortune: undefined, tarot: undefined, dailyTarot: null, trine: undefined, recentReport: undefined,
+            genderCtx: undefined, displayName: _e118Name, activeMood: _e123Mood, geoZone: undefined, livingContext: null, wellnessRx: null, wealthBlockText: '',
+            clientTime: _e142Time, nameQuotaUsed: _e1421Used, emotionSignal: null, lastMicroAction: null,
+            realtimeLock: _e163RealtimeLock || undefined, localeLockHead: undefined, voiceCard: _e171VoiceCard,
+            e171: { travel: false, lifestyle: false, weather: false, dailyCraft: false, emotion: false, tarot: false, deepEmotion: false, styleAsk: false },
+          });
+        } catch (e1715b) { _e1715Base = systemText; }
+      }
+      console.log(`[E171.5] opener path daypart=${_e1715Daypart} freshEvents=${_e1715Fresh.length} sun=${_sun ? 'solar_return' : 'off'} base=${_e1715Base === systemText ? 'full' : 'slim'}`);
+      _e165System = `${_e1715OpenerHead}\n\n${_e165.e165RitualHead(lang, _e165Ritual, { sun: _sun })}\n\n${_e1715OpenerBlock ? _e1715OpenerBlock + '\n\n' : ''}${_e1715Base}`;
     } else if (_e165 && !_e165IsProbe) {
       const _e165Sfx = (_e165Echo || _e165Wish) ? _e165.e165TurnSuffix(lang, { echo: !!_e165Echo, wish: _e165Wish ? _e165.e165ExtractWish(_e164LastUserText, lang) : '' }) : '';
       // 🩹 E165.2（主公军令 2026-12-09）：常规对话同步注入 1 行「今日时间锚点」（当日节日/月相）——

@@ -512,7 +512,7 @@ test('E123-12 体验四刀（置灰对比度/实体卡下载/✕关闭/情绪记
   assert.ok(tplOk && tplOk.title === '✦ 今日星语灵犀 ✦' && tplOk.prose === '安慰文案', '合璧笺真值须装配为引擎 template 形状');
   assert.equal(SWE.buildStarWhisperTemplate(null, 'zh'), null, '坏档 fail-closed null');
   assert.equal(SWE.buildStarWhisperTemplate({ mood: 'xxx' }, 'zh'), null, '白名单外情绪 fail-closed null');
-  assert.ok(pouchModal.includes('navigator.canShare') || read('web/src/lib/starWhisperCardExport.mjs').includes('navigator.canShare'), '移动端须有 Web Share 降级链');
+  assert.ok(pouchModal.includes('navigator.canShare') || read('web/src/lib/starWhisperCardExport.mjs').includes('navigator.canShare') || /e1715ShareEnv\(/.test(read('web/src/lib/starWhisperCardExport.mjs')) && /n\.canShare\(\{ files: \[probe\] \}\)/.test(read('web/src/lib/e1715OpenerGuard.mjs')), '移动端须有 Web Share 降级链（🔴 后继化 E171.5 2026-12-21：分流判定收拢至 e1715OpenerGuard.e1715ShareEnv——桌面端不再走分享面板）');
   // 情绪→图腾四型键分发（零引擎改动）
   assert.equal(SWE.STAR_WHISPER_CARD_TYPE.melancholy, 'longing', '低落→星星线稿（17）');
   assert.equal(SWE.STAR_WHISPER_CARD_TYPE.agitated, 'apology', '焦躁→节制线稿（14）');

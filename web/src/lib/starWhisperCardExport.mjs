@@ -13,8 +13,10 @@
  *   · 情绪→韦特图腾分发：melancholy→XVII 星星 / agitated→XIV 节制 /
  *     longing→VI 恋人 / radiant→XIX 太阳 / grateful→XXI 世界（缺省 21）；
  *   · 文件名军令钦定：KindredSouls-星语灵犀-YYYYMMDD.png；
- *   · 下载降级：桌面 a[download] 直落；移动端优先 Web Share API
- *     （navigator.canShare files——系统分享面板），不支持 ⇒ 回退 a[download]。
+ *   · 下载分流（🐂 E171.5 主公军令 2026-12-21 重订）：桌面端（非移动 UA）一律 a[download]
+ *     单张直落、绝不唤起系统分享面板；仅移动端 ∧ 文件可分享才走 navigator.share；
+ *     分享成功 / AbortError（用户关闭面板）立即返回、严禁穿透 <a download>（根治「取消后仍落盘」双张）；
+ *     模块级同步锁杜绝连点双导出。
  * 🔴 离线铁律沿袭：零 fetch/XHR（纯 Canvas dataURL）；node 无 DOM ⇒
  *    组装函数纯语义可测，渲染/下载由浏览器端调用方消费。
  * ║ Order anchor: tapping "Stow the Star Whisper" also silently downloads a
@@ -25,6 +27,10 @@
  */
 import { renderAmuletToCanvas } from './amuletCanvasRenderer.mjs';
 import { POUCH_UI } from './dailyPouchStore.mjs';
+import { e1715ShareEnv, e1715DeliverPng, e1715CreateSaveLock } from './e1715OpenerGuard.mjs';
+
+/** 🐂 E171.5（主公军令 2026-12-21）：存图并发防重锁——连点/重渲染在锁释放前恒只导出 1 张 */
+const _e1715SaveLock = e1715CreateSaveLock();
 
 /** 军令钦定文件名格式（KindredSouls-星语灵犀-YYYYMMDD.png） */
 export const STAR_WHISPER_FILENAME_PREFIX = 'KindredSouls-星语灵犀-';
@@ -105,6 +111,8 @@ export async function downloadStarWhisperCard(pouch, lang) {
   if (typeof document === 'undefined') return false; // node 环境 fail-soft
   const tpl = buildStarWhisperTemplate(pouch, lang);
   if (!tpl) return false;
+  // 🐂 E171.5：同步防重锁——持锁期间的重复调用直接放弃（产物严格唯一）
+  if (!_e1715SaveLock.tryAcquire()) return false;
   try {
     const canvas = document.createElement('canvas');
     const mood = String(pouch.mood || '');
@@ -116,26 +124,28 @@ export async function downloadStarWhisperCard(pouch, lang) {
     });
     if (!blob || blob.type !== 'image/png') return false;
     const fileName = starWhisperFileName(pouch.date);
-    // 移动端优先 Web Share API（系统原生分享面板——军令降级链）
-    try {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: tpl.title });
-        return true;
-      }
-    } catch { /* share 失败/取消 ⇒ 回退 a[download] */ }
-    const url = URL.createObjectURL(blob);
-    try {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } finally {
-      setTimeout(() => { try { URL.revokeObjectURL(url); } catch { /* noop */ } }, 30000);
-    }
-    return true;
+    // 🐂 E171.5：桌面/移动严格分流（桌面 ⇒ 仅 <a download> 单张；移动端可分享 ⇒ share 分支互斥，
+    //    成功 / AbortError 立即返回、零穿透下载；面板未能唤起 ⇒ 回退下载）
+    const env = e1715ShareEnv(typeof navigator !== 'undefined' ? navigator : {}, typeof File !== 'undefined' ? File : undefined);
+    const outcome = await e1715DeliverPng(blob, fileName, env, {
+      FileCtor: typeof File !== 'undefined' ? File : undefined,
+      share: (file) => navigator.share({ files: [file], title: tpl.title }),
+      download: (b, name) => {
+        const url = URL.createObjectURL(b);
+        try {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = name;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch { /* noop */ } }, 30000);
+        }
+      },
+    });
+    return outcome !== 'failed'; // 'aborted'（用户关闭分享面板）＝ 用户主动取消，视为已处理
   } catch { return false; } // 渲染异常 ⇒ fail-soft（不阻断入袋收口）
+  finally { _e1715SaveLock.release(); } // 🐂 E171.5：锁在 finally 释放（成功/失败/取消一致）
 }

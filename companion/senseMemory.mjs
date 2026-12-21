@@ -276,7 +276,7 @@ const E1651_STAY_CHECK_GAP_MS = 6 * 3600 * 1000;
 const E164_NET_TIMEOUT_MS = Number(process.env.E164_NET_TIMEOUT_MS) || 2500;
 const E164_SENSE_BUDGET_MS = Number(process.env.E164_SENSE_BUDGET_MS) || 5000;
 // 🩹 E165.1（主公军令 2026-12-09）：仪式探测轮专用感知预算（5s ⇒ 15s；探测全程静默，放宽不打扰）
-const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 15000;
+const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 1500; // 🐂 E171.5（主公军令 2026-12-21）：探针轮感知预算 15000 ⇒ 1500——前端开场白硬超时 5s，感知段不得吃掉祝福窗口（超时 ⇒ 同步地理态兜底）
 function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
   const g1 = core.g1;
   const now = Date.now();

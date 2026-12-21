@@ -433,7 +433,7 @@ test('E165-15 六语字典逐字（军令钦定三键）：六语 locales famili
 
 test('E165-16 服务端接线：仪式判定＋探针零模型帧直回＋回礼幂等锁＋心愿封存＋五处流调用共用 _e165System；零新端点、零 DDL、PAYMENT_MODE 不碰', () => {
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(i, i + 77000); // 🔴 后继化 E171.4（入编 2026-12-20）：三层出流过滤链＋换线续接裁决块＋穿搭同源 done 帧入路由 ⇒ 72000 ⇒ 77000; 🔴 后继化 E171（入编 2026-12-15）：意图门控改造入路由 ⇒ 68000 ⇒ 72000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 60000 ⇒ 64000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 68000
+  const ep = SERVER.slice(i, i + 82000); // 🔴 后继化 E171.5（入编 2026-12-21）：开场白独立组装路径（精简总纲＋新鲜度记忆块＋纪律块）入路由 ⇒ 77000 ⇒ 82000; 🔴 后继化 E171.4（入编 2026-12-20）：三层出流过滤链＋换线续接裁决块＋穿搭同源 done 帧入路由 ⇒ 72000 ⇒ 77000; 🔴 后继化 E171（入编 2026-12-15）：意图门控改造入路由 ⇒ 68000 ⇒ 72000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 60000 ⇒ 64000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 68000
   assert.ok(SERVER.includes("_e165Mod = await import('../web/src/lib/e165RitualCalendar.mjs')"), '纯核加载');
   assert.ok(ep.includes('_e165Ritual = _e165.e165ResolveRitual({'), '路由内仪式判定');
   assert.ok(ep.includes("const _e165IsProbe = body.ritualProbe === true;"), '探针标记');
@@ -474,7 +474,7 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   const PICKER = read('web/src/components/FamiliarPicker.tsx');
   const HOME = read('web/src/components/FamiliarHomeCard.tsx');
   const i = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(i, i + 75000); // 🔴 后继化 E171.4（入编 2026-12-20）：同上 70000 ⇒ 75000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 62000 ⇒ 66000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 70000
+  const ep = SERVER.slice(i, i + 80000); // 🔴 后继化 E171.5（入编 2026-12-21）：同上 75000 ⇒ 80000; 🔴 后继化 E171.4（入编 2026-12-20）：同上 70000 ⇒ 75000; 🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 62000 ⇒ 66000; 🔴 后继化 E170.2：深思首字熔断接管入路由 ⇒ 70000
 
   /* ① 新月：12-09 新月峰值 00:51Z（北京 08:51）⇒ 北京 12-09 全天成立；12-08 晚不提前触发、12-10 不拖延 */
   assert.equal(resolve('2026-12-08T13:00:00Z', 'zh', SH), null, '北京 12-08 21:00 不提前触发');
@@ -488,10 +488,10 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   assert.equal(resolve('2026-12-09T16:30:00Z', 'zh', SH), null, '北京 12-10 00:30 不拖延');
 
   /* ② 探测预算 5s ⇒ 15s（仅探针轮）＋祝福 deadline */
-  assert.equal(HOT.E1651_PROBE_TIMEOUT_MS, 15000);
-  assert.equal(HOT.E1651_BLESS_DEADLINE_MS, 12500);
+  assert.equal(HOT.E1651_PROBE_TIMEOUT_MS, 5000); // 🔴 后继化 E171.5（2026-12-21）：前端探测硬超时 15s ⇒ 5s
+  assert.equal(HOT.E1651_BLESS_DEADLINE_MS, 3000); // 🔴 后继化 E171.5（2026-12-21）：祝福 deadline 12.5s ⇒ 3s
   assert.ok(HOT.E1651_PROBE_TIMEOUT_MS - HOT.E1651_BLESS_DEADLINE_MS >= HOT.E1651_DEADLINE_SLACK_MS, '服务端绝对 deadline 必早于前端探测超时 ≥2s（兜底祝福必能送达）');
-  assert.ok(SERVER.includes("const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 15000;"), '服务端探针轮预算 15000ms');
+  assert.ok(SERVER.includes("const E1651_SENSE_BUDGET_MS = Number(process.env.E1651_SENSE_BUDGET_MS) || 1500;"), '服务端探针轮预算 1500ms（🔴 后继化 E171.5：15000 ⇒ 1500，前端 5s 硬超时）');
   assert.ok(SERVER.includes('body.ritualProbe === true ? E1651_SENSE_BUDGET_MS : E164_SENSE_BUDGET_MS'), '仅探针轮放宽');
   assert.ok(ep.includes('_e1651Tm = setTimeout(() => {') && ep.includes('_e1651Left') && ep.includes("text = ''; // 🩹 E165.1：deadline 中止"), '祝福 deadline 中止上游并丢弃半截输出');
   assert.ok(ep.includes('const _e1651T0 = Date.now();') && ep.includes('_e1651T0 + _e165.hot.E1651_BLESS_DEADLINE_MS - Date.now()'), 'deadline 自请求到达起算（绝对总时限，覆盖感知段＋生成段）');
