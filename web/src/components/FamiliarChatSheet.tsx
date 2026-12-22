@@ -30,7 +30,7 @@ import { extractBirthTruth, readFamiliarRecord, familiarChartSig } from '../lib/
 import { readRecentReport } from '../lib/soulRecentReport.mjs';
 // 🏆 E113-刀三/刀四（主公军令 2026-11-01）：按日会话固化核（24:00 失效＋跨日判定）
 // @ts-ignore —— dailyChatSession.mjs 纯 JS 逻辑核（形状由 E113 闸门守备）
-import { loadDailyChatSession, saveDailyChatSession, readLastChatDay, chatSessionDateKey, sessionToChatMsgs } from '../lib/dailyChatSession.mjs';
+import { loadDailyChatSession, saveDailyChatSession, readLastChatDay, chatSessionDateKey, sessionToChatMsgs, e1717CreateChatPersistGate } from '../lib/dailyChatSession.mjs';
 // 🥂 E152-刀三（军令 2026-11-24）：dailyFortune import 退役——跨日首语 helloDaily
 //    换血为「坐标与心境校准」老友口吻，零插值零占位，确定性运势核从舱内拔除
 //    （首页锦囊 luckPouch 同源核不受影响）。
@@ -689,19 +689,52 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  /* 🏆 E113-刀三：消息变更实时落档（军令钦定——当日 24:00 固化，
-   * 流式空壳空文本不落档；写满/无痕 fail-soft 静默） */
+  /* 🐂 E171.7（主公军令 2026-12-22）：落盘闸——流式吐字期间只更新内存态与 UI（置脏，零同步写盘）；
+   *  非流式消息变更（发送后首句/卡片/问候模式）即时落盘；streaming 翻回 false / 关舱 / 卸载 /
+   *  pagehide·切后台 时兜底落盘 1 次（含 90ms 缓冲区内尚未上屏的尾字，零丢字）。 */
+  const e1717LatestRef = useRef({ msgs, helloMode });
+  const e1717OpenRef = useRef(false); // 开舱置 true；关舱「先兜底落盘、后置 false」（关舱渲染轮次 latest.open 已翻 false，不可作闸）
+  const e1717FlushRef = useRef<() => string>(() => 'clean');
+  const e1717GateRef = useRef<ReturnType<typeof e1717CreateChatPersistGate> | null>(null);
+  if (!e1717GateRef.current) {
+    e1717GateRef.current = e1717CreateChatPersistGate(
+      (withBuffer: boolean) => {
+        const s = e1717LatestRef.current;
+        if (!e1717OpenRef.current || !s.msgs.length || !sessionDateRef.current) return null;
+        let list = s.msgs;
+        const tail = withBuffer ? bufRef.current : '';
+        if (tail) {
+          list = s.msgs.slice();
+          const last = list[list.length - 1];
+          if (last && last.role === 'assistant') list[list.length - 1] = { ...last, text: last.text + tail };
+        }
+        return { msgs: list, helloMode: s.helloMode, badgeLog: badgeLogRef.current };
+      },
+      (pack: { msgs: ChatMsg[]; helloMode: HelloMode; badgeLog: string[] }) => saveDailyChatSession(
+        (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null,
+        sessionSigRef.current, sessionDateRef.current, pack.msgs, pack.helloMode, pack.badgeLog),
+    );
+    e1717FlushRef.current = () => (e1717GateRef.current ? e1717GateRef.current.flush() : 'clean');
+  }
   useEffect(() => {
-    if (!open || !msgs.length || !sessionDateRef.current) return;
-    const store = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-    // 🆕 E142.1-刀一（军令 2026-11-17）：问候模式随档固化——关窗重开复原吃档
-    //  模式（单 hello 档重写效应重生同文本；严禁跌回 plain 兜底）。
-    // 🆕 E143-刀三（军令 2026-11-17）：微标去重集合随档固化（第 6 可选参——
-    //  会话内单类型恰 1 次的持久真源；空集合不写字段）。每轮 send 埋点后
-    //  badgeLogRef 即时更新 ⇒ 下次消息变更落档携带。
-    saveDailyChatSession(store, sessionSigRef.current, sessionDateRef.current, msgs, helloMode, badgeLogRef.current);
+    e1717LatestRef.current = { msgs, helloMode };
+    if (open) e1717OpenRef.current = true;
+    if (!e1717GateRef.current) return;
+    e1717GateRef.current.note({ streaming }); // 流式中 ⇒ 'deferred'（只置脏）；非流式 ⇒ 即时落盘
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [msgs, open, helloMode]);
+  }, [msgs, open, helloMode, streaming]);
+  /* 🐂 E171.7：页面隐藏（pagehide / 切后台）与组件卸载 ⇒ 未落盘缓冲立刻兜底写 1 次 */
+  useEffect(() => {
+    const onHide = () => { e1717FlushRef.current(); };
+    const onVis = () => { if (document.visibilityState === 'hidden') onHide(); };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVis);
+      onHide();
+    };
+  }, []);
   /* 🆕 E150-刀三（主公军令 2026-11-23）：状态栏时段实时刷新——长开舱跨
    *  时段不被开窗快照锁死（军令「按客户端实时本地小时刷新对应时段标签，
    *  不被早间缓存锁死」）；60s 轻量重算，关窗清理零泄漏。 */
@@ -737,6 +770,9 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     // 🐂 E171.5：关舱即作废在途开场白（abort ＋ 世代号翻面）——迟到的异步首句不得写进下一次开舱
     e1715OpenRef.current = false;
     if (e1715GateRef.current) e1715GateRef.current.bump();
+    // 🐂 E171.7：关舱先兜底落盘（流式进行中关舱 ⇒ 90ms 缓冲区内尾字一并写入），再清缓冲
+    e1717FlushRef.current();
+    e1717OpenRef.current = false;
     setDragY(0);
     setNotice(null);
     setStreaming(false);
@@ -943,6 +979,11 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
     setCalSlot(null); // 🆕 E144：新轮次先清日历锁槽（收口探测命中即重挂）
     setStreaming(true);
     bufRef.current = '';
+    // 🐂 E171.7：发送即落盘 1 次（用户发言先固化；流式期间置脏不写盘，回复结束/切后台/关舱再兜底）
+    saveDailyChatSession(
+      (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null,
+      sessionSigRef.current, sessionDateRef.current,
+      [...listRef.current, { id: uid, role: 'user', text }], e1717LatestRef.current.helloMode, badgeLogRef.current);
     startThrottle();
 
     try {

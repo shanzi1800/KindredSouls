@@ -49,6 +49,73 @@ function sanitizeBadgeLog(v) {
 const MAX_MSGS = 200;   // 写入条数上限（防 localStorage 无限膨胀）
 const MAX_TEXT = 4000;  // 单条文本截断护栏（长流式回复）
 
+/* 🐂 E171.7（主公军令 2026-12-22）：过期日会话键自动清扫 ＋ 写满配额自愈重试
+ *   病灶（E171.6 体检）：日会话键按 chartSig × 日期分键，过期键只在读到「同日同盘」键时才删
+ *   ⇒ 其余过期键永不清理，重度老用户长期累积写满 5MB ⇒ 当日会话与其他本地状态静默丢写。
+ *   铁律：只动 ks_chat_session_* 且末尾严格为 _YYYY-MM-DD 的键；日期严格早于 todayDateKey 才删；
+ *        今日键、无日期尾的键、一切其他 ks_* / sb-* / soul_* 键 100% 不碰。 */
+const SESSION_KEY_PREFIX = 'ks_chat_session_';
+const SESSION_KEY_DATE_RE = /^ks_chat_session_.+_(\d{4}-\d{2}-\d{2})$/;
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 遍历键名快照（先收集再删——边遍历边删会错位跳键）；任何异常一律空数组 */
+function listStorageKeys(store) {
+  const out = [];
+  try {
+    if (!store || typeof store.key !== 'function' || !Number.isFinite(Number(store.length))) return out;
+    const n = Number(store.length);
+    for (let i = 0; i < n; i++) {
+      const k = store.key(i);
+      if (typeof k === 'string') out.push(k);
+    }
+  } catch { /* 无痕/受限存储 ⇒ 视同无可清 */ }
+  return out;
+}
+
+/**
+ * 清扫过期日会话键：删除所有「日期严格早于 todayDateKey」的 ks_chat_session_* 键
+ * （兼容不同 chartSig 的旧日键）。返回实际删除的键数；无痕/受限/坏入参 ⇒ 0 且绝不抛错。
+ * @param {string} todayDateKey 今日本地日期键 YYYY-MM-DD
+ * @param {Storage|null} storage localStorage 注入
+ */
+export function pruneExpiredDailyChatSessions(todayDateKey, storage) {
+  if (typeof todayDateKey !== 'string' || !DATE_KEY_RE.test(todayDateKey)) return 0;
+  let removed = 0;
+  for (const k of listStorageKeys(storage)) {
+    if (!k.startsWith(SESSION_KEY_PREFIX)) continue;
+    const m = SESSION_KEY_DATE_RE.exec(k);
+    if (!m || !(m[1] < todayDateKey)) continue; // 今日键 / 未来键 / 无日期尾 ⇒ 保留
+    try {
+      storage.removeItem(k);
+      removed += 1;
+    } catch { /* 单键删除失败不阻断后续清扫 */ }
+  }
+  return removed;
+}
+
+/** 同页同日只扫描一次（按存储实例记日；开舱读取时调用） */
+const _e1717PrunedDay = new WeakMap();
+export function pruneExpiredDailyChatSessionsOnce(todayDateKey, storage) {
+  try {
+    if (!storage || typeof storage !== 'object') return 0;
+    if (_e1717PrunedDay.get(storage) === todayDateKey) return 0;
+    const n = pruneExpiredDailyChatSessions(todayDateKey, storage);
+    _e1717PrunedDay.set(storage, todayDateKey);
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
+/** 写满配额判定（Chromium/Firefox/Safari 的名称与错误码闭集 ＋ message 兜底） */
+export function isQuotaExceededError(e) {
+  const name = String((e && e.name) || '');
+  if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED') return true;
+  const code = Number(e && e.code);
+  if (code === 22 || code === 1014) return true;
+  return /quota/i.test(String((e && e.message) || ''));
+}
+
 /** 军令钦定键名：ks_chat_session_${chartSig}_${YYYY-MM-DD} */
 export function chatSessionKey(chartSig, dateStr) {
   return `ks_chat_session_${String(chartSig || 'anon')}_${String(dateStr || '')}`;
@@ -91,6 +158,8 @@ export function loadDailyChatSession(store, chartSig, dateStr, now = Date.now())
   try {
     if (!store || typeof store.getItem !== 'function') return null;
     if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    // 🐂 E171.7：开舱顺手清扫过期日会话键（同页同日仅扫描一次；无痕/受限 ⇒ 0 且不抛）
+    pruneExpiredDailyChatSessionsOnce(dateStr, store);
     const key = chatSessionKey(chartSig, dateStr);
     const raw = store.getItem(key);
     if (!raw) return null;
@@ -156,9 +225,20 @@ export function saveDailyChatSession(store, chartSig, dateStr, msgs, greetingMod
       // 🆕 E143-刀三：微标去重集合随档持久化（白名单净化；坏值 ⇒ 字段不写）
       ...(sanitizeBadgeLog(badgeLog) ? { badgeLog: sanitizeBadgeLog(badgeLog) } : {}),
     };
-    store.setItem(chatSessionKey(chartSig, dateStr), JSON.stringify(sess));
-    // 🏆 E113-刀四：跨日判定真源（昨聊过、今无新解锁 ⇒ 首语流转锦囊问候）
-    store.setItem(LASTCHAT_DAY_KEY, String(dateStr));
+    const _write = () => {
+      store.setItem(chatSessionKey(chartSig, dateStr), JSON.stringify(sess));
+      // 🏆 E113-刀四：跨日判定真源（昨聊过、今无新解锁 ⇒ 首语流转锦囊问候）
+      store.setItem(LASTCHAT_DAY_KEY, String(dateStr));
+    };
+    try {
+      _write();
+    } catch (e) {
+      // 🐂 E171.7：写满配额自愈——先清扫早于本档日期的过期日会话键，再重试 1 次；
+      //    仍失败（或非配额类错误）⇒ 静默返回 false，对话流绝不因此中断。
+      if (!isQuotaExceededError(e)) return false;
+      if (pruneExpiredDailyChatSessions(dateStr, store) <= 0) return false;
+      try { _write(); } catch { return false; }
+    }
     return true;
   } catch {
     return false; // iOS 无痕/写满额 ⇒ 静默降级（对话流绝不因此中断）
@@ -183,4 +263,37 @@ export function sessionToChatMsgs(sess) {
     role: m.sender === 'user' ? 'user' : 'assistant',
     text: String(m.text),
   }));
+}
+
+/**
+ * 🐂 E171.7（主公军令 2026-12-22）：对话舱落盘闸——流式吐字期间禁止逐 tick 同步写盘。
+ *   病灶：90ms 节流每 tick 更新气泡 ⇒ 触发整份会话（60–130KB）JSON 序列化写 localStorage ⇒ 移动端发热掉帧。
+ *   规则：note({streaming:true}) 只置脏并返回 'deferred'（零写盘）；非流式变更即时落盘；
+ *        flush() 仅在存在未落盘缓冲时兜底写 1 次（流式结束 / 关舱 / 卸载 / pagehide·切后台）。
+ * @param {(withBuffer:boolean) => object|null} snapshot 返回待写档入参包（null ⇒ 无可写）
+ * @param {(pack:object) => boolean} save 实际写盘（返回是否成功）
+ */
+export function e1717CreateChatPersistGate(snapshot, save) {
+  let dirty = false;
+  let saves = 0;
+  let deferred = 0;
+  const write = (withBuffer) => {
+    const pack = snapshot(withBuffer);
+    if (!pack) return 'skipped';
+    dirty = false;
+    saves += 1;
+    return save(pack) ? 'saved' : 'skipped';
+  };
+  return {
+    note({ streaming } = {}) {
+      if (streaming) { dirty = true; deferred += 1; return 'deferred'; }
+      return write(false);
+    },
+    flush() {
+      if (!dirty) return 'clean';
+      return write(true);
+    },
+    get dirty() { return dirty; },
+    get stats() { return { saves, deferred }; },
+  };
 }
