@@ -108,6 +108,8 @@ import { getWellnessRemedyById } from './lib/astroSeasonalWellnessEngine.mjs';
 // @ts-ignore —— soulRecentReport.mjs 纯 JS 逻辑核（形状由 E112 闸门守备）
 import { markRecentReport } from './lib/soulRecentReport.mjs';
 import { compatComboSigOf } from './lib/compatComboSig.mjs'; // 💳 E148-刀二: 合婚 once 双盘组合签名（购买/洞察请求随行）
+// @ts-ignore —— userNameMemory.mjs 纯 JS 逻辑核（形状由 E118/E171.9 闸门守备）
+import { syncFormSelfName } from './lib/userNameMemory.mjs'; // 🐂 E171.9：缘分表单「本人昵称」单向同步
 // 💳 E148-刀三（主公军令 2026-11-19）：今日塔罗 $1.99 查看面＋单人盘签名
 //    （购买请求与查看请求同源同签——wealthChartSigOf 同一表达式，防付讫后 402 死锁）
 // @ts-ignore —— wealthChartSig.mjs 为纯 JS 逻辑核（前后端同源，e131/e148 闸门守备）
@@ -569,6 +571,10 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     _e148LastForm.d1 = d1; _e148LastForm.d2 = d2;
     _e148LastForm.t1 = t1; _e148LastForm.t2 = t2;
     _e148LastForm.c1 = c1; _e148LastForm.c2 = c2;
+    // 🐂 E171.9（主公军令 2026-12-22）：本人昵称单向同步进灵宠昵称记忆（source=form）。
+    //    🔴 双人严格隔离：只传本人栏 name1；对方栏 name2 绝不进入本链路。
+    //    过占位词黑名单与优先级闸（本地已有对话自报昵称 ⇒ 不覆盖）；隐私模式 fail-soft。
+    try { syncFormSelfName(localStorage, window.location.search, name1); } catch { /* fail-soft */ }
     onSubmit(d1, d2, { t1, c1, t2, c2 }, { scene, nameA: name1, nameB: name2 });
   };
 

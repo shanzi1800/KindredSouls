@@ -540,6 +540,13 @@ const E118_NAME_BLACKLIST = new Set([
   '天秤座', '摩羯座', '水瓶座', '双鱼座', 'a', 'an', 'the', 'male', 'female',
   'man', 'woman', 'boy', 'girl', 'single', 'married', 'student', 'teacher',
   'doctor', 'engineer', 'programmer', 'master', 'admin', 'user', 'test', 'guest',
+  // 🐂 E171.9：六语占位词/停用词（与前端 userNameMemory.sanitizeUserName 同口径；云端回读同过此闸）
+  'me', 'myself', 'self', 'anonymous', 'anon', 'person a', 'person b', 'none', 'null', 'n/a',
+  '我', '本人', '自己', '男', '女', '男方', '女方', '甲方', '乙方', '测试', '用户', '匿名', '无', '空', '主人', 'ta', '他', '她', 'b',
+  'moi', 'utilisateur', 'invité', 'anonyme', 'homme', 'femme',
+  'yo', 'usuario', 'prueba', 'invitado', 'anónimo', 'hombre', 'mujer',
+  'ฉัน', 'ผม', 'ผู้ใช้', 'ทดสอบ', 'ไม่ระบุ',
+  'tôi', 'mình', 'người dùng', 'khách', 'ẩn danh', 'nam', 'nữ',
 ]);
 function _e118DisplayName(v) {
   if (typeof v !== 'string') return null;
@@ -787,8 +794,33 @@ async function _e129LivingContext(auth) {
  *  display_name 列（fail-soft fire-and-forget：列未就绪/网络失败 ⇒ 静默跳过，
  *  绝不阻断 SSE 对话流；列就绪后跨设备记忆即插即生效）。
  *  PostgREST 军规：Prefer: return=representation 按返回行数判成败。 */
-async function _e118SyncDisplayName(userId, displayName) {
+/** 🐂 E171.9（主公军令 2026-12-22）：云端昵称安全回读——登录态且请求体未带 displayName 时，
+ *  独立一次 GET user_profiles.display_name（绝不并入 paid_plans/birth_date 主查询：
+ *  缺列时 PostgREST 整条 400 ⇒ 会连权益一起读空，故必须隔离）。列不存在/查询异常/
+ *  值为空 ⇒ 一律静默返回空串，绝不影响正常回复。 */
+async function _e118ReadCloudDisplayName(userId) {
   try {
+    const url = `${String(process.env.SUPABASE_URL || '')}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(String(userId))}&select=display_name&limit=1`;
+    const res = await safeFetch(url, {
+      headers: { 'apikey': String(process.env.SUPABASE_SERVICE_KEY || ''), 'Authorization': `Bearer ${String(process.env.SUPABASE_SERVICE_KEY || '')}` },
+    });
+    if (!res || !res.ok) return ''; // 列未就绪（PostgREST 42703 ⇒ 400）/网关异常 ⇒ 静默降级
+    const rows = await res.json();
+    const v = rows && Array.isArray(rows) && rows[0] ? rows[0].display_name : null;
+    return typeof v === 'string' ? v.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function _e118SyncDisplayName(userId, displayName, opt) {
+  try {
+    // 🐂 E171.9：缘分表单来源（source=form）仅在云端 display_name 当前为空时顺手落库——
+    //    绝不覆盖云端已存的对话自报称呼（chat 来源不受此限，照常直写）。
+    if (opt && opt.onlyIfEmpty) {
+      const cur = await _e118ReadCloudDisplayName(userId);
+      if (cur) { console.log('[E118] display_name 云端已有称呼，表单昵称不覆盖'); return; }
+    }
     const url = `${String(process.env.SUPABASE_URL || '')}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(String(userId))}`;
     const res = await safeFetch(url, {
       method: 'PATCH',
@@ -980,6 +1012,7 @@ function buildE169DeepEmpathyBlock(core, lang, moonSign, echoDays) {
     _e129RequireUser,
     _e129LivingContext,
     _e118SyncDisplayName,
+    _e118ReadCloudDisplayName,
     E115_GENDER_MATRIX,
     E115_PARTNER_PRONOUNS,
     _e115ZaoToGender,

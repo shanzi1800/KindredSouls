@@ -7,7 +7,7 @@
 // 🩺 E171（主公军令 2026-12-15）：提示词瘦身纯核（按意图门控 ＋ 感知锁四合一；零网络零模型）
 import { e171DetectBlocks, e171BuildSpaceLock, e171BuildSeasonPlaceLock, e171BuildWeatherLine, e171BuildVoiceCard } from './e171PromptSlim.mjs';
 export function createFamiliarRoutes(ctx) {
-  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
+  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
 /** 🛠️ E170.8：退役旧档对话账本日限（轮/日） */
 const E1708_LEGACY_CHAT_DAILY_CAP = 10;
@@ -307,7 +307,12 @@ async function familiarChatHandler(req, res) {
   // 🆕 E118-刀三（主公军令 2026-11-02）：客户端随行「用户姓名/昵称」查形状
   //    （fail-closed——黑名单二次拦截＋控制字符/纯数字熔断）⇒ prompt IDENTITY
   //    PERMANENCE 块唯一真值；坏形状 ⇒ null ⇒ 块不注入（回退今日现行为）。
-  const _e118Name = _e118DisplayName(body.displayName);
+  const _e1719BodyName = _e118DisplayName(body.displayName);
+  // 🐂 E171.9（主公军令 2026-12-22）：云端昵称安全回读——已登录且请求体未带昵称时，独立读
+  //    user_profiles.display_name（缺列/异常/空值 ⇒ 空串静默降级，零报错零阻塞）；读出有效值
+  //    过同一形状＋占位词闸后，复用既有「主人名字」槽位注入，并随 done 帧回传前端回填本机。
+  const _e1719CloudName = (!_e1719BodyName && auth.userId) ? _e118DisplayName(await _e118ReadCloudDisplayName(auth.userId)) : null;
+  let _e118Name = _e1719BodyName || _e1719CloudName; // 有效昵称＝请求体昵称 ∪ 云端回读昵称（流中唤名守卫/终帧计数/locale 剔除同用）
   // 🆕 E123-刀四（主公军令 2026-11-04）：客户端随行「罗盘情绪」查形状
   //  （fail-closed——白名单五原型）⇒ prompt【User Emotional Context】块
   //  唯一真值；坏形状 ⇒ null ⇒ 块不注入（回退今日现行为）。
@@ -839,8 +844,8 @@ async function familiarChatHandler(req, res) {
   } catch { /* fail-soft */ }
   // 🏆 E118-刀二：登录态云端双写（fire-and-forget——不 await 不阻断 SSE 建流；
   //    user_profiles.display_name 列就绪即插即生效，列缺失/网络失败 ⇒ 静默跳过）
-  if (_e118Name && auth.userId) {
-    _e118SyncDisplayName(auth.userId, _e118Name).catch(() => { /* fail-soft */ });
+  if (_e1719BodyName && auth.userId) { // 云端回读得的昵称不回写云端
+    _e118SyncDisplayName(auth.userId, _e1719BodyName, { onlyIfEmpty: body.displayNameSource === 'form' }).catch(() => { /* fail-soft */ });
   }
 
   // 🏆 E115-刀三（主公军令 2026-11-02）：输出侧代词守卫——流中增量检测，
@@ -1401,7 +1406,7 @@ async function familiarChatHandler(req, res) {
     // 🆕 E170.1：对话完成日志——耗时与成本观测（model / thinkingLevel / ttftMs 服务端首字毫秒 / thoughtTokens / outputTokens；
     //    严禁打印用户聊天正文；供后续核算单用户月均成本）
     console.log(`[E170.1] chat done model=${model} lane=${_e1701Lane.lane} reason=${_e1701Lane.reason} thinkingLevel=${String(model).startsWith('deepseek') ? 'n/a' : (_e1702Fallback ? 'off' : _e1701Lane.thinkingLevel)} ttftMs=${_e1701Stats && _e1701Stats.ttftMs != null ? _e1701Stats.ttftMs : 'n/a'} thoughtTokens=${_e1701Stats && _e1701Stats.thoughtTokens != null ? _e1701Stats.thoughtTokens : 'n/a'} outputTokens=${_e1701Stats && _e1701Stats.outputTokens != null ? _e1701Stats.outputTokens : 'n/a'} inputTokens=${_e1701Stats && _e1701Stats.inputTokens != null ? _e1701Stats.inputTokens : 'n/a'} totalMs=${Date.now() - _e1651T0} chars=${text.length} lang=${lang} fallbackReason=${_e1702Fallback ? _e1702Fallback.fallbackReason : 'none'} deepWaitMs=${_e1702Fallback ? _e1702Fallback.deepWaitMs : 'n/a'}`); // 🆕 E170.2：熔断留痕
-    res.write(`data: ${JSON.stringify({ done: true, chars: text.length, model, nameQuota: _e1421DoneQuota, chronicle: _e147ChronicleMeta, ..._e164Done, ..._e165Done, microAction: (_e149EmotionSignal ? { emotion_key: _e149EmotionSignal, action_summary: ((E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal] || {})[lang] || E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal].zh), created_date: new Date().toISOString().slice(0, 10) } : null) })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true, chars: text.length, model, nameQuota: _e1421DoneQuota, resolvedDisplayName: _e1719CloudName || undefined, chronicle: _e147ChronicleMeta, ..._e164Done, ..._e165Done, microAction: (_e149EmotionSignal ? { emotion_key: _e149EmotionSignal, action_summary: ((E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal] || {})[lang] || E149_MICRO_ACTION_SUMMARY[_e149EmotionSignal].zh), created_date: new Date().toISOString().slice(0, 10) } : null) })}\n\n`);
     // 🆕 E147-刀四（军令 2026-11-19）：年鉴双门槛持久化——setImmediate
     //  fire-and-forget（patchWealthPlans 读-合并-写；权益命中且锚缺失 ⇒ 懒
     //  回填 chronicle_anchor_at＝now；蒸馏轨迹写回 chronicle_sessions）。

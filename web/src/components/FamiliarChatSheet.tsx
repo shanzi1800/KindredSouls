@@ -69,6 +69,9 @@ import { readMicroAction, writeMicroAction, markMicroActionFollowedUp } from '..
 //    当日配额<2 才允许首句/锦囊带名；本地计数随行上行，done 帧权威计数回写。
 // @ts-ignore —— userNameMemory.mjs 纯 JS 逻辑核（形状由 E118/E142 闸门守备）
 import { extractUserNameIntent, readUserNameProfile, writeUserNameProfile, prependUserName, extremeMoodForName, readNameCallCount, bumpNameCallCount, syncNameCallCount, NAME_CALL_LIMIT } from '../lib/userNameMemory.mjs';
+// 🐂 E171.9（主公军令 2026-12-22）：云端回读昵称静默回填（来源优先级写闸唯一入口）
+// @ts-ignore —— userNameMemory.mjs 纯 JS 逻辑核（形状由 E118/E171.9 闸门守备）
+import { rememberUserName } from '../lib/userNameMemory.mjs';
 // 🆕 E142-刀三（主公军令 2026-11-16）：用户终端时钟同步三件套——每次聊天
 //    请求实时构造随 body 上行（localISO/timezone/formattedLocalTime 含星期
 //    与时段）；服务端形状守卫后注入 System Prompt 顶部高优块（拔「不知道
@@ -1032,6 +1035,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       //    永久档案（ks_familiar_profile_${chartSig} 永不过期）；displayName 随行
       //    上行，服务端 _e118DisplayName 形状守卫后注入 prompt IDENTITY 块。
       let displayName: string | undefined;
+      let displayNameSource: 'chat' | 'form' | 'cloud' | undefined; // 🐂 E171.9：昵称来源随行（form 来源云端仅在空时落库）
       let _e143NameFirst = false;
       try {
         const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
@@ -1044,6 +1048,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
           profileNameRef.current = captured;
         }
         displayName = (readUserNameProfile(ls, sessionSigRef.current) || null)?.displayName || undefined;
+        displayNameSource = displayName ? ((readUserNameProfile(ls, sessionSigRef.current) || null)?.source || 'chat') : undefined;
       } catch { /* 隐私模式 ⇒ 无名上行（服务端回退无 IDENTITY 块） */ }
       // 🏆 E123-刀四：罗盘情绪上下文随行（2h 时效内每轮上行——服务端
       //  _e123ActiveMood 形状守卫后注入 prompt【User Emotional Context】块，
@@ -1143,6 +1148,7 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         activeMood,
         // 🏆 E118-刀二：永久姓名档案随行（服务端查形状 fail-closed 后进 prompt）
         displayName,
+        displayNameSource,
         // 🏆 E112-刀二：最近解锁报告凭证随行（服务端查形状 fail-closed）
         recentReport,
         // 🆕 E149-刀二：L1 行动回访标记随行（48h 内且未归档才非空）
@@ -1245,6 +1251,17 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
               try {
                 writeActiveCity((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null, j.city);
               } catch { /* 隐私模式 fail-soft */ }
+            }
+            // 🐂 E171.9（主公军令 2026-12-22）：done 帧「云端回读昵称」静默回填——仅本机无档时按 cloud 来源落档，
+            //  后续轮次直接随行 displayName（服务端不再逐轮回读）；隐私模式/写满额 fail-soft。
+            if (j.done && typeof j.resolvedDisplayName === 'string' && j.resolvedDisplayName) {
+              try {
+                const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+                if (rememberUserName(ls, sessionSigRef.current, String(j.resolvedDisplayName), 'cloud')) {
+                  const p = readUserNameProfile(ls, sessionSigRef.current);
+                  if (p && p.displayName) profileNameRef.current = p.displayName;
+                }
+              } catch { /* fail-soft */ }
             }
             // 🆕 E142.1-刀二（军令 2026-11-17）：done 帧服务端权威唤名计数回写
             //  （仅向上取 max——防服务端重启清零拉低本地记账；fail-soft）。

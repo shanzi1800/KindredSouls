@@ -248,10 +248,10 @@ test('E118 S5 刀三服务端守卫：_e118DisplayName 形状守卫 fail-closed�
   assert.equal(v(42), null, '非字符串须 null');
   // ③ 路由接线：查形状 → prompt displayName → 云端双写 fire-and-forget（不 await）
   const route = server.slice(server.indexOf("app.post('/api/familiar/chat'"), server.indexOf('// ── Start ──'));
-  assert.ok(route.includes('const _e118Name = _e118DisplayName(body.displayName);'), '路由须查 body.displayName 形状（fail-closed 唯一可信闸门）');
-  assert.ok(route.includes('displayName: _e118Name,'), '路由须传守卫后真值进构造器');
-  assert.ok(route.includes('if (_e118Name && auth.userId) {'), '云端双写须登录态才触发');
-  assert.ok(route.includes('_e118SyncDisplayName(auth.userId, _e118Name).catch(() => { /* fail-soft */ });'), '云端双写须 fire-and-forget（catch 兜底不阻断 SSE）');
+  assert.ok(route.includes('const _e1719BodyName = _e118DisplayName(body.displayName);'), '路由须查 body.displayName 形状（fail-closed 唯一可信闸门）'); // 🐂 E171.9 后继化：请求体昵称（云端回读昵称另行并入）
+  assert.ok(route.includes('displayName: _e118Name,'), '路由须传守卫后真值进构造器')
+  assert.ok(route.includes('if (_e1719BodyName && auth.userId) {'), '云端双写须登录态才触发'); // 🐂 E171.9 后继化：云端回读所得不回写);
+  assert.ok(route.includes('_e118SyncDisplayName(auth.userId, _e1719BodyName, { onlyIfEmpty: body.displayNameSource === \'form\' }).catch(() => { /* fail-soft */ });'), '云端双写须 fire-and-forget（catch 兜底不阻断 SSE）');
   // ④ _e118SyncDisplayName 军规：Prefer: return=representation 按行数判成败
   const fn = server.slice(server.indexOf('async function _e118SyncDisplayName'), server.indexOf('\n}\n', server.indexOf('async function _e118SyncDisplayName')));
   assert.ok(fn.includes("'Prefer': 'return=representation'"), 'PATCH 须带 return=representation');

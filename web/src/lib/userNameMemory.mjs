@@ -29,6 +29,8 @@ export function userNameProfileKey(chartSig) {
 
 /* ═══════════ 刀一：姓名意图捕获（正则 + 假阳性黑名单熔断）═══════════ */
 
+import { readFamiliarRecord, familiarChartSig, extractBirthTruth } from './familiarHome.mjs';
+
 /** 中文口语尾缀虚词（「阿山就好啦」→「阿山」）：循环剥离至稳定 */
 const ZH_TAIL_FILLERS = ['就好啦', '就好', '而已', '啦', '呀', '啊', '呢', '吧', '哈', '嘛', '哦', '喽'];
 
@@ -66,13 +68,70 @@ const EN_BLACKLIST = new Set([
 /** 中文捕获模式（按优先级长前缀在前）：叫我 X / 我叫 X / 我是 X / 你可以叫我 X /
  *  我的名字是 X / 名字是 X / 喊我 X —— 捕获组止于标点/空白，≤12 字 */
 const ZH_PATTERNS = [
-  /(?:你可以叫我|我的名字是|名字是|叫我|我叫|我是|喊我)\s*([^，。！？!?;；,.\s]{1,12})/,
+  /(?:你可以叫我|我的昵称是|我的名字是|名字是|名字叫|昵称是|叫我|我叫|我是|喊我)\s*([^，。！？!?;；,.\s]{1,12})/,
 ];
 
 /** 英文捕获模式（大小写不敏感；捕获组仅字母含重音符，≤20 字符） */
 const EN_PATTERNS = [
-  /(?:my name is|name's|call me|i am|i'm|im)\s+([A-Za-zÀ-ÖØ-öø-ÿ]{1,20})/i,
+  /(?:my name is|name's|my nickname is|you can call me|call me|i go by|i am|i'm|im)\s+([A-Za-zÀ-ÖØ-öø-ÿ]{1,20})/i,
 ];
+
+/* ═══════════ 🐂 E171.9（主公军令 2026-12-22）：六语自报扩充 × 占位词黑名单 × 来源优先级 ═══════════ */
+
+/** 其余 4 语自报句式（拉丁字母候选：含重音/撇号/连字符，单 token 2~20 字符） */
+const LATIN = "([A-Za-z\u00C0-\u024F\u1EA0-\u1EF9'’\\-]{2,20})";
+const FR_PATTERNS = [new RegExp(`(?:tu peux m'appeler|appelle[- ]moi|je m'appelle|mon surnom est|mon pseudo est)\\s+${LATIN}`, 'i')];
+const ES_PATTERNS = [new RegExp(`(?:puedes llamarme|llámame|me llamo|mi apodo es)\\s+${LATIN}`, 'i')];
+const TH_PATTERNS = [/(?:เรียกฉันว่า|เรียกผมว่า|ชื่อเล่นฉันคือ|ชื่อเล่นผมคือ|ชื่อของฉันคือ|ชื่อของผมคือ)\s*([^\s，。！？,.!?;：:]{1,20})/];
+const VI_PATTERNS = [new RegExp(`(?:biệt danh của (?:mình|tôi) là|gọi (?:mình|tôi) là|tên (?:mình|tôi) là)\\s+${LATIN}`, 'i')];
+
+/** 六语占位词/停用词黑名单（表单与对话入口共用；小写比对） */
+const E1719_PLACEHOLDER = new Set([
+  // zh
+  '我', '本人', '自己', '男', '女', '男方', '女方', '甲方', '乙方', '测试', '用户', '匿名', '无', '空', '主人', 'ta', '他', '她', 'a', 'b',
+  // en
+  'me', 'myself', 'self', 'user', 'test', 'guest', 'anonymous', 'anon', 'male', 'female', 'person a', 'person b', 'none', 'null', 'n/a',
+  // fr
+  'moi', 'utilisateur', 'test', 'invité', 'anonyme', 'homme', 'femme',
+  // es
+  'yo', 'usuario', 'prueba', 'invitado', 'anónimo', 'hombre', 'mujer',
+  // th
+  'ฉัน', 'ผม', 'ผู้ใช้', 'ทดสอบ', 'ไม่ระบุ',
+  // vi（「người dùng」「ẩn danh」按单词再拆一份，防单 token 命中）
+  'tôi', 'mình', 'người dùng', 'khách', 'ẩn danh', 'nam', 'nữ', 'người', 'dùng', 'ẩn', 'danh',
+]);
+
+const hasCJK = (s) => /[\u3400-\u9fff\u3005]/.test(s);
+const isThai = (s) => /[\u0E00-\u0E7F]/.test(s);
+
+/**
+ * 昵称清洗闸（表单/对话/云端回读三入口共用）：去控制字符、压空白、剥首尾标点，
+ * 拦截占位词，并按「含中文/泰文 1~8 字；其余 2~20 字符」限长。
+ * @returns {string|null} 清洗后的昵称；不合规 ⇒ null
+ */
+export function sanitizeUserName(name) {
+  if (typeof name !== 'string') return null;
+  let s = name.replace(/[\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim();
+  if (/[{}[\]"\\]/.test(s)) return null; // 结构字符/引号/反斜杠 ⇒ 非昵称（坏 JSON 档亦落此熔断）
+  const EDGE = /^[\s\-–—_·,，.。!！?？'‘’"“”`~@#$%^&*+=<>\[\]{}()（）「」『』【】;；:：]+|[\s\-–—_·,，.。!！?？'‘’"“”`~@#$%^&*+=<>\[\]{}()（）「」『』【】;；:：]+$/g;
+  s = s.replace(EDGE, '').replace(EDGE, '');
+  if (!s) return null;
+  if (E1719_PLACEHOLDER.has(s.toLowerCase())) return null;
+  if (hasCJK(s) || isThai(s)) return s.length <= 8 ? s : null;
+  return (s.length >= 2 && s.length <= 20) ? s : null;
+}
+
+/** 拉丁候选校验（fr/es/vi 新通道；原样保留大小写与重音，黑名单＋占位词熔断） */
+function latinCandidateOk(tok) {
+  const s = String(tok || '').replace(/^['’\\-]+|['’\\-]+$/g, '');
+  return (sanitizeUserName(s) && !EN_BLACKLIST.has(s.toLowerCase())) ? s : null;
+}
+
+/** 泰文候选校验（剥尾缀语气词 นะ/ครับ/ค่ะ/จ้ะ；占位词熔断） */
+function thCandidateOk(tok) {
+  const s = String(tok || '').replace(/(?:นะ|ครับ|ค่ะ|จ้ะ|ล่ะ)+$/, '');
+  return (sanitizeUserName(s) && !/[\d{}[\]"\\]/.test(s)) ? s : null;
+}
 
 /** 剥离中文尾缀虚词（循环至稳定：「阿山就好啦」→「阿山」） */
 function stripZTail(tok) {
@@ -125,7 +184,7 @@ export function extractUserNameIntent(text) {
     const m = raw.match(p);
     if (m) {
       const ok = zhCandidateOk(m[1]);
-      if (ok) return ok;
+      if (ok && sanitizeUserName(ok)) return ok;
     }
   }
   // ② 英文模式
@@ -133,7 +192,17 @@ export function extractUserNameIntent(text) {
     const m = raw.match(p);
     if (m) {
       const ok = enCandidateOk(m[1]);
-      if (ok) return ok;
+      if (ok && sanitizeUserName(ok)) return ok;
+    }
+  }
+  // ③~⑥ E171.9：法/西/泰/越自报句式
+  for (const [pats, ok] of [[FR_PATTERNS, latinCandidateOk], [ES_PATTERNS, latinCandidateOk], [TH_PATTERNS, thCandidateOk], [VI_PATTERNS, latinCandidateOk]]) {
+    for (const p of pats) {
+      const m = raw.match(p);
+      if (m) {
+        const got = ok(m[1]);
+        if (got) return got;
+      }
     }
   }
   return null;
@@ -141,12 +210,16 @@ export function extractUserNameIntent(text) {
 
 /* ═══════════ 刀二：身份档案持久化（永不过期 · 形状守卫 fail-soft）═══════════ */
 
-/** 档案形状守卫：chartSig 严格相等 + displayName 1~24 字符 + 时间戳有限数 */
+/** 来源优先级：chat（对话亲口）＞ form（缘分表单本人栏）＞ cloud（云端回读）；仅 chat 构成锁定 */
+export const USER_NAME_SOURCES = Object.freeze(['chat', 'form', 'cloud']);
+
+/** 档案形状守卫：chartSig 严格相等 + displayName 1~24 字符 + 时间戳有限数 + 来源合法 */
 function profileOk(v, chartSig) {
   return !!(v && typeof v === 'object'
     && String(v.chartSig || '') === String(chartSig || '')
     && typeof v.displayName === 'string'
     && v.displayName.trim().length >= 1 && v.displayName.trim().length <= 24
+    && (v.source === undefined || USER_NAME_SOURCES.includes(v.source))
     && Number.isFinite(Number(v.nameCapturedAt))
     && Number.isFinite(Number(v.updatedAt)));
 }
@@ -156,16 +229,28 @@ function profileOk(v, chartSig) {
  * @param {Storage|null} store localStorage 注入
  * @param {string} chartSig 星盘签名（档案按盘隔离真源）
  */
+/** 解析原始存储值：对象档（旧档无 source ⇒ 视同 chat，E118 时代仅对话可写）/ 旧版纯字符串昵称 */
+function parseProfile(raw, chartSig) {
+  let v;
+  try { v = JSON.parse(raw); } catch { v = raw; }
+  if (typeof v === 'string') {
+    const n = sanitizeUserName(v);
+    return n ? { chartSig: String(chartSig || ''), displayName: n, source: 'chat', nameCapturedAt: 0, updatedAt: 0 } : null;
+  }
+  return profileOk(v, chartSig) ? v : null;
+}
+
 export function readUserNameProfile(store, chartSig) {
   try {
     if (!store || typeof store.getItem !== 'function') return null;
     const raw = store.getItem(userNameProfileKey(chartSig));
     if (!raw) return null;
-    const v = JSON.parse(raw);
-    if (!profileOk(v, chartSig)) { store.removeItem(userNameProfileKey(chartSig)); return null; }
+    const v = parseProfile(raw, chartSig);
+    if (!v) { store.removeItem(userNameProfileKey(chartSig)); return null; }
     return {
       chartSig: String(v.chartSig),
       displayName: String(v.displayName).trim(),
+      source: v.source || 'chat',
       nameCapturedAt: Number(v.nameCapturedAt),
       updatedAt: Number(v.updatedAt),
     };
@@ -180,15 +265,40 @@ export function readUserNameProfile(store, chartSig) {
  * @returns {boolean} 写入成败（写满额/隐私模式 ⇒ false，绝不抛错阻断对话）
  */
 export function writeUserNameProfile(store, chartSig, displayName, now = Date.now()) {
+  return rememberUserName(store, chartSig, displayName, 'chat', now);
+}
+
+/**
+ * 🐂 E171.9 来源优先级写闸（唯一写入口）：
+ *   chat  —— 用户在对话里亲口交代/改口，最高优先，可覆盖既有 form/cloud；
+ *   form  —— 缘分表单「本人昵称」单向同步；本地已有 chat 锁定昵称时禁止覆盖；
+ *   cloud —— 云端回读回填，仅在本机无档时补空，绝不顶替任何本机已有昵称。
+ * @param {Storage|null} store
+ * @param {string} chartSig 星盘签名（按盘隔离）
+ * @param {string} displayName 候选昵称（过 sanitizeUserName 清洗闸）
+ * @param {'chat'|'form'|'cloud'} [source]
+ * @param {number} [now]
+ * @returns {boolean} 是否落档成功（占位词/被锁/隐私模式/写满额 ⇒ false，不抛错）
+ */
+export function rememberUserName(store, chartSig, displayName, source = 'chat', now = Date.now()) {
   try {
     if (!store || typeof store.setItem !== 'function') return false;
-    const name = String(displayName || '').trim();
-    if (name.length < 1 || name.length > 24) return false;
+    const src = USER_NAME_SOURCES.includes(source) ? source : 'chat';
+    const name = sanitizeUserName(displayName);
+    if (!name) return false;
     const prev = readUserNameProfile(store, chartSig);
+    if (prev) {
+      const rank = { chat: 3, form: 2, cloud: 1 };
+      if (rank[src] < rank[prev.source]) {
+        if (prev.displayName !== name) return false; // chat 锁：form/cloud 不得顶掉对话自报；cloud 不得顶替任何本机昵称
+        return true; // 同名而来源更低 ⇒ 幂等，不改写来源、不降级
+      }
+    }
     const profile = {
       chartSig: String(chartSig || 'anon'),
       displayName: name,
-      nameCapturedAt: prev ? prev.nameCapturedAt : Number(now),
+      source: src,
+      nameCapturedAt: (prev && prev.nameCapturedAt) ? prev.nameCapturedAt : Number(now),
       updatedAt: Number(now),
     };
     store.setItem(userNameProfileKey(chartSig), JSON.stringify(profile));
@@ -196,6 +306,32 @@ export function writeUserNameProfile(store, chartSig, displayName, now = Date.no
   } catch {
     return false; // iOS 无痕/写满额 ⇒ 静默降级（对话流绝不因此中断）
   }
+}
+
+/**
+ * 昵称档案所用的星盘签名——与对话舱开舱口径逐字同构（FamiliarChatSheet：认领档签名优先
+ * ＞ 本命真值推导 ＞ anon），保证缘分表单写入的昵称能被对话舱同键读到。
+ * @param {Storage|null} store
+ * @param {string} [search] window.location.search
+ * @returns {string}
+ */
+export function resolveUserNameChartSig(store, search) {
+  try {
+    const famRec = readFamiliarRecord(store, 'ks_familiar');
+    if (famRec && typeof famRec.chartSig === 'string' && famRec.chartSig) return famRec.chartSig;
+    const bt = extractBirthTruth(String(search || ''), store);
+    if (bt) return familiarChartSig({ birthDate: bt.birthDate, birthTime: bt.birthTime || '', lat: bt.lat, lon: bt.lon, tz: bt.tz });
+  } catch { /* 隐私模式 ⇒ anon 共享档兜底 */ }
+  return 'anon';
+}
+
+/**
+ * 🐂 E171.9 缘分表单「本人昵称」单向同步（双人严格隔离——本函数只接收本人栏一个参数，
+ * 对方/TA 栏昵称在调用方即不传入，物理上无法渗入）。
+ * @returns {boolean}
+ */
+export function syncFormSelfName(store, search, selfName, now = Date.now()) {
+  return rememberUserName(store, resolveUserNameChartSig(store, search), selfName, 'form', now);
 }
 
 /* ═══════════ 刀四：跨日唤醒首语带名（六语前缀装配 · 零 i18n 新键）═══════════ */

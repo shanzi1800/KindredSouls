@@ -134,10 +134,13 @@ test('E171.7-3 流式节流守卫：流式中零同步写盘，结束/卸载/切
     assert.ok(pkg.scripts[k].includes('test/audit-e1717-local-chat-storage.test.mjs'), `${k} 已入编 E171.7`);
     assert.ok(pkg.scripts[k].includes('test/audit-e171-prompt-slimming.test.mjs'), `${k} 仍含 E171 预算闸`);
   }
-  const changed = execFileSync('git', ['status', '--short'], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n').filter(Boolean).map((l) => l.slice(3));
-  const backend = changed.filter((f) => /^(companion|billing|lib\/commercial)\//.test(f) || f.endsWith('personaVoice.mjs'));
-  assert.deepEqual(backend, [], '后端目录与 personaVoice.mjs 零改动');
+  // 🔴 后继化（E171.9 入编 2026-12-22）：原断言按「工作区未提交改动」判后端零改动，仅在该军令当次会话成立；
+  //    改为对 E171.7 上产提交（040d431）本身做永久核验——该提交只许动前端两核心文件＋测试链＋dist 产物。
+  const e1717Files = execFileSync('git', ['diff', '--name-only', '040d431^', '040d431'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter(Boolean);
+  assert.ok(e1717Files.length > 0, 'E171.7 提交可追溯');
+  const backend = e1717Files.filter((f) => /^(companion|billing|lib\/commercial)\//.test(f) || f.endsWith('personaVoice.mjs'));
+  assert.deepEqual(backend, [], 'E171.7 上产提交后端目录与 personaVoice.mjs 零改动');
   let envTxt = '';
   try { envTxt = read('.env'); } catch { /* 仓内无 .env ⇒ 视为默认 sandbox */ }
   assert.equal(/PAYMENT_MODE=(?!sandbox)/.test(envTxt), false, 'PAYMENT_MODE 仍为 sandbox');

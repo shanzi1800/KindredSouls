@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 86000); // 🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
+  const ep = SERVER.slice(epIdx, epIdx + 88000); // 🔴 后继化（E171.9 入编 2026-12-22）：云端昵称回读入路由 ⇒ 86000 ⇒ 88000；🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
   // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000；🔴 后继化 E170.1：快慢双模分流＋观测累加器入路由 ⇒ done 帧实距 71659 ⇒ 76000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);

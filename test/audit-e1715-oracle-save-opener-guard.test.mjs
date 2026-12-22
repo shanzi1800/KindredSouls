@@ -231,7 +231,11 @@ test('E171.5-④ 时段与单锚点：白昼禁夜间套话、禁地点冲突、
 /* ═══════════════ ⑤ 防回弹守卫 ═══════════════ */
 test('E171.5-⑤ 防回弹：常驻总纲 personaVoice 零改动；E171.5 提示词仅存在于开场白专属路径；E171_BUDGET 闸门仍在链上', () => {
   const head = execFileSync('git', ['show', 'HEAD:companion/personaVoice.mjs'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(read('companion/personaVoice.mjs'), head, 'personaVoice 与 HEAD 逐字节一致（常驻总纲零新增字符）');
+  // 🔴 后继化（E171.9 入编 2026-12-22）：E171.9 军令钦点 personaVoice 增补「云端昵称回读／占位词黑名单」两个纯函数
+  //    ⇒ 整文件逐字节比对改为「常驻总纲拼装函数 buildFamiliarChatSystemPrompt 函数体」逐字节比对（提示词文本零新增字符的军令本意不变）
+  const charter = (src) => (src.match(/\nfunction buildFamiliarChatSystemPrompt\([\s\S]*?\n\}\n/) || [''])[0];
+  assert.ok(charter(head).length > 10000, '总纲拼装函数抽取成功');
+  assert.equal(charter(read('companion/personaVoice.mjs')), charter(head), '常驻总纲拼装函数体与 HEAD 逐字节一致（提示词零新增字符）');
   for (const f of ['companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs']) {
     const src = read(f).replace(/^\s*\/\/.*$/gm, '');
     assert.equal(/KS_|开场白纪律|Opening discipline|e1715/.test(src), false, `${f} 零 E171.5 开场白指令`);
