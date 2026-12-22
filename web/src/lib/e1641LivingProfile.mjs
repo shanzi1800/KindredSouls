@@ -163,3 +163,66 @@ export function e1641ToneBand(tone) {
   if (t.avg_chars <= 60) return 'mid';
   return 'long';
 }
+
+/* ═══════════ 🐂 E171.10（主公军令 2026-12-22）：记忆时效统一尺子（开场白与正常对话共用） ═══════════ */
+
+/** 短期大事进入对话上下文的有效期（3 天；调用方最多放宽至 5 天上限） */
+export const E17110_EVENT_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+export const E17110_EVENT_TTL_MAX_MS = 5 * 24 * 60 * 60 * 1000;
+
+/**
+ * 短期大事保鲜过滤（唯一真源；E171.5 开场白闸与本轮正常对话闸均委托到此）：
+ *   仅保留「带有效时间戳 ∧ 时间戳在 TTL 内」的事件；无时间戳（陈年老档）或超期一律剔除（fail-closed）。
+ * @param {{events?: string[], events_ts?: Record<string, number>}|null} profile
+ */
+export function e17110FreshEvents(profile, now, ttlMs) {
+  const p = profile || {};
+  const events = Array.isArray(p.events) ? p.events : [];
+  const ts = p.events_ts && typeof p.events_ts === 'object' ? p.events_ts : {};
+  const t = Number(now) || Date.now();
+  const ttl = Math.min(Number(ttlMs) || E17110_EVENT_TTL_MS, E17110_EVENT_TTL_MAX_MS);
+  return events.filter((v) => {
+    const at = Number(ts[v]);
+    return Number.isFinite(at) && at > 0 && t - at >= -5 * 60 * 1000 && t - at <= ttl;
+  });
+}
+
+/** 出差/旅居类短期事件关键词（返程清空闸据此从活体画像剔除对应事件；宁窄勿宽） */
+const E17110_TRAVEL_RE = {
+  zh: /出差|差旅|在外地|外派|驻场|旅行|旅游|度假/,
+  en: /\b(?:business trip|work trip|away (?:in|on|for)|travell?ing|on (?:a )?trip|vacation|holiday|landed (?:in|at)|arrived (?:in|at)|flew (?:in|to)|currently in)\b/i,
+  fr: /\b(?:déplacement|deplacement|en voyage|voyage d'affaires|en vacances|atterri|arriv[ée]e? [àa]|en séjour|en sejour)\b/i,
+  es: /\b(?:de viaje|viaje de negocios|en viaje|de vacaciones|de paso|aterric[ée]|llegu[ée] a|por trabajo)\b/i,
+  th: /เดินทาง|ไปทำงาน|ทริป|ไปเที่ยว|พักที่|มาถึง|ไปค้าง|ไปประจำ/,
+  vi: /\b(?:công tác|du lịch|chuyến đi|đi chơi|đi nghỉ|đã đến|vừa đến|mới đến|bay đến|bay tới|đi công tác)\b/i,
+};
+
+/** 🐂 E171.10：事件文本是否属于出差/旅居短期事件（六语关键词；均不命中 ⇒ false） */
+export function e17110IsTravelEvent(text) {
+  const s = String(text || '');
+  if (!s) return false;
+  return Object.values(E17110_TRAVEL_RE).some((re) => re.test(s));
+}
+
+/**
+ * 🐂 E171.10：保鲜画像——events 仅留 3 天内带时间戳条目；stripTravel=true（返程轮）时再剔除出差/旅居类事件。
+ * 其余字段原样；events_ts 同步收敛到保留项。返回 { profile, changed }（changed ＝ 与入参 events 不同）。
+ */
+export function e17110FreshProfile(profile, now, ttlMs, stripTravel) {
+  if (!profile || typeof profile !== 'object') return { profile, changed: false };
+  const events = e17110FreshEvents(profile, now, ttlMs);
+  const kept = stripTravel === true ? events.filter((v) => !e17110IsTravelEvent(v)) : events;
+  const ts = profile.events_ts && typeof profile.events_ts === 'object' ? profile.events_ts : {};
+  const out = { ...profile, events: kept, events_ts: Object.fromEntries(Object.entries(ts).filter(([k]) => kept.includes(k))) };
+  return { profile: out, changed: JSON.stringify(kept) !== JSON.stringify(Array.isArray(profile.events) ? profile.events : []) };
+}
+
+/** 🐂 E171.10：仅剔除出差/旅居事件（不做时效过滤；供返程轮蒸馏结果收口） */
+export function e17110StripTravelEvents(profile) {
+  if (!profile || typeof profile !== 'object') return { profile, changed: false };
+  const events = Array.isArray(profile.events) ? profile.events : [];
+  const kept = events.filter((v) => !e17110IsTravelEvent(v));
+  if (kept.length === events.length) return { profile, changed: false };
+  const ts = profile.events_ts && typeof profile.events_ts === 'object' ? profile.events_ts : {};
+  return { profile: { ...profile, events: kept, events_ts: Object.fromEntries(Object.entries(ts).filter(([k]) => kept.includes(k))) }, changed: true };
+}

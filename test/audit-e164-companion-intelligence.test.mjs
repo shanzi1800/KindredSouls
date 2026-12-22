@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 88000); // 🔴 后继化（E171.9 入编 2026-12-22）：云端昵称回读入路由 ⇒ 86000 ⇒ 88000；🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
+  const ep = SERVER.slice(epIdx, epIdx + 90000); // 🔴 后继化（E171.10 入编 2026-12-22）：记忆时效封口入路由 ⇒ 88000 ⇒ 90000；🔴 后继化（E171.9 入编 2026-12-22）：云端昵称回读入路由 ⇒ 86000 ⇒ 88000；🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
   // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000；🔴 后继化 E170.1：快慢双模分流＋观测累加器入路由 ⇒ done 帧实距 71659 ⇒ 76000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
@@ -354,7 +354,9 @@ test('E164.1-15 双层差旅记忆：常驻城不被出差覆盖、active_stay �
   const r = G1.e1641ApplyStatement(geo, st, 1000);
   assert.equal(r.geo.home_city, '上海', 'home_city 保持上海未被覆盖');
   assert.equal(r.geo.stay.city, '杭州', 'active_stay 写入杭州');
-  assert.equal(r.geo.stay.expires_at - r.geo.stay.updated_at, 2 * DAY, '默认 48 小时软时效');   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：5 天 ⇒ 48 小时
+  assert.equal(r.geo.stay.expires_at - r.geo.stay.updated_at, 3 * DAY, '默认 72 小时保鲜期');   // 🔴 后继化（E165.1：5 天 ⇒ 48 小时）→ 🐂 后继化（E171.10 主公军令 2026-12-22）：默认 3 天 / 72 小时（写入即带 setAt / expiresAt）
+  assert.equal(r.geo.stay.setAt, r.geo.stay.updated_at, 'E171.10 写入打标 setAt');
+  assert.equal(r.geo.stay.expiresAt, r.geo.stay.expires_at, 'E171.10 写入打标 expiresAt');
   geo = r.geo;
   const eff = G1.e1641EffectiveCity(geo, 2000, '台中市');
   assert.deepEqual({ city: eff.city, tier: eff.tier, branch: eff.branch }, { city: '杭州', tier: 'stay', branch: 'A' }, '有效期内 100% 锁定 active_stay，彻底屏蔽代理 IP');

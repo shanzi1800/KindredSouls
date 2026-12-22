@@ -702,6 +702,8 @@ function _e1421NameRetryHint(lang, displayName, quotaLeft) {
  *   ③ /api/familiar/loops（GET/POST/PATCH）＋ /api/familiar/mood-log（POST）。
  * PostgREST 军规沿袭 E118：Prefer: return=representation 按返回行数判成败。 */
 const E129_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** 🐂 E171.10：未决心事进入正常对话提示词的保鲜窗（7 天；仅读取窗口过滤，零 DDL） */
+const E17110_LOOP_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 async function _e129RequireUser(req) {
   const SB_URL = process.env.SUPABASE_URL;
   const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -733,6 +735,8 @@ async function _e129LivingContext(auth) {
   const uid = (auth && auth.userId && E129_UUID_RE.test(String(auth.userId))) ? String(auth.userId) : null;
 
   // ① 未决事件：最近 pending 里取首条「≤48h 新账 或 check_in_after 未到期」
+  //    🐂 E171.10（主公军令 2026-12-22）：再加 7 天保鲜兜底——仅最近 7 天内创建/更新的 pending 进入正常对话提示词；
+  //    超期未结的旧心事不再每轮硬塞（仅读取窗口过滤，不删库记录）。
   try {
     if (uid) {
       const r = await safeFetch(
@@ -744,8 +748,11 @@ async function _e129LivingContext(auth) {
         const pick = (Array.isArray(rows) ? rows : []).find((row) => {
           if (!row || typeof row.event_summary !== 'string' || !row.event_summary.trim()) return false;
           const created = row.created_at ? new Date(row.created_at).getTime() : NaN;
+          const touched = row.updated_at ? new Date(row.updated_at).getTime() : created;
           const age = now - created;
+          const touchedAge = now - (Number.isFinite(touched) ? touched : created);
           const cif = row.check_in_after ? new Date(row.check_in_after).getTime() : null;
+          if (!(Number.isFinite(touchedAge) && touchedAge >= 0 && touchedAge <= E17110_LOOP_TTL_MS)) return false; // 超 7 天未动 ⇒ 陈年心事剔除
           return (Number.isFinite(age) && age >= 0 && age <= 48 * 3600 * 1000)
             || (cif !== null && Number.isFinite(cif) && cif >= now);
         });

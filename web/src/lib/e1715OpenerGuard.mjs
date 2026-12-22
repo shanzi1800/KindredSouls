@@ -13,6 +13,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { e17110FreshEvents } from './e1641LivingProfile.mjs';
+
 /* ═══════════════ ① 存图单发防重 ═══════════════ */
 
 /** 移动端 UA 判定（iOS / Android / 鸿蒙 / 移动版 Safari·Chrome·微信等 WebView；iPadOS 13+ 桌面态 UA 以触点数补判） */
@@ -163,15 +165,8 @@ export const E1715_EVENT_TTL_MAX_MS = 5 * 24 * 60 * 60 * 1000;
  * @param {ReturnType<import('./e1641LivingProfile.mjs').e1641ReadProfile>|null} profile
  */
 export function e1715FreshEvents(profile, now, ttlMs) {
-  const p = profile || {};
-  const events = Array.isArray(p.events) ? p.events : [];
-  const ts = p.events_ts && typeof p.events_ts === 'object' ? p.events_ts : {};
-  const t = Number(now) || Date.now();
-  const ttl = Math.min(Number(ttlMs) || E1715_EVENT_TTL_MS, E1715_EVENT_TTL_MAX_MS);
-  return events.filter((v) => {
-    const at = Number(ts[v]);
-    return Number.isFinite(at) && at > 0 && t - at >= -5 * 60 * 1000 && t - at <= ttl;
-  });
+  // 🐂 E171.10（主公军令 2026-12-22）：统一尺子——开场白与正常对话共用同一保鲜过滤（唯一真源 e17110FreshEvents）
+  return e17110FreshEvents(profile, now, ttlMs);
 }
 
 /** 开场白专用画像：events 仅留新鲜项（其余字段原样；常规对话路径不受影响） */

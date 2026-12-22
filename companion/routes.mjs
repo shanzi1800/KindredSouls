@@ -291,9 +291,31 @@ async function familiarChatHandler(req, res) {
   }
   if (_e164Sense) console.log(`[E164] sense city=${_e164Sense.city || 'UNKNOWN'} source=${_e164Sense.source || 'none'} branch=${_e164Sense.branch} wx=${!!_e164Sense.weather}`);
   // 🆕 E164.1：记忆块三真源（地理态 / 有效城市裁决 / 活体画像）——感知超时亦由档内真值兜底（此时不查 IP ⇒ 分支 A/C）
-  const _e1641GeoNow = _e164 ? (_e164Sense ? _e164Sense.geo : _e164.g1.e1641ReadGeo(auth.plans)) : null;
-  const _e1641Eff = _e164 ? (_e164Sense ? _e164Sense.eff : _e164.g1.e1641EffectiveCity(_e1641GeoNow, Date.now(), '')) : null;
-  const _e1641Profile = _e164 ? _e164.lp.e1641ReadProfile(auth.plans) : null;
+  // 🐂 E171.10（主公军令 2026-12-22）：记忆时效全链路封口（全部 fail-soft；核缺席 ⇒ 既有行为零改动）
+  //    ① 六语「已返程 / 行程结束」即时清空闸：本轮命中返程语义 ⇒ 云端 companion_geo.stay 置空（感知超时兜底路径同样生效）；
+  //    ② 正常对话与开场白共用「近期大事 3 天保鲜闸」：活体画像经 e17110FreshProfile 过滤后再进记忆块——无时间戳旧大事 / 超期大事
+  //       0 透传进正常对话提示词（旧档读侧自愈）；返程轮同时剔除画像中的出差/旅居短期事件（当轮及后续轮次不再提及旧出差地）。
+  const _e17110Back = !!(_e164 && _e164.g1 && typeof _e164.g1.e17110IsReturn === 'function' && _e164.g1.e17110IsReturn(_e164LastUserText, lang));
+  const _e1641GeoRaw = _e164 ? (_e164Sense ? _e164Sense.geo : _e164.g1.e1641ReadGeo(auth.plans)) : null;
+  const _e1641GeoNow = (_e17110Back && _e1641GeoRaw && _e1641GeoRaw.stay) ? _e164.g1.e1641ClearStay(_e1641GeoRaw).geo : _e1641GeoRaw;
+  const _e1641Eff = !_e164 ? null
+    : (_e164Sense && _e1641GeoNow === _e164Sense.geo) ? _e164Sense.eff
+      : _e164.g1.e1641EffectiveCity(_e1641GeoNow, Date.now(), '');
+  if (_e17110Back && _e1641GeoRaw && _e1641GeoRaw.stay && auth.userId) {
+    const _e17110Uid = auth.userId; const _e17110Pg = _e1641GeoNow;
+    console.log('[E171.10] return detected ⇒ companion_geo.stay cleared');
+    setImmediate(() => { patchWealthPlans(_e17110Uid, { companion_geo: _e164.g1.e1641GeoPayload(_e17110Pg) }).catch(() => { /* fail-soft */ }); });
+  }
+  const _e1641ProfileRaw = _e164 ? _e164.lp.e1641ReadProfile(auth.plans) : null;
+  const _e17110FreshP = _e164 ? _e164.lp.e17110FreshProfile(_e1641ProfileRaw, Date.now(), undefined, _e17110Back) : { profile: _e1641ProfileRaw, changed: false };
+  const _e1641Profile = _e17110FreshP.profile;
+  if (_e164 && _e17110FreshP.changed && _e1641Profile && auth.userId) {
+    // 读侧自愈：被保鲜闸 / 返程闸剔除的旧大事即刻从云端画像清除（后续画像落盘均以过滤后的 auth.plans 为底）
+    const _e17110Pay = _e164.lp.e1641ProfilePayload(_e1641Profile);
+    auth.plans = { ...(auth.plans || {}), companion_profile: _e17110Pay };
+    const _e17110Uid2 = auth.userId;
+    setImmediate(() => { patchWealthPlans(_e17110Uid2, { companion_profile: _e17110Pay }).catch(() => { /* fail-soft */ }); });
+  }
   // 🩹 E165.3（主公军令 2026-12-10）：出行/路线推荐仅凭 IP 城市作答 ⇒ 回复必带「网络定位透明提示＋换城入口」（缺失 ⇒ 弃流重试一次）
   const _e1653TravelIp = !!(_e164 && _e164Sense && _e164Sense.tier === 'ip' && _e164.e164IsTravelText(_e164LastUserText, lang));
   const _e1653HasHint = (t) => (_e164 && _e164.g3 ? _e164.g3.e1653HasProxyHint(t, lang) : true);
@@ -1335,10 +1357,13 @@ async function familiarChatHandler(req, res) {
             const _p0 = _lp.e1641ReadProfile(auth.plans);
             const _pb = _lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now());
             const _pd = _lp.e1641Distill([...messages, { role: 'assistant', content: text }], _pb.changed ? _pb.profile : _p0, lang, Date.now());
-            if (_pd.changed || _pb.changed) {
+            // 🐂 E171.10：落盘前再过一遍统一保鲜闸（返程轮同时剔除出差/旅居事件）；旧大事被剔除 ⇒ 视同变化，顺手把云端画像清洗干净
+            const _e17110P = _lp.e17110FreshProfile(_pd.profile, Date.now(), undefined, _e17110Back).profile;
+            const _e17110StaleGone = JSON.stringify(_e17110P.events) !== JSON.stringify(_p0.events);
+            if (_pd.changed || _pb.changed || _e17110StaleGone) {
               const _uid = auth.userId;
-              const _pay = _lp.e1641ProfilePayload(_pd.profile);
-              console.log(`[E164.1] profile save prefs=${_pd.profile.prefs.length} avoid=${_pd.profile.avoid.length} events=${_pd.profile.events.length} turns=${_pd.profile.tone.n}`);
+              const _pay = _lp.e1641ProfilePayload(_e17110P);
+              console.log(`[E164.1] profile save prefs=${_e17110P.prefs.length} avoid=${_e17110P.avoid.length} events=${_e17110P.events.length} turns=${_e17110P.tone.n}${_e17110StaleGone ? ' stale-events-dropped=1' : ''}`);
               setImmediate(() => { patchWealthPlans(_uid, { companion_profile: _pay }).catch(() => { /* fail-soft */ }); });
             }
           } catch { /* fail-closed */ }

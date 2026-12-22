@@ -165,10 +165,12 @@ test('E171.5-③ 短期记忆时效：>5 天或无时间戳的短期行程剔除
   const op = K.e1715OpenerProfile(profile, now);
   assert.deepEqual(op.events, ['昨天到的上海']);
   assert.deepEqual(op.prefs, ['coffee']); assert.equal(op.wishes.length, 1); assert.equal(profile.events.length, 3, '原画像不被改写');
-  // 常规对话路径不受影响：buildMemoryBlock 仍读完整 events
+  // 🐂 后继化（E171.10 主公军令 2026-12-22）：常规对话与开场白共用同一把保鲜尺子——_e1641Profile 在路由入口即经 e17110FreshProfile 过滤
+  //   （E171.5 时点的「常规对话读完整画像」正是陈年出差漏网进正常聊天的根因，主公军令 E171.10 明令封口）
   const W = ROUTES;
-  assert.ok(W.includes('profile: _e1715.e1715OpenerProfile(_e1641Profile, Date.now())'), '仅开场白路径使用新鲜度画像');
-  assert.ok(W.includes('profile: _e1641Profile, now: Date.now(),') && W.includes('return _w.buildMemoryBlock(lang, {'), '常规对话记忆块仍读完整画像');
+  assert.ok(W.includes('profile: _e1715.e1715OpenerProfile(_e1641Profile, Date.now())'), '开场白路径使用新鲜度画像');
+  assert.ok(W.includes('profile: _e1641Profile, now: Date.now(),') && W.includes('return _w.buildMemoryBlock(lang, {'), '常规对话记忆块读路由入口已过滤的画像');
+  assert.ok(W.includes('_e164.lp.e17110FreshProfile(_e1641ProfileRaw, Date.now(), undefined, _e17110Back)') && W.includes('const _e1641Profile = _e17110FreshP.profile;'), '常规对话画像入口统一过 3 天保鲜闸（E171.10）');
 });
 
 /* ═══════════════ ④ 时段与单锚点守卫 ═══════════════ */

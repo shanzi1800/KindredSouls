@@ -115,6 +115,8 @@ import { E1714_REROUTE, e1714CandidatesOf, e1714RoadtripContext, e1714VisibleTex
 import type { E1714StyleCard } from '../lib/e1714CompanionPolish.mjs';
 // @ts-ignore —— e164CityMemory.mjs 纯 JS 逻辑核（常驻地记忆：ks_active_city 写入）
 import { writeActiveCity } from '../lib/e164CityMemory.mjs';
+// @ts-ignore —— e1641GeoMemory.mjs 纯 JS 逻辑核（E171.10：返程语义判定 × 本机活跃城市缓存回落）
+import { e17110IsReturn, e17110ResetActiveCity } from '../lib/e1641GeoMemory.mjs';
 // 🆕 E137-刀二（军令 2026-11-12）：星盘时令能量处方卡（服务端 meta 帧 wellnessRx
 // 投影驱动——chatQ3/养生语义触发时随流下发，前端纯渲染零重算）
 import { WellnessRxSlotCard, isWellnessRxMeta } from './companion/WellnessRxSlot';
@@ -1118,6 +1120,12 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
       // 🆕 E163-刀二/刀七（主公军令 2026-12-04）：请求体实时携带当前右上角 locale（严禁过期缓存/回退硬编码 zh）
       //    ＋ REALTIME_CONTEXT_LOCK 四件套（clientLocalISO 到分钟 / clientTimeZone / dayOfWeek / currentCity——
       //    活跃城市读 localStorage.ks_active_city，未知标 UNKNOWN，严禁把出生城市当常驻地）。每轮重算。
+      // 🐂 E171.10（主公军令 2026-12-22）：六语「已返程 / 行程结束」即时清空——本轮命中返程语义 ⇒ 先清本机活跃城市缓存 ks_active_city，
+      //    当轮请求 currentCity 不再随行旧出差地（done 帧 j.city 会以服务端有效城市重新落档）。隐私模式 fail-soft。
+      try {
+        const _e17110Ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+        if (e17110IsReturn(text, lang)) e17110ResetActiveCity(_e17110Ls);
+      } catch { /* fail-soft */ }
       let e163Realtime: { clientLocalISO: string; clientTimeZone: string; dayOfWeek: string; currentCity: string } | undefined;
       try { e163Realtime = buildClientRealtime(new Date(), timezone, readActiveCity((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null)); } catch { e163Realtime = undefined; }
       const body = {

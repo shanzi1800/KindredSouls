@@ -533,7 +533,7 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   assert.equal(HOT.e1651SameCity('Shanghai', '上海'), true);
   assert.equal(HOT.e1651SameCity('Hangzhou', '上海'), false);
   assert.equal(HOT.E1651_STAY_TTL_MS, 48 * 3600 * 1000);
-  assert.equal(GEO.E1641_STAY_TTL_MS, 48 * 3600 * 1000, 'active_stay 软时效 48h');
+  assert.equal(GEO.E1641_STAY_TTL_MS, 72 * 3600 * 1000, 'active_stay 默认保鲜期 72h'); // 🔴 后继化（E165.1：48h）→ 🐂 后继化（E171.10 主公军令 2026-12-22）：默认 3 天 / 72 小时，上限 14 天
   assert.equal(GEO.e1641SanitizeCity('出差杭州'), '杭州');
   assert.ok(SERVER.includes('core.hot.e1651LookupCity(eff.city)') && SERVER.includes('if (!ipGeo && !_e1651Static) {'), '静态表命中跳过 Geocoding 直连 Forecast');
   assert.ok(SERVER.includes('geo = g1.e1641ClearStay(geo).geo; geoChanged = true;') && SERVER.includes('core.hot.e1651SameCity(ipForStay.city, geo.home_city)'), 'IP 回常驻城自动解绑 active_stay');

@@ -281,8 +281,10 @@ function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
   const g1 = core.g1;
   const now = Date.now();
   // 🆕 E164.1：双层地理态（home_city × active_stay）——读档 → 老对话静默回扫 → 本轮表述应用 → 返程清空
-  let geo = g1.e1641ReadGeo((auth && auth.plans) || {});
+  let geo = g1.e1641ReadGeo((auth && auth.plans) || {}, now);
   let geoChanged = false;
+  // 🐂 E171.10（主公军令 2026-12-22）：读取硬闸自愈——档内 stay 无时间戳/已过期 ⇒ e1641ReadGeo 已剔除；此处标记变化以便顺手把云端 stay 置空
+  if (auth && auth.userId && typeof g1.e17110StayDropped === 'function' && g1.e17110StayDropped((auth && auth.plans) || {}, now) === true) geoChanged = true;
   if (!geo.home_city && Array.isArray(history) && history.length) {
     const bf = g1.e1641BackfillGeo(geo, history, lang, now);
     if (bf.changed) { geo = bf.geo; geoChanged = true; console.log(`[E164.1] geo backfill scanned=${bf.scanned} home=1`); }
@@ -293,12 +295,14 @@ function _e1641ResolveGeoSync(core, auth, lastUserText, lang, history) {
     try { if (core.g3.e1653ExplicitCityName(lastUserText, lang)) stmt = null; } catch { /* fail-soft */ }
   }
   let stated = null;
+  // 🐂 E171.10：用户明确提及天数（「出差 5 天 / 一周」）⇒ 按其天数计算保鲜期（上限 14 天）；未提及 ⇒ 默认 72 小时
+  const _e17110Ttl = (stmt && stmt.stay && typeof g1.e17110StayTtlMs === 'function') ? g1.e17110StayTtlMs(lastUserText) : null;
   if (stmt && (stmt.home || stmt.stay)) {
-    const r = g1.e1641ApplyStatement(geo, stmt, now);
+    const r = g1.e1641ApplyStatement(geo, stmt, now, _e17110Ttl || undefined);
     geo = r.geo; geoChanged = geoChanged || r.changed; stated = stmt.stay || stmt.home || null;
   } else if (stmt && stmt.city && stmt.city !== geo.home_city) {
     // 单纯「我在 X」⇒ 临时停留（常驻城只在明确表述常住时写入）
-    const r = g1.e1641ApplyStatement(geo, { stay: stmt.city }, now);
+    const r = g1.e1641ApplyStatement(geo, { stay: stmt.city }, now, _e17110Ttl || undefined);
     geo = r.geo; geoChanged = geoChanged || r.changed; stated = stmt.city;
   }
   if (stmt && stmt.back) {
