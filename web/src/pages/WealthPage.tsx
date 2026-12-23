@@ -246,9 +246,9 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
         </p>
 
         <div key={`form-shake-${shakeSeed}`} className={isDesktopViewport ? 'ks-e172-glass-card' : undefined} data-testid={isDesktopViewport ? 'e172-wealth-glass-card' : undefined} style={{
-          // 🌌 E172：桌面端暗色磨砂玻璃（rgba(18,17,28,.74) + 1px 白 9% 描边；毛玻璃滤镜见 App.css .ks-e172-glass-card）；
+          // 🌌 E172 / E172.1：桌面端暗色磨砂玻璃（rgba(14,13,24,.76) + 1px 白 9% 描边；毛玻璃滤镜 blur(14px) 见 App.css .ks-e172-glass-card）；
           //    移动端沿用原深空渐变 + 香槟金描边（逐字不变）；日期报错态保留红描边提示
-          background: isDesktopViewport ? 'rgba(18, 17, 28, 0.74)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
+          background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
           border: `1px solid ${dateError ? 'rgba(224,92,92,0.4)' : (isDesktopViewport ? 'rgba(255,255,255,0.09)' : 'rgba(212,175,55,0.25)')}`,
           borderRadius: '16px',
           padding: '24px 20px',

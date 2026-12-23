@@ -5,7 +5,8 @@
  *   ① 背景组件显式控制参数（disableAudio / hideAudioControls / disableAdPlaylist）与绝对静音
  *   ② 首页无参调用逐字不变（默认态零回归）
  *   ③ AmbientBackdrop 移动端条件渲染（< 768px 返回 null ⇒ 零 DOM / 零媒体请求）
- *   ④ CSS 移动端零侵入（.ks-ambient-* 默认隐藏，仅 ≥768px 断点内解禁）+ 层序 + 压暗 + 毛玻璃令牌
+ *   ④ CSS 移动端零侵入（.ks-ambient-* 默认隐藏，仅 ≥768px 断点内解禁）+ 层序 + 极轻中心托底 + 毛玻璃令牌
+ *      （🌌 E172.1 主公军令 2026-12-23：撤除 blur / 降亮 / 全屏黑幕，背景画质与首页 1:1；星辰层来源锁定）
  *   ⑤ 两输入页接线（缘分密码表单 / /wealth）：背景层 + 表单容器 z10 + 桌面端毛玻璃；移动端值逐字保留
  *   ⑥ 氛围锁定纯逻辑（ambientOnlyQueue）：story / ad 永久剔除
  *   ⑦ 链位自保：本闸门入编 test:astro（e40-compat 恒 len-2；链段数不增）
@@ -89,7 +90,7 @@ test('E172-③-c AmbientBackdrop：三参全开（严格静音 + 广告解耦）
   assert.ok(BACKDROP.includes('className="ks-ambient-bg"') && BACKDROP.includes('className="ks-ambient-veil"'), '必须渲染背景层与压暗蒙版');
 });
 
-/* ═══════════ ④ CSS 移动端零侵入 + 层序 + 压暗 + 毛玻璃 ═══════════ */
+/* ═══════════ ④ CSS 移动端零侵入 + 层序 + 极轻中心托底 + 毛玻璃 ═══════════ */
 
 const E172_MARK = '/* ═══ 🌌 E172（主公军令 2026-12-23）';
 const e172Start = APP_CSS.indexOf(E172_MARK);
@@ -100,41 +101,61 @@ test('E172-④-a E172 样式块存在，且全部展示态规则只活在 @media
   assert.ok(e172Start >= 0, 'App.css 缺少 E172 样式块');
   assert.ok(e172Media.length > 0, 'E172 样式块缺少 ≥768px 媒体查询');
   assert.ok(e172PreMedia.includes('.ks-ambient-bg,\n.ks-ambient-veil { display: none; }'), '移动端默认必须隐藏氛围层（CSS 兜底）');
-  for (const rule of ['position: fixed', 'z-index: 0', 'z-index: 1', 'filter: brightness(0.75) blur(2px)', 'display: block']) {
+  for (const rule of ['position: fixed', 'z-index: 0', 'z-index: 1', 'filter: none', 'opacity: 1', 'display: block']) {
     assert.ok(!e172PreMedia.includes(rule), `展示态规则「${rule}」泄漏到媒体查询之外（移动端会被污染）`);
     assert.ok(e172Media.includes(rule), `媒体查询内缺少规则「${rule}」`);
   }
 });
 
-test('E172-④-b 背景容器：固定视口 z0 · pointer-events 穿透 · overflow hidden · 轻度柔化', () => {
+test('E172-④-b 背景容器（E172.1 画质对齐首页）：固定视口 z0 · pointer-events 穿透 · overflow hidden · 零模糊零降亮', () => {
   const m = /\/\* 背景容器[\s\S]*?\.ks-ambient-bg \{([\s\S]*?)\n  \}/.exec(e172Media);
   assert.ok(m, '缺少 .ks-ambient-bg 展示态规则');
   const body = m[1];
   for (const decl of ['display: block', 'position: fixed', 'inset: 0', 'z-index: 0', 'pointer-events: none', 'overflow: hidden']) {
     assert.ok(body.includes(decl), `.ks-ambient-bg 缺少「${decl}」`);
   }
-  assert.ok(body.includes('-webkit-filter: brightness(0.75) blur(2px);') && body.includes('filter: brightness(0.75) blur(2px);'), '须含 -webkit- 前缀的柔化滤镜');
+  assert.ok(body.includes('-webkit-filter: none;') && body.includes('filter: none;'), '须显式 filter: none（含 -webkit- 前缀）：严禁任何模糊与降亮');
+  assert.ok(body.includes('opacity: 1;'), '背景层须 opacity: 1');
+  for (const bad of ['blur(', 'brightness(', 'backdrop-filter', 'opacity: 0.']) {
+    assert.ok(!body.includes(bad), `.ks-ambient-bg 不得出现「${bad}」（星辰粒度 1–2px，任何模糊/降亮都会让星辰消失）`);
+  }
 });
 
-test('E172-④-c 压暗蒙版：固定全屏 z1 · 深色径向渐变（中心 .72 / 边缘 .45）· pointer-events 穿透', () => {
+test('E172-④-c 中心局部托底（E172.1）：固定全屏 z1 · 中心 ≤ rgba(8,8,16,.28) · 45% 处完全透明 · 左右两侧星海 0 压暗', () => {
   const m = /\/\* 降噪压暗蒙版[\s\S]*?\.ks-ambient-veil \{([\s\S]*?)\n  \}/.exec(e172Media);
   assert.ok(m, '缺少 .ks-ambient-veil 展示态规则');
   const body = m[1];
   for (const decl of ['position: fixed', 'inset: 0', 'z-index: 1', 'pointer-events: none', 'radial-gradient(']) {
     assert.ok(body.includes(decl), `.ks-ambient-veil 缺少「${decl}」`);
   }
-  assert.ok(body.includes('rgba(10, 10, 18, 0.72)'), '中心表单区压暗须约 rgba(10, 10, 18, 0.72)');
-  assert.ok(body.includes('rgba(10, 10, 18, 0.45)'), '左右边缘微透光须约 rgba(10, 10, 18, 0.45)');
+  assert.ok(body.includes('ellipse 46% 46% at 50% 50%'), '托底椭圆横向半径须收窄（46% 视宽），不得覆盖左右两侧星海');
+  const alphas = [...body.matchAll(/rgba\(8, 8, 16, ([\d.]+)\)\s+(\d+)%/g)].map((x) => [Number(x[1]), Number(x[2])]);
+  assert.ok(alphas.length >= 4, '托底须以 rgba(8, 8, 16, α) 色标表达');
+  assert.ok(alphas.every(([a]) => a <= 0.28), `中心托底不高于 0.28；实得 ${JSON.stringify(alphas)}`);
+  const firstClear = alphas.find(([, stop]) => stop >= 45);
+  assert.ok(firstClear && firstClear[0] === 0, '距中心 45% 处须衰减为 rgba(8, 8, 16, 0) 完全透明');
+  assert.ok(!/rgba\(10, 10, 18/.test(body), 'E172 旧全屏黑幕 rgba(10,10,18,.45~.72) 必须彻底移除');
+  assert.ok(alphas[alphas.length - 1][0] === 0, '渐变边缘（100%）须完全透明');
 });
 
-test('E172-④-d 暗色磨砂玻璃：氛围作用域内覆写令牌（rgba(18,17,28,.74) + blur(16px) + 白 9% 描边）', () => {
+test('E172-④-e 星辰层来源锁定（E172.1）：首页动态星辰来自 CelestialBackground 内的 Canvas 粒子层，并随组件一并挂到输入页', () => {
+  // 独立 Canvas 星辰层（置于流光视频之上）：z-index 1 · pointer-events: none
+  assert.ok(/<canvas\s+ref=\{canvasRef\}\s+style=\{\{[\s\S]*?zIndex: 1,[\s\S]*?pointerEvents: 'none',[\s\S]*?\}\}/.test(CELESTIAL), 'CelestialBackground 须含固定全屏、不拦截指针的 Canvas 星辰层');
+  for (const frag of ['const density = (W * H) / 3000;', "type: 'star' | 'dust' | 'sparkle' | 'nebula'", 'requestAnimationFrame(animate)']) {
+    assert.ok(CELESTIAL.includes(frag), `星辰粒子引擎片段缺失：「${frag}」`);
+  }
+  assert.ok(count(CELESTIAL, '<canvas') === 1, '首页与输入页共用同一套星辰层，不得另起第二套粒子引擎（密度/速率/亮度与首页同源）');
+  assert.ok(BACKDROP.includes('<CelestialBackground {...E172_AMBIENT_PROPS} />'), '输入页背景层须整体复用首页背景组件（视频 + Canvas 星辰层一并挂载）');
+});
+
+test('E172-④-d 暗色磨砂玻璃（E172.1）：氛围作用域内覆写令牌（rgba(14,13,24,.76) + blur(14px) + 白 9% 描边）', () => {
   const m = /\/\* 暗色磨砂玻璃卡片[\s\S]*?\.ks-ambient-scope \{([\s\S]*?)\n  \}/.exec(e172Media);
   assert.ok(m, '缺少 .ks-ambient-scope 令牌覆写');
   assert.ok(m[1].includes('z-index: 10 !important;'), '表单主容器须在断点内抬升至 z-index: 10');
-  assert.ok(m[1].includes('--ks-card-glass: rgba(18, 17, 28, 0.74);'), '玻璃底色须为 rgba(18, 17, 28, 0.74)');
-  assert.ok(m[1].includes('--ks-card-glass-blur: blur(16px);'), '毛玻璃须为 blur(16px)');
+  assert.ok(m[1].includes('--ks-card-glass: rgba(14, 13, 24, 0.76);'), '玻璃底色须为 rgba(14, 13, 24, 0.76)');
+  assert.ok(m[1].includes('--ks-card-glass-blur: blur(14px);'), '毛玻璃须为 blur(14px)');
   assert.ok(m[1].includes('--ks-card-glass-border: 1px solid rgba(255, 255, 255, 0.09);'), '描边须为 1px solid rgba(255, 255, 255, 0.09)');
-  assert.ok(/\.ks-ambient-scope \.ks-e172-glass-card \{[\s\S]*?-webkit-backdrop-filter: blur\(16px\);[\s\S]*?backdrop-filter: blur\(16px\);/.test(e172Media), '财富表单卡须含 -webkit- 前缀的 backdrop-filter');
+  assert.ok(/\.ks-ambient-scope \.ks-e172-glass-card \{[\s\S]*?-webkit-backdrop-filter: blur\(14px\);[\s\S]*?backdrop-filter: blur\(14px\);/.test(e172Media), '财富表单卡须含 -webkit- 前缀的 backdrop-filter blur(14px)');
   assert.ok(APP_CSS.includes('.ks-starcard {\n  background: var(--ks-card-glass);'), '.ks-starcard 必须仍由令牌驱动（作用域覆写才能生效）');
 });
 
@@ -168,7 +189,7 @@ test('E172-⑤-c 财富密码输入页（/wealth）：挂载 AmbientBackdrop，�
   assert.ok(WEALTH.includes("import AmbientBackdrop from '../components/AmbientBackdrop';"), '/wealth 必须引入 AmbientBackdrop');
   assert.ok(WEALTH.includes("style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}"), '/wealth 内容层内联样式须逐字保留（E168 基线；桌面 z10 由 CSS 抬升）');
   assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-ambient-scope' : undefined}"), '/wealth 作用域类名须仅桌面挂载');
-  assert.ok(WEALTH.includes("background: isDesktopViewport ? 'rgba(18, 17, 28, 0.74)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)'"), '表单卡底色须桌面玻璃 / 移动原渐变');
+  assert.ok(WEALTH.includes("background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)'"), '表单卡底色须桌面玻璃 rgba(14,13,24,.76) / 移动原渐变');
   assert.ok(WEALTH.includes("isDesktopViewport ? 'rgba(255,255,255,0.09)' : 'rgba(212,175,55,0.25)'"), '表单卡描边须桌面白 9% / 移动香槟金');
   assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-e172-glass-card' : undefined}"), '毛玻璃类名须仅桌面挂载');
 });

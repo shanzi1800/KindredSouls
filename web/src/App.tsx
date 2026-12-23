@@ -712,7 +712,8 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
       {/* 🌌 军师令：本页去除背景视频（UI 调整期）；换财富模块同款深色星空 CSS 底（自带 #080810 深色兜底，防白屏）。
           结构逐字复刻 WealthPage：fixed 背景层与 relative 内容层为兄弟（真机已验证的渲染形态）。 */}
       <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      {/* 🌌 E172（主公军令 2026-12-23）：桌面端（≥768px）复用首页原生静音氛围背景（固定视口 z0 + 压暗蒙版 z1）。
+      {/* 🌌 E172（主公军令 2026-12-23）：桌面端（≥768px）复用首页原生静音氛围背景（固定视口 z0：流光视频 + Canvas 星辰粒子层，零模糊零降亮；
+          其上 z1 为仅覆盖居中表单区的极轻托底，左右两侧星海 0 压暗 —— E172.1）。
           移动端该组件返回 null ⇒ 上方静态星空层与下方内容层（内联样式原样、无作用域类名）与改动前逐字一致；
           桌面端表单容器的 z-index: 10 由 App.css 在 ≥768px 断点内对 .ks-ambient-scope 抬升（内联样式不动）。 */}
       <AmbientBackdrop />

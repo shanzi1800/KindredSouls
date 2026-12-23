@@ -3355,15 +3355,17 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
 .ks-e165-solar-cta:focus-visible { background: rgba(212, 175, 55, 0.12); border-color: rgba(243, 229, 171, 0.9); }
 
 /* ═══ 🌌 E172（主公军令 2026-12-23）：桌面端专属——缘分密码 / 财富密码输入页复用首页静音氛围背景 ═══
-   层序（≥768px）：.ks-ambient-bg 背景 z0（轻度柔化）→ .ks-ambient-veil 压暗蒙版 z1 → 表单主容器 z10。
+   层序（≥768px）：.ks-ambient-bg 背景 z0（流光视频 + Canvas 星辰粒子层，零模糊零降亮）→ .ks-ambient-veil 极轻中心托底 z1
+   → 表单主容器 z10。
+   🌌 E172.1（主公军令 2026-12-23）画质对齐首页：撤除 blur / 降亮 / 全屏黑幕，左右两侧星海 0 压暗。
    🔴 移动端零侵入红线：.ks-ambient-* 默认 display:none，仅 ≥768px 断点内解禁；
       JS 层另有 useIsDesktopViewport 条件渲染（移动端根本不挂载 DOM、不发媒体请求）＝ 双保险。 */
 .ks-ambient-bg,
 .ks-ambient-veil { display: none; }
 
 @media (min-width: 768px) {
-  /* 背景容器：固定视口悬浮（长表单滚动时背景静止，底部无露黑断层）；pointer-events 穿透；
-     轻度视觉柔化：压暗 + 2px 柔焦，防抢表单焦点 */
+  /* 背景容器：固定视口悬浮（长表单滚动时背景静止，底部无露黑断层）；pointer-events 穿透。
+     E172.1：严禁任何模糊与降亮 —— filter: none + opacity: 1，金丝纹理与 1–2px 细星粒 100% 锐利，与首页 1:1 */
   .ks-ambient-bg {
     display: block;
     position: fixed;
@@ -3371,11 +3373,13 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
-    -webkit-filter: brightness(0.75) blur(2px);
-    filter: brightness(0.75) blur(2px);
+    -webkit-filter: none;
+    filter: none;
+    opacity: 1;
   }
 
-  /* 降噪压暗蒙版：深色径向渐变——中心表单区约 .72 压暗，左右边缘微透光约 .45 */
+  /* 降噪压暗蒙版 → E172.1 改为「极轻中心局部托底」：仅居中表单区 rgba(8, 8, 16, 0.28)（上限 .28），
+     距中心 45% 处即衰减为 rgba(8, 8, 16, 0) 完全透明；椭圆横向半径收窄到 46% 视宽 ⇒ 左右两侧星海完全不在渐变范围内，0 压暗 */
   .ks-ambient-veil {
     display: block;
     position: fixed;
@@ -3383,28 +3387,29 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
     z-index: 1;
     pointer-events: none;
     background: radial-gradient(
-      ellipse 68% 78% at 50% 50%,
-      rgba(10, 10, 18, 0.72) 0%,
-      rgba(10, 10, 18, 0.72) 46%,
-      rgba(10, 10, 18, 0.45) 100%
+      ellipse 46% 46% at 50% 50%,
+      rgba(8, 8, 16, 0.28) 0%,
+      rgba(8, 8, 16, 0.28) 20%,
+      rgba(8, 8, 16, 0) 45%,
+      rgba(8, 8, 16, 0) 100%
     );
   }
 
   /* 暗色磨砂玻璃卡片：仅在氛围作用域内覆写流光毛玻璃令牌（.ks-starcard 等引用变量的卡片自动生效）；
-     底色 rgba(18,17,28,.74) + blur(16px) + 1px 白 9% 描边。
+     E172.1：底色 rgba(14,13,24,.76) + blur(14px) + 1px 白 9% 描边。
      表单主容器抬升至 z-index: 10：内容层内联 zIndex: 1 属 E168 防溢出基线（审计逐字锁定，不动），
      故由本断点内的作用域类以 !important 抬升 —— 类名仅在桌面端挂载，移动端零影响。 */
   .ks-ambient-scope {
     z-index: 10 !important;
-    --ks-card-glass: rgba(18, 17, 28, 0.74);
-    --ks-card-glass-blur: blur(16px);
+    --ks-card-glass: rgba(14, 13, 24, 0.76);
+    --ks-card-glass-blur: blur(14px);
     --ks-card-glass-border: 1px solid rgba(255, 255, 255, 0.09);
   }
 
   /* 财富输入页表单卡（内联样式的全内联组件）：底色与描边由 JSX 按 isDesktop 条件写入，
      此处只补毛玻璃滤镜（含 -webkit- 前缀），仅氛围作用域内生效 */
   .ks-ambient-scope .ks-e172-glass-card {
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 }
