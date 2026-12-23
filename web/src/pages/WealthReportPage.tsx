@@ -2918,9 +2918,10 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
   if (loading) {
     // 🌌 E172.2：桌面端加载过渡页透出氛围星空（去不透明底 + 作用域类抬升至 z-index 10）；移动端类名与内联样式逐字不变。
+    // 🌌 E172.3：外层容器自身再挂 .ks-foreground（显式 z-index 10），位于根层背景 z0 之上。
     return (
       <div
-        className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
+        className={isDesktopViewport ? 'ks-ambient-scope ks-foreground' : undefined}
         data-testid={isDesktopViewport ? 'e1722-wealth-loading' : undefined}
         style={{
         minHeight: '100vh',
@@ -2955,7 +2956,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     const _nextDate = _ksFormatLockDate(lockInfo.nextAvailable, currentLang);
     const _gold = '#D4AF37';
     return (
-      <div style={{
+      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
         minHeight: '100vh',
         background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
         display: 'flex',
@@ -3049,7 +3050,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
   if (error && !reportData) {
     return (
-      <div style={{
+      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
         minHeight: '100vh',
         background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
         display: 'flex',
@@ -3322,7 +3323,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     <>
       {authChecking && <LoadingOverlay message={currentLang === 'zh' ? '正在验证...' : 'Verifying...'} />}
 
-      <div style={{
+      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
       minHeight: '100vh',
       background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
       padding: '56px 16px 60px',

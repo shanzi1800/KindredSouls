@@ -711,12 +711,14 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     // 🔴 手机端双人表单防右溢加固（主公军令 2026-12-13）。本层是表单唯一滚动容器（overflowY:auto ⇒ 横轴被
     //    规范强制计算为 auto，任何超宽子内容都会让整页可横向拖动）；overflowX:'clip' 只裁横轴、不生成新滚动
     //    容器、纵轴滚动与 absolute 城市下拉纵向下探均不受影响；不支持 clip 的旧内核忽略本声明 ⇒ 行为同旧版。
-    <div data-testid="ks-romance-form-shell" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>
+    <div className={isDesktopViewport ? 'ks-foreground-fixed' : undefined} data-testid="ks-romance-form-shell" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>
       {/* 🌌 军师令：本页去除背景视频（UI 调整期）；换财富模块同款深色星空 CSS 底（自带 #080810 深色兜底，防白屏）。
           结构逐字复刻 WealthPage：fixed 背景层与 relative 内容层为兄弟（真机已验证的渲染形态）。 */}
-      <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
+      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
       {/* 🌌 E172 / E172.2：桌面端（≥768px）静音氛围背景（流光视频 + Canvas 星辰粒子层，零模糊零降亮，两侧星海 0 压暗 —— E172.1）
-          自 E172.2 起统一挂载在 App 根层（见 App 末尾 ambientActive），输入页与解码加载过渡页共用同一实例、切换零闪黑。
+          自 E172.2 起统一挂载在 App 根层（见 App 首个子节点 ambientActive），输入页与解码加载过渡页共用同一实例、切换零闪黑。
+          🌌 E172.3 层级铁律：表单壳自身桌面端显式 z-index: 10（.ks-foreground-fixed），静态星空兜底层桌面端隐藏（.ks-static-stars-hidden）——
+          仅靠内层 .ks-ambient-scope 的 z-index 无法把 fixed 壳抬到根层背景之上（P0 事故根因）。
           移动端不挂载 ⇒ 上方静态星空层与下方内容层（内联样式原样、无作用域类名）与改动前逐字一致；
           桌面端表单容器的 z-index: 10 由 App.css 在 ≥768px 断点内对 .ks-ambient-scope 抬升（内联样式不动）。 */}
       {/* 🔴 防右溢加固：内容层显式 min-w-0 / box-border（width:100% + 全局 border-box 已等价 max-w-full）—— 防长城市名把内容层撑出滚动容器右界 */}
@@ -839,7 +841,7 @@ function LoadingPage() {
   useAmbientActivation(true);
   const isDesktopViewport = useIsDesktopViewport();
   return (
-    <div className={isDesktopViewport ? 'page loading-page ks-ambient-scope' : 'page loading-page'}>
+    <div className={isDesktopViewport ? 'page loading-page ks-ambient-scope ks-foreground' : 'page loading-page'}>
       <div className="spinner" />
       <p className="loading-text">{t('result.loading')}</p>
     </div>
@@ -3328,6 +3330,9 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
 
   return (
     <div className="app">
+      {/* 🌌 E172.2 / E172.3：桌面端静音氛围背景（单实例）——置于 .app 首个子节点，fixed · z-index 0 · pointer-events none，永居底层；
+          各前景视图外层容器显式 z-index: 10（.ks-foreground / .ks-foreground-fixed + .app:has 兜底铁律，见 App.css E172.3）。 */}
+      {ambientActive && <AmbientBackdrop />}
       {/* 🛍️ V463: 爆款/法器路由预留的极简 Toast（封仓期仅兜底，无任何商城 UI） */}
       {artefactNotice && (
         <div
@@ -3385,9 +3390,6 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
         onClose={() => { setRxRemedy(null); _cleanRxParam(); }}
         onAskCompanion={_handleRxAsk}
       />
-      {/* 🌌 E172.2：桌面端静音氛围背景（单实例）。置于 .app 末尾 ⇒ DOM 序晚于各页面的静态星空兜底层，桌面端完整覆盖；
-          前景内容层均为 .ks-ambient-scope（z-index 10），位于背景 z0 / 中心托底 z1 之上。 */}
-      {ambientActive && <AmbientBackdrop />}
     </div>
   );
 }

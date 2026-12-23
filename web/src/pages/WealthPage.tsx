@@ -217,6 +217,7 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     //    375 可视宽下卡宽 420 / scrollWidth 414）。改为 w-full max-w-md mx-auto px-4 box-border 同构：
     //    width:100% 对 .app 内容盒解析，border-box 把 16px 内距算进宽度 ⇒ 任意视口左右边距恒 16px 对称。
     <div
+      className={isDesktopViewport ? 'ks-foreground' : undefined}
       data-testid="e168-wealth-form-shell"
       style={{
       width: '100%', maxWidth: '448px', minWidth: 0, margin: '0 auto', boxSizing: 'border-box',
@@ -226,8 +227,9 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
       padding: '56px 16px 60px', position: 'relative',
     }}>
       <style>{inputShakeKeyframes}</style>
-      <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      {/* 🌌 E172 / E172.2：桌面端静音氛围背景自 E172.2 起统一挂载在 App 根层（本页仅登记）；移动端不挂载 ⇒ 零背景 DOM、零媒体请求。 */}
+      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
+      {/* 🌌 E172 / E172.2：桌面端静音氛围背景自 E172.2 起统一挂载在 App 根层（本页仅登记）；移动端不挂载 ⇒ 零背景 DOM、零媒体请求。
+          🌌 E172.3 层级铁律：壳层自身桌面端显式 z-index: 10（.ks-foreground），静态星空兜底层桌面端隐藏（.ks-static-stars-hidden）。 */}
 
       <div
         className={isDesktopViewport ? 'ks-ambient-scope' : undefined}

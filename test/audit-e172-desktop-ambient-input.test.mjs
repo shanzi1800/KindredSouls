@@ -122,11 +122,11 @@ test('E172-④-b 背景容器（E172.1 画质对齐首页）：固定视口 z0 �
   }
 });
 
-test('E172-④-c 中心局部托底（E172.1）：固定全屏 z1 · 中心 ≤ rgba(8,8,16,.28) · 45% 处完全透明 · 左右两侧星海 0 压暗', () => {
+test('E172-④-c 中心局部托底（E172.1 / E172.3）：固定全屏 z0（永居底层）· 中心 ≤ rgba(8,8,16,.28) · 45% 处完全透明 · 左右两侧星海 0 压暗', () => {
   const m = /\/\* 降噪压暗蒙版[\s\S]*?\.ks-ambient-veil \{([\s\S]*?)\n  \}/.exec(e172Media);
   assert.ok(m, '缺少 .ks-ambient-veil 展示态规则');
   const body = m[1];
-  for (const decl of ['position: fixed', 'inset: 0', 'z-index: 1', 'pointer-events: none', 'radial-gradient(']) {
+  for (const decl of ['position: fixed', 'inset: 0', 'z-index: 0', 'pointer-events: none', 'radial-gradient(']) {
     assert.ok(body.includes(decl), `.ks-ambient-veil 缺少「${decl}」`);
   }
   assert.ok(body.includes('ellipse 46% 46% at 50% 50%'), '托底椭圆横向半径须收窄（46% 视宽），不得覆盖左右两侧星海');
@@ -185,7 +185,12 @@ test('E172-⑤-b 缘分密码表单页移动端逐字保留：静态星空层 + 
   assert.ok(compatBlock.includes("#080810', pointerEvents: 'none', zIndex: 0 }} />"), '移动端静态星空层保持');
   assert.ok(compatBlock.includes("padding: '24px 16px 60px'"), '内容层内距保持');
   assert.ok(compatBlock.includes("maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto'"), '内容层尺寸保持');
-  assert.ok(APP.lastIndexOf('<AmbientBackdrop') > APP.indexOf('data-testid="ks-romance-form-shell"'), '根层氛围层须晚于各页面（DOM 序即绘制序，桌面端完整覆盖页面自带静态星空层）');
+  // 🌌 E172.3 层级铁律：根层氛围背景须早于各页面（.app 首批子节点、z-index 0 永居底层）；页面自带静态星空兜底层在桌面端由 .ks-static-stars-hidden 隐藏
+  // DOM 序以 App 根组件 JSX 为准：背景须是 .app 的首批子节点，且早于任何页面组件挂载
+  const appOpen = APP.indexOf('<div className="app">');
+  const bgAt = APP.lastIndexOf('{ambientActive && <AmbientBackdrop />}');
+  assert.ok(appOpen >= 0 && bgAt > appOpen && bgAt < appOpen + 900, '根层氛围层须挂在 .app 开头（背景永居底层；E172.2 把它放到末尾曾导致输入页被星空整屏盖住的 P0 事故）');
+  assert.ok(!/<(WealthPage|InputPage|LoadingPage|ResultPage|PolicyPage|WealthReportPage)\b/.test(APP.slice(appOpen, bgAt)), '根层氛围层之前不得挂载任何页面组件');
 });
 
 test('E172-⑤-c 财富密码输入页（/wealth）：挂载 AmbientBackdrop，内容层桌面 z10 / 移动 z1，表单卡桌面毛玻璃', () => {
