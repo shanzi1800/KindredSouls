@@ -21,6 +21,7 @@ import {
   MAX_HOLD_MS,
   MAX_QUEUE_ITEMS,
   MIN_HOLD_MS,
+  ambientOnlyQueue,
   nextQueueIndex,
   pickQueueItem,
   resolveHoldMs,
@@ -245,4 +246,53 @@ test('E3 单支队列：不产生任何切换（退化为常驻循环，零轮�
   // 单支时组件 multi=false ⇒ 计时器不挂载；此处以同源判据复核该前置条件
   assert.equal(queue.length > 1, false);
   assert.equal(nextQueueIndex(0, queue.length), 0, '即便误调用也只是原地不动');
+});
+
+/* ───────── F 氛围锁定（E172 输入页静音氛围背景：ambientOnlyQueue）───────── */
+
+test('F1 默认队列锁定后仍为单支 ambient（输入页零轮播、零额外请求）', () => {
+  const q = ambientOnlyQueue(BG_VIDEOS);
+  assert.equal(q.length, 1);
+  assert.deepEqual(q, BG_VIDEOS);
+});
+
+test('F2 混排队列：15s 短剧与 30s 广告一律剔除，只留 ambient', () => {
+  const q = ambientOnlyQueue([
+    { id: 'story-15', src: '/bg_story_15s.mp4', holdMs: 15_000, type: 'story' },
+    { id: 'amb-1', src: '/cosmic_bg.mp4', holdMs: 30_000, type: 'ambient' },
+    { id: 'ad-30', src: '/bg_ad_30s.mp4', holdMs: 30_000, type: 'ad' },
+    { id: 'amb-2', src: '/bg_ambient_b.mp4', holdMs: 30_000, type: 'ambient' },
+  ]);
+  assert.deepEqual(q.map(i => i.id), ['amb-1', 'amb-2'], 'story / ad 不得混入输入页背景');
+});
+
+test('F3 队列里一个 ambient 都没有 ⇒ 回落默认氛围素材，永不空场', () => {
+  const q = ambientOnlyQueue([
+    { id: 'ad-1', src: '/bg_ad_30s.mp4', holdMs: 30_000, type: 'ad' },
+  ]);
+  assert.deepEqual(q.map(i => i.id), ['default-cosmic']);
+  assert.ok(q.every(i => i.type === 'ambient'));
+});
+
+test('F4 空队列 / 非法条目（无 src / 伪对象）不抛错，按 ambient 过滤后兜底', () => {
+  assert.deepEqual(ambientOnlyQueue([]), BG_VIDEOS);
+  const dirty = [
+    null,
+    { id: 'no-src', holdMs: 30_000, type: 'ambient' },
+    { id: 'ok', src: '/ok.mp4', holdMs: 30_000, type: 'ambient' },
+    { id: 'bad', src: 123, holdMs: 30_000, type: 'ambient' },
+  ];
+  assert.deepEqual(ambientOnlyQueue(dirty).map(i => i.id), ['ok']);
+});
+
+test('F5 不改写入参（纯函数）', () => {
+  const input = sanitizeBgQueue({
+    items: [
+      { id: 'ad', src: '/bg_ad_30s.mp4', holdMs: 30_000, type: 'ad' },
+      { id: 'amb', src: '/cosmic_bg.mp4', holdMs: 30_000, type: 'ambient' },
+    ],
+  });
+  const before = JSON.stringify(input);
+  ambientOnlyQueue(input);
+  assert.equal(JSON.stringify(input), before);
 });

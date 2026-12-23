@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BG_QUEUE_CONFIG_PATH,
   BG_VIDEOS,
+  ambientOnlyQueue,
   nextQueueIndex,
   pickQueueItem,
   resolveHoldMs,
@@ -32,7 +33,18 @@ import type { BgItem } from '../lib/bgQueue';
  *   ② 编译期：改 src/lib/bgQueue.ts 的 BG_VIDEOS
  *   ⚠️ 新增视频三件套：放入 web/public/ ＋ web/.gitignore 已配 !dist/*.mp4 豁免 ＋
  *      必须入库（git ls-files web/dist/<名>.mp4 能查到，否则生产镜像无此文件 —— E40+FIX 血训）
+ *
+ * ── 显式控制参数（🌌 E172 主公军令 2026-12-23；三项默认 false ⇒ 首页无参调用行为逐字不变）──
+ *   disableAudio       绝对静音：不挂载/不初始化任何音频逻辑，视频元素恒 muted 且 volume = 0
+ *   hideAudioControls  不渲染任何音量/静音开关（含「点击视频切换静音」），视频层 pointer-events: none
+ *   disableAdPlaylist  广告解耦：不拉取 /bg-queue.json，队列永久锁定 ambient 氛围素材（不轮播 story / ad）
  */
+
+export interface CelestialBackgroundProps {
+  disableAudio?: boolean;
+  hideAudioControls?: boolean;
+  disableAdPlaylist?: boolean;
+}
 
 const CROSSFADE_MS = 1500; // 交叉淡入淡出时长（毫秒）
 // 弱网/省流开关：true = 命中 saveData / prefers-reduced-motion 时仍照常轮播；
@@ -50,23 +62,33 @@ function envReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export default function CelestialBackground() {
+export default function CelestialBackground({
+  disableAudio = false,
+  hideAudioControls = false,
+  disableAdPlaylist = false,
+}: CelestialBackgroundProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const slotARef = useRef<HTMLVideoElement>(null);
   const slotBRef = useRef<HTMLVideoElement>(null);
   const animRef = useRef<number>(0);
   const [isMuted, setIsMuted] = useState(true);
+  // 🌌 E172：绝对静音 ⇒ 恒 true（音频状态机彻底冻结）；音频开关一律不渲染
+  const audioLocked = disableAudio;
+  const effectiveMuted = disableAudio ? true : isMuted;
+  const noAudioControls = hideAudioControls || disableAudio;
 
   // ── 插拔式队列：默认 1 支（自动退化为单支常驻循环，零额外请求）；可由 /bg-queue.json 热插拔 ──
-  const [queue, setQueue] = useState<BgItem[]>(() =>
-    shouldDegradeToSingle(BG_VIDEOS, {
+  //    🌌 E172：disableAdPlaylist ⇒ 基座先经 ambientOnlyQueue 锁定氛围素材（剔除 story / ad）
+  const [queue, setQueue] = useState<BgItem[]>(() => {
+    const baseQueue = disableAdPlaylist ? ambientOnlyQueue(BG_VIDEOS) : BG_VIDEOS;
+    return shouldDegradeToSingle(baseQueue, {
       saveData: envSaveData(),
       reducedMotion: envReducedMotion(),
       allowOnSlow: ALLOW_ROTATION_ON_SLOW_NETWORK,
     })
-      ? BG_VIDEOS.slice(0, 1)
-      : BG_VIDEOS,
-  );
+      ? baseQueue.slice(0, 1)
+      : baseQueue;
+  });
   // 双槽轮播：a / b 各承载一支视频，交叉淡入实现无缝切换（单支时仅渲染 a）
   const [idxA, setIdxA] = useState(0);
   const [idxB, setIdxB] = useState(0);
@@ -82,12 +104,16 @@ export default function CelestialBackground() {
   const layerReady = visible === 'a' ? readyA : readyB;
 
   useEffect(() => {
-    if (slotARef.current) slotARef.current.volume = 1.0;
-    if (slotBRef.current) slotBRef.current.volume = 1.0;
-  }, [isMuted]);
+    // 🌌 E172：绝对静音 ⇒ 双槽音量强制归零，绝不随状态回弹
+    const vol = audioLocked ? 0 : 1.0;
+    if (slotARef.current) slotARef.current.volume = vol;
+    if (slotBRef.current) slotBRef.current.volume = vol;
+  }, [isMuted, audioLocked]);
 
   // ── 运行期热插拔：拉取 /bg-queue.json 覆盖队列；失败/为空/非法一律静默回退默认，绝不阻断首屏 ──
+  //    🌌 E172：disableAdPlaylist ⇒ 不发起任何配置请求（广告位与本页永久解耦，零 bg-queue 请求）
   useEffect(() => {
+    if (disableAdPlaylist) return;
     let alive = true;
     fetch(BG_QUEUE_CONFIG_PATH, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -112,7 +138,7 @@ export default function CelestialBackground() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [disableAdPlaylist]);
 
   // 队列热插拔后归位：A 槽自 0 起展示，B 槽预载下一支
   useEffect(() => {
@@ -583,7 +609,9 @@ export default function CelestialBackground() {
   }, []);
 
   // 首次用户交互取消静音（浏览器政策要求）
+  // 🌌 E172：disableAudio ⇒ 不注册任何解除静音监听（绝对静音，禁止初始化 BGM / 音频播放）
   useEffect(() => {
+    if (audioLocked) return;
     const unmute = () => {
       setIsMuted(false);
       document.removeEventListener('click', unmute);
@@ -595,7 +623,7 @@ export default function CelestialBackground() {
       document.removeEventListener('click', unmute);
       document.removeEventListener('touchstart', unmute);
     };
-  }, []);
+  }, [audioLocked]);
 
   return (
     <>
@@ -616,9 +644,9 @@ export default function CelestialBackground() {
         autoPlay
         loop
         playsInline
-        muted={isMuted}
+        muted={effectiveMuted}
         preload="auto"
-        onClick={() => setIsMuted(m => !m)}
+        onClick={noAudioControls ? undefined : () => setIsMuted(m => !m)}
         onCanPlay={() => setReadyA(true)}
         style={{
           position: 'fixed',
@@ -629,7 +657,7 @@ export default function CelestialBackground() {
           zIndex: 0,
           opacity: visible === 'a' && readyA ? 1 : 0,
           transition: `opacity ${CROSSFADE_MS}ms ease-in-out`,
-          pointerEvents: visible === 'a' ? 'auto' : 'none',
+          pointerEvents: noAudioControls ? 'none' : visible === 'a' ? 'auto' : 'none',
         }}
       />
       {/* 底层：视频背景 B 槽 — 仅多支队列时渲染，预载下一支以实现交叉淡入 */}
@@ -640,9 +668,9 @@ export default function CelestialBackground() {
           src={itemB.src}
           loop
           playsInline
-          muted={isMuted}
+          muted={effectiveMuted}
           preload="auto"
-          onClick={() => setIsMuted(m => !m)}
+          onClick={noAudioControls ? undefined : () => setIsMuted(m => !m)}
           onCanPlay={() => setReadyB(true)}
           style={{
             position: 'fixed',
@@ -653,7 +681,7 @@ export default function CelestialBackground() {
             zIndex: 0,
             opacity: visible === 'b' && readyB ? 1 : 0,
             transition: `opacity ${CROSSFADE_MS}ms ease-in-out`,
-            pointerEvents: visible === 'b' ? 'auto' : 'none',
+            pointerEvents: noAudioControls ? 'none' : visible === 'b' ? 'auto' : 'none',
           }}
         />
       )}

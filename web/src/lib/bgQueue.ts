@@ -83,6 +83,19 @@ export function shouldDegradeToSingle(
   return Boolean(opts.saveData || opts.reducedMotion);
 }
 
+/**
+ * 🌌 E172（主公军令 2026-12-23）：氛围锁定 —— 只保留 ambient（静奢/星空氛围）条目，
+ * 剔除 story（15s 短剧）与 ad（30s 商业广告）。供输入页静音氛围背景使用：
+ * 永久锁定原生氛围素材，严禁继承或轮播首页未来接入的商业品牌视频广告。
+ * 过滤后为空（队列里一个 ambient 都没有）⇒ 回落默认队列中的 ambient 条目，永不空场。
+ */
+export function ambientOnlyQueue(queue: BgItem[]): BgItem[] {
+  const source = queue.length > 0 ? queue : BG_VIDEOS;
+  const ambient = source.filter((item) => item && item.type === 'ambient' && isUsableSrc(item.src));
+  if (ambient.length > 0) return ambient;
+  return BG_VIDEOS.filter((item) => item.type === 'ambient');
+}
+
 function isUsableSrc(src: unknown): src is string {
   if (typeof src !== 'string') return false;
   const s = src.trim();

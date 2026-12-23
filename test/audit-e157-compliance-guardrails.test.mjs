@@ -289,7 +289,8 @@ test('E157-6 零越界：$4.99 统一定价与手动点击生成不变；零独�
   // 🔴 后继化（E165 入编，主公军令 2026-12-08）：E165 已立项执行，下一役封存窗顺延 e166/E166
   // 🔴 后继化（E166.2 入编，主公军令 2026-12-10）：灵宠大脑搬家抽离落盘 server.js，下一役封存窗顺延 e168/E168（🔴 后继化 E167 入编）
   // 🔴 后继化（E170 入编，主公军令 2026-12-15）：灵宠对话升级 Gemini 4 Hydrogen，下一役封存窗顺延 e171/E171
-  for (const bad of ["'/resonance'", '/invite/', 'e172', 'E172']) { // 🔴 后继化 E171（入编 2026-12-15）：下一役封存窗顺延 e172
+  // 🔴 后继化 E172 入编（主公军令 2026-12-23）：桌面端输入页复用首页静音氛围背景，下一役封存窗顺延 e173/E173
+  for (const bad of ["'/resonance'", '/invite/', 'e173', 'E173']) {
     assert.equal(APP.includes(bad), false, `App.tsx 不得出现：${bad}`);
     assert.equal(SERVER.includes(bad), false, `server.js 不得出现：${bad}`);
   }

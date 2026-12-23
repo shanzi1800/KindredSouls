@@ -9,6 +9,9 @@ import type { CityRecord } from '../hooks/useCitySearch';
 //    财富模块同款接线（单人星盘表单；关闭后个人生日数据 100% 留存、零串流姻缘流程）。
 import LegalTermsModal from '../components/legal/LegalTermsModal';
 import BirthPrivacyNote from '../components/BirthPrivacyNote';
+// 🌌 E172（主公军令 2026-12-23）：桌面端专属静音氛围背景（移动端不挂载；见 AmbientBackdrop）
+import AmbientBackdrop from '../components/AmbientBackdrop';
+import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
 
 interface WealthPageProps {
   onNavigate: (path: string) => void;
@@ -137,6 +140,9 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
   // ⚖️ E127：法律条款原位弹窗状态（替代旧 `window.location.href` 整页跳转——
   //    旧病灶：清空个人生日数据＋跨模块串流风险）。
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
+  // 🌌 E172（主公军令 2026-12-23）：桌面端判据（≥768px）——驱动静音氛围背景与暗色毛玻璃卡片；
+  //    移动端恒 false ⇒ AmbientBackdrop 不挂载、卡片样式与内容层层级与改动前逐字一致（零侵入红线）。
+  const isDesktopViewport = useIsDesktopViewport();
   const openLegal = (doc: 'terms' | 'privacy') => (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     setLegalModal(doc);
@@ -219,8 +225,14 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     }}>
       <style>{inputShakeKeyframes}</style>
       <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
+      {/* 🌌 E172（主公军令 2026-12-23）：桌面端（≥768px）复用首页原生静音氛围背景（固定视口 z0 + 压暗蒙版 z1）。
+          移动端该组件返回 null ⇒ 零背景 DOM、零媒体请求。 */}
+      <AmbientBackdrop />
 
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}>
+      <div
+        className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
+        data-testid={isDesktopViewport ? 'e172-wealth-form-content' : undefined}
+        style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}>
 
         <button onClick={() => onNavigate('/?showMode=true')} style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 12px', color: '#8B8778', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
           ← {t('input.back') || (lang === 'zh' ? '返回' : 'Back')}
@@ -233,9 +245,11 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
           {t('wealthInput.subtitle')}
         </p>
 
-        <div key={`form-shake-${shakeSeed}`} style={{
-          background: 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
-          border: `1px solid ${dateError ? 'rgba(224,92,92,0.4)' : 'rgba(212,175,55,0.25)'}`,
+        <div key={`form-shake-${shakeSeed}`} className={isDesktopViewport ? 'ks-e172-glass-card' : undefined} data-testid={isDesktopViewport ? 'e172-wealth-glass-card' : undefined} style={{
+          // 🌌 E172：桌面端暗色磨砂玻璃（rgba(18,17,28,.74) + 1px 白 9% 描边；毛玻璃滤镜见 App.css .ks-e172-glass-card）；
+          //    移动端沿用原深空渐变 + 香槟金描边（逐字不变）；日期报错态保留红描边提示
+          background: isDesktopViewport ? 'rgba(18, 17, 28, 0.74)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
+          border: `1px solid ${dateError ? 'rgba(224,92,92,0.4)' : (isDesktopViewport ? 'rgba(255,255,255,0.09)' : 'rgba(212,175,55,0.25)')}`,
           borderRadius: '16px',
           padding: '24px 20px',
           marginBottom: '16px',
