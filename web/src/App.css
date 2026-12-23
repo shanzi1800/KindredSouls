@@ -3011,15 +3011,94 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
 .ks-e165-solar-cta:hover,
 .ks-e165-solar-cta:focus-visible { background: rgba(212, 175, 55, 0.12); border-color: rgba(243, 229, 171, 0.9); }
 
-/* ═══ 🌌 E172（主公军令 2026-12-23）：桌面端专属——缘分密码 / 财富密码输入页复用首页静音氛围背景 ═══
-   层序（≥768px）：.ks-ambient-bg 背景 z0（流光视频 + Canvas 星辰粒子层，零模糊零降亮）→ .ks-ambient-veil 极轻中心托底 z0（DOM 序在背景之后）
-   → 前景视图外层容器 z10（🌌 E172.3 层级铁律，见文件末尾）。
-   🌌 E172.1（主公军令 2026-12-23）画质对齐首页：撤除 blur / 降亮 / 全屏黑幕，左右两侧星海 0 压暗。
-   🔴 移动端零侵入红线：.ks-ambient-* 默认 display:none，仅 ≥768px 断点内解禁；
-      JS 层另有 useIsDesktopViewport 条件渲染（移动端根本不挂载 DOM、不发媒体请求）＝ 双保险。 */
-.ks-ambient-bg,
-.ks-ambient-veil { display: none; }
+/* ═══ 🌌 E172.5（主公军令 2026-12-23）：全端统一——移动端（< 768px）同步「输入页 → 加载页 → 报告页」清晰静音星空 ═══
+   解除 E172–E172.4 的视口门控：根层背景 / 托底 / 前景起层 / 静态星空隐藏 / 玻璃令牌全部下沉为「无媒体查询的基础层」（全端生效），
+   基础层取值即移动端档；≥ 768px 的桌面端档由下方 E172 / E172.3 / E172.4 媒体查询块逐条覆写（源码序在后 ⇒ 桌面端原值零回归）。
+   移动端档：中心轻托底 ≤ rgba(8,8,16,.22)（顶部 / 底部 / 卡片边缘星辰清晰）；输入表单卡 .72；报告正文与财富四张结论卡 .78；均 blur(12px)（含 -webkit-）。
+   🍎 iOS Safari 护栏：背景与托底 fixed · inset 0 · width/height 100% · min-height 100dvh（地址栏伸缩不露黑边）· z-index 0 · pointer-events none。
+   🔇 <video> 恒 muted + volume 0 + playsInline + controls=false + 禁画中画（见 CelestialBackground）；自动播放受限时 Canvas 星辰层照常运行。 */
+.ks-ambient-bg {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-filter: none;
+  filter: none;
+  opacity: 1;
+}
 
+.ks-ambient-veil {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 46% 46% at 50% 50%,
+    rgba(8, 8, 16, 0.22) 0%,
+    rgba(8, 8, 16, 0.22) 20%,
+    rgba(8, 8, 16, 0) 45%,
+    rgba(8, 8, 16, 0) 100%
+  );
+}
+
+.ks-foreground { position: relative; z-index: 10; }
+.ks-foreground-fixed { z-index: 10; }
+.ks-static-stars-hidden { display: none; }
+.app:has(> .ks-ambient-bg) > *:not(.ks-ambient-bg):not(.ks-ambient-veil) { z-index: 10; }
+
+/* 暗色磨砂玻璃令牌（移动端档）：作用域类全端挂载，表单主容器抬升至 z-index: 10 */
+.ks-ambient-scope {
+  z-index: 10 !important;
+  --ks-card-glass: rgba(14, 13, 24, 0.72);
+  --ks-card-glass-blur: blur(12px);
+  --ks-card-glass-border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.ks-ambient-scope .ks-e172-glass-card {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* /wealth 输入页壳层：移动端撤除全屏不透明底（透出根层星空）；壳层内联底色属 E168 防溢出基线（审计逐字锁定，不动），
+   故在 < 768px 断点内以作用域选择器覆写；桌面端保持 E172 原居中深色长列（零回归） */
+@media (max-width: 767.98px) {
+  .app > .ks-foreground[data-testid="e168-wealth-form-shell"] { background: transparent !important; }
+}
+
+/* 报告正文长卷 / 财富四张结论卡（移动端档） */
+.page.result-page { z-index: 10; }
+.ks-report-glass,
+.page.result-page {
+  background: rgba(14, 13, 24, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 22px;
+  padding: 18px 16px;
+  margin: 16px auto;
+}
+.page.result-page .dim-section,
+.page.result-page .engine-card,
+.page.result-page .ks-detail-toggle { background: rgba(14, 13, 24, 0.78); }
+.ks-report-card {
+  background: rgba(14, 13, 24, 0.78) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* ═══ 🌌 E172（主公军令 2026-12-23）：缘分密码 / 财富密码输入页复用首页静音氛围背景 —— 桌面端档（≥ 768px） ═══
+   层序（≥768px）：.ks-ambient-bg 背景 z0（流光视频 + Canvas 星辰粒子层，零模糊零降亮）→ .ks-ambient-veil 极轻中心托底 z0（DOM 序在背景之后）
+   → 前景视图外层容器 z10（🌌 E172.3 层级铁律，见下方）。
+   🌌 E172.1（主公军令 2026-12-23）画质对齐首页：撤除 blur / 降亮 / 全屏黑幕，左右两侧星海 0 压暗。
+   🌌 E172.5：本块自全端基础层（上方 E172.5 块）继承，仅覆写桌面端取值；移动端档取值见基础层。 */
 @media (min-width: 768px) {
   /* 背景容器：固定视口悬浮（长表单滚动时背景静止，底部无露黑断层）；pointer-events 穿透。
      E172.1：严禁任何模糊与降亮 —— filter: none + opacity: 1，金丝纹理与 1–2px 细星粒 100% 锐利，与首页 1:1 */
@@ -3078,7 +3157,7 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
    铁律：① 背景 .ks-ambient-bg / 托底 .ks-ambient-veil 为 .app 首批子节点，fixed · inset 0 · z-index 0 · pointer-events none；
         ② 每个前景视图的**外层容器自身**显式 z-index: 10（.ks-foreground 流内/相对定位容器；.ks-foreground-fixed 固定定位容器只给层级不改定位）；
         ③ 兜底：背景挂载期间，.app 的每个直接子节点（各页面外层容器）一律显式 z-index: 10。
-   🔴 移动端零侵入红线：全部规则仅活在 ≥768px 断点内，且前景类名仅在桌面端挂载。 */
+   🌌 E172.5：前景起层 / 静态星空隐藏 / .app:has 兜底已下沉为全端基础层（见上方 E172.5 块），本块在桌面端档重复声明同值（零回归）。 */
 @media (min-width: 768px) {
   .ks-foreground { position: relative; z-index: 10; }
   .ks-foreground-fixed { z-index: 10; }
@@ -3093,7 +3172,7 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
    两页报告页（缘分 /result、财富 /wealth/report）桌面端登记根层星空后，外层全屏不透明底与静态兜底星空层撤除（透出左右星海）；
    正文长卷统一落在「暗色磨砂玻璃面板」上：rgba(14,13,24,.82) + blur(14px) + 白 9% 描边 ⇒ 长文对比度 ≥ 4.5，滚动到底无露黑断层。
    层级沿 E172.3 铁律：背景 / 托底 z0 永居底层，报告页外层容器 z10（.page.result-page 在此显式起层；财富报告根容器挂 .ks-foreground）。
-   🔴 移动端零侵入红线：全部规则仅活在 ≥768px 断点内；类名仅在桌面端挂载，移动端 DOM / 配色 / 间距逐字不变。 */
+   🌌 E172.5：全端基础层取移动端档（.78 / blur 12px，见上方 E172.5 块）；本块仅覆写桌面端取值（.82 / blur 14px），类名全端挂载。 */
 @media (min-width: 768px) {
   .page.result-page { z-index: 10; }
 

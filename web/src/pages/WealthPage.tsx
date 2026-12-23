@@ -217,7 +217,7 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     //    375 可视宽下卡宽 420 / scrollWidth 414）。改为 w-full max-w-md mx-auto px-4 box-border 同构：
     //    width:100% 对 .app 内容盒解析，border-box 把 16px 内距算进宽度 ⇒ 任意视口左右边距恒 16px 对称。
     <div
-      className={isDesktopViewport ? 'ks-foreground' : undefined}
+      className="ks-foreground"
       data-testid="e168-wealth-form-shell"
       style={{
       width: '100%', maxWidth: '448px', minWidth: 0, margin: '0 auto', boxSizing: 'border-box',
@@ -227,13 +227,14 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
       padding: '56px 16px 60px', position: 'relative',
     }}>
       <style>{inputShakeKeyframes}</style>
-      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      {/* 🌌 E172 / E172.2：桌面端静音氛围背景自 E172.2 起统一挂载在 App 根层（本页仅登记）；移动端不挂载 ⇒ 零背景 DOM、零媒体请求。
-          🌌 E172.3 层级铁律：壳层自身桌面端显式 z-index: 10（.ks-foreground），静态星空兜底层桌面端隐藏（.ks-static-stars-hidden）。 */}
+      <div className="ks-static-stars-hidden" style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
+      {/* 🌌 E172 / E172.2：静音氛围背景自 E172.2 起统一挂载在 App 根层（本页仅登记）。
+          🌌 E172.3 层级铁律：壳层自身显式 z-index: 10（.ks-foreground），静态星空兜底层隐藏（.ks-static-stars-hidden）。
+          🌌 E172.5：解除视口门控 —— 移动端同样登记并挂前景 / 作用域类，全端共用根层同一实例。 */}
 
       <div
-        className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
-        data-testid={isDesktopViewport ? 'e172-wealth-form-content' : undefined}
+        className="ks-ambient-scope"
+        data-testid="e172-wealth-form-content"
         style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}>
 
         <button onClick={() => onNavigate('/?showMode=true')} style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 12px', color: '#8B8778', fontSize: '12px', cursor: 'pointer', marginBottom: '16px' }}>
@@ -247,11 +248,11 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
           {t('wealthInput.subtitle')}
         </p>
 
-        <div key={`form-shake-${shakeSeed}`} className={isDesktopViewport ? 'ks-e172-glass-card' : undefined} data-testid={isDesktopViewport ? 'e172-wealth-glass-card' : undefined} style={{
-          // 🌌 E172 / E172.1：桌面端暗色磨砂玻璃（rgba(14,13,24,.76) + 1px 白 9% 描边；毛玻璃滤镜 blur(14px) 见 App.css .ks-e172-glass-card）；
-          //    移动端沿用原深空渐变 + 香槟金描边（逐字不变）；日期报错态保留红描边提示
-          background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
-          border: `1px solid ${dateError ? 'rgba(224,92,92,0.4)' : (isDesktopViewport ? 'rgba(255,255,255,0.09)' : 'rgba(212,175,55,0.25)')}`,
+        <div key={`form-shake-${shakeSeed}`} className="ks-e172-glass-card" data-testid="e172-wealth-glass-card" style={{
+          // 🌌 E172 / E172.1：桌面端暗色磨砂玻璃 rgba(14,13,24,.76) + 1px 白 9% 描边（blur 14px）；
+          // 🌌 E172.5：移动端同款暗色磨砂玻璃 rgba(14,13,24,.72) + 白 9% 描边（blur 12px，见 App.css）；日期报错态保留红描边提示
+          background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'rgba(14, 13, 24, 0.72)',
+          border: `1px solid ${dateError ? 'rgba(224,92,92,0.4)' : 'rgba(255,255,255,0.09)'}`,
           borderRadius: '16px',
           padding: '24px 20px',
           marginBottom: '16px',

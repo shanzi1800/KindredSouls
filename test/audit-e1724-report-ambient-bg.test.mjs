@@ -3,11 +3,11 @@
  * 🌌 E172.4（主公军令 2026-12-23）：桌面端专属——缘分密码 & 财富密码「报告页」同步清晰静音星空
  *   定向审计闸门（纯静态源码断言 + 登记处纯逻辑单测；零 DOM / 零网络 / 零 LLM / 零支付）
  *   ① 两页报告页桌面端登记根层星空（输入页 → 加载页 → 报告页同一实例）；首页落地页不登记（绝不并存两支视频）
- *   ② 报告页外层撤除全屏不透明底 + 静态兜底星空层（桌面端）；移动端原样
+ *   ② 报告页外层撤除全屏不透明底 + 静态兜底星空层（🌌 E172.5：全端）
  *   ③ 正文长卷暗色磨砂玻璃面板（rgba(14,13,24,.82) + blur(14px) + 白 9% 描边），仅 ≥768px
  *   ④ 层级沿 E172.3 铁律：背景 / 托底 z0 永居底层，报告页外层容器显式 z10
  *   ⑤ 静音三参锁定不变（disableAudio / hideAudioControls / disableAdPlaylist）
- *   ⑥ 移动端零挂载：类名仅桌面挂载、CSS 仅活在断点内
+ *   ⑥ 全端挂载（🌌 E172.5 反转旧「移动端零挂载」）：基础层取移动端档（.78 / blur 12px），桌面端档在断点内覆写
  *   ⑦ 链位自保：接入 test:fast 与 test:astro 末段（链段数 134 不新增）
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -66,11 +66,12 @@ test('E172.4-①-c 回首页防双视频护栏：首页落地页不登记；全�
 
 /* ═══════════ ② 外层不透明底 / 静态兜底星空层 ═══════════ */
 
-test('E172.4-② 财富报告页主容器：桌面端 transparent + 静态兜底星空层桌面隐藏；移动端原渐变与结构逐字保留', () => {
-  assert.ok(WEALTH_REPORT.includes("background: isDesktopViewport ? 'transparent' : 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)'"), '财富报告页主容器桌面端须透明（撤除全屏不透明纯黑底）');
-  assert.ok(WEALTH_REPORT.includes("<div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{\n        position: 'fixed',\n        inset: 0,"), '财富报告页静态兜底星空层须在桌面端隐藏');
-  assert.ok(WEALTH_REPORT.includes("className={isDesktopViewport ? 'ks-foreground' : undefined} style={{\n      minHeight: '100vh',"), '财富报告页根容器须保持 E172.3 前景层级类');
-  assert.ok(WEALTH_REPORT.includes("<div className={isDesktopViewport ? 'ks-report-glass' : undefined} style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto' }}>"), '财富报告正文长卷列须在桌面端挂毛玻璃面板类');
+test('E172.4-② 财富报告页主容器：全端 transparent + 静态兜底星空层全端隐藏（🌌 E172.5）', () => {
+  assert.ok(WEALTH_REPORT.includes("background: 'transparent',"), '财富报告页主容器须透明（撤除全屏不透明纯黑底）');
+  assert.ok(!WEALTH_REPORT.includes("'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',\n      padding: '56px 16px 60px'"), '主报告页不得残留全屏不透明底');
+  assert.ok(WEALTH_REPORT.includes('<div className="ks-static-stars-hidden" style={{\n        position: \'fixed\',\n        inset: 0,'), '财富报告页静态兜底星空层须全端隐藏');
+  assert.ok(/className="ks-foreground" style=\{\{\s*\n\s*minHeight: '100vh',\s*\n\s*(\/\/[^\n]*\n\s*)?background: 'transparent',\s*\n\s*padding: '56px 16px 60px',/.test(WEALTH_REPORT), '财富报告页根容器须保持 E172.3 前景层级类');
+  assert.ok(WEALTH_REPORT.includes('<div className="ks-report-glass" style={{ position: \'relative\', zIndex: 1, width: \'100%\', maxWidth: \'420px\', margin: \'0 auto\' }}>'), '财富报告正文长卷列须全端挂毛玻璃面板类');
 });
 
 /* ═══════════ ③ 正文长卷毛玻璃 ═══════════ */
@@ -83,7 +84,7 @@ test('E172.4-③-a 玻璃面板：rgba(14,13,24,.82) + blur(14px)（含 -webkit-
     assert.ok(m[1].includes(decl), `玻璃面板缺少「${decl}」`);
   }
   assert.ok(/\.ks-report-card \{[\s\S]*?background: rgba\(14, 13, 24, 0\.82\) !important;[\s\S]*?backdrop-filter: blur\(14px\);/.test(e1724Media), '财富四张结论卡须覆写为磨砂玻璃');
-  assert.ok(DATA_GRID.includes("className={isDesktopViewport ? 'ks-report-card' : undefined}"), 'WealthDataGrid 结论卡须仅在桌面端挂玻璃类');
+  assert.ok(DATA_GRID.includes('className="ks-report-card"'), 'WealthDataGrid 结论卡须全端挂玻璃类');
   for (const sel of ['.page.result-page .dim-section', '.page.result-page .engine-card', '.page.result-page .ks-detail-toggle']) {
     assert.ok(e1724Media.includes(sel), `缺少模块卡遮盖度提升规则「${sel}」`);
   }
@@ -117,12 +118,20 @@ test('E172.4-⑤ 背景画质与静音锁定不变：三参全开、无模糊无
 
 /* ═══════════ ⑥ 移动端零挂载 ═══════════ */
 
-test('E172.4-⑥ 移动端零侵入：E172.4 规则仅活在 ≥768px 断点内；类名仅桌面挂载', () => {
-  assert.ok(e1724MediaAt >= 0, 'E172.4 样式块必须包在 ≥768px 媒体查询内');
-  assert.ok(!/\{[^}]*\}/.test(e1724PreMedia), 'E172.4 不得在媒体查询之外写任何展示态规则');
-  assert.equal(count(WEALTH_REPORT, "'ks-report-glass' : undefined"), 1);
-  assert.equal(count(DATA_GRID, "'ks-report-card' : undefined"), 1);
-  assert.ok(/const isDesktop = useIsDesktopViewport\(\);\s*\n\s*if \(!isDesktop\) return null;/.test(BACKDROP), 'AmbientBackdrop 在移动端必须返回 null');
+test('E172.4-⑥ 全端挂载（🌌 E172.5 反转旧「移动端零侵入」）：基础层取移动端档 .78 / blur(12px)，桌面端档 .82 / blur(14px) 在断点内覆写', () => {
+  assert.ok(e1724MediaAt >= 0, 'E172.4 桌面端档须包在 ≥768px 媒体查询内');
+  assert.equal(count(WEALTH_REPORT, 'className="ks-report-glass"'), 1);
+  assert.equal(count(DATA_GRID, 'className="ks-report-card"'), 1);
+  assert.ok(!/return null;/.test(BACKDROP), 'AmbientBackdrop 不得在移动端返回 null');
+  const baseAt = APP_CSS.indexOf('E172.5（主公军令 2026-12-23）：全端统一');
+  const base = baseAt >= 0 ? APP_CSS.slice(baseAt, APP_CSS.indexOf('E172（主公军令 2026-12-23）：缘分密码')) : '';
+  const mb = /\.ks-report-glass,\s*\n\s*\.page\.result-page \{([\s\S]*?)\n\}/.exec(base);
+  assert.ok(mb, '基础层缺少玻璃面板规则（移动端档）');
+  for (const decl of ['background: rgba(14, 13, 24, 0.78)', '-webkit-backdrop-filter: blur(12px)', 'backdrop-filter: blur(12px)', 'border: 1px solid rgba(255, 255, 255, 0.09)']) {
+    assert.ok(mb[1].includes(decl), `移动端档玻璃面板缺少「${decl}」`);
+  }
+  assert.ok(/\.ks-report-card \{[\s\S]*?background: rgba\(14, 13, 24, 0\.78\) !important;[\s\S]*?-webkit-backdrop-filter: blur\(12px\);/.test(base), '财富四张结论卡移动端档须为 .78 + blur(12px)');
+  assert.ok(base.includes('.page.result-page { z-index: 10; }'), '缘分报告页外层容器全端显式 z-index 10');
 });
 
 /* ═══════════ ⑦ 链位自保 ═══════════ */

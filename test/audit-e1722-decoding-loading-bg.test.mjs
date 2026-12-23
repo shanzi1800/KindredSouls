@@ -6,7 +6,7 @@
  *   ① 背景单实例提升到 App 根层：输入页与加载过渡页「登记」而非各自挂载（切换零闪黑、星辰不重置）
  *   ② 双模块加载过渡态覆盖：缘分 LoadingPage / 财富 /wealth/report 加载态
  *   ③ 严格三参静音 / 禁广告；无模糊、无降亮、两侧星海 0 压暗
- *   ④ 移动端零挂载（< 768px）：背景组件返回 null；加载过渡页类名与内联样式逐字保留
+ *   ④ 全端挂载（🌌 E172.5 反转旧「移动端零挂载」）：背景组件无视口门控；加载过渡页全端透出星空并挂前景类
  *   ⑤ 报告落地后保持同实例星空（🌌 E172.4 改写：两页报告页全程登记），离开报告页干净卸载、首页不残留双视频
  *   ⑥ 登记处纯逻辑：引用计数 + 归零延迟一拍（同帧先注销后登记不触发卸载）
  *   ⑦ 链位自保：接入 test:fast 与 test:astro 末段（链段数 134 不新增）
@@ -64,12 +64,12 @@ test('E172.2-①-b 缘分密码：输入态与加载态先后登记 ⇒ 切换�
 
 /* ═══════════ ② 财富模块加载过渡态 ═══════════ */
 
-test('E172.2-② 财富：/wealth 输入页登记；/wealth/report 全程登记（🌌 E172.4：加载态 + 报告阅读态）；加载容器桌面透出星空并抬升至前景', () => {
+test('E172.2-② 财富：/wealth 输入页登记；/wealth/report 全程登记（🌌 E172.4：加载态 + 报告阅读态）；加载容器全端透出星空并抬升至前景', () => {
   assert.ok(WEALTH.includes('useAmbientActivation(true);'), '/wealth 输入页必须登记');
   assert.ok(WEALTH_REPORT.includes('useAmbientActivation(true);'), '/wealth/report 必须全程登记（E172.4：由加载态扩展至报告阅读态，同一实例零闪黑）');
-  const m = /if \(loading\) \{[\s\S]*?background: isDesktopViewport \? 'transparent' : 'linear-gradient\(180deg, #080810 0%, #0D0D1A 100%\)',/.exec(WEALTH_REPORT);
-  assert.ok(m, '加载容器须在桌面端去掉不透明深色底，移动端保留原渐变');
-  assert.ok(/if \(loading\) \{[\s\S]{0,500}className=\{isDesktopViewport \? 'ks-ambient-scope ks-foreground' : undefined\}/.test(WEALTH_REPORT), '加载容器须在桌面端挂作用域类 + 前景类（z-index 10，位于背景与托底之上）');
+  const m = /if \(loading\) \{[\s\S]*?background: 'transparent',/.exec(WEALTH_REPORT);
+  assert.ok(m, '加载容器须去掉不透明深色底（E172.5：全端透出星空）');
+  assert.ok(/if \(loading\) \{[\s\S]{0,500}className="ks-ambient-scope ks-foreground"\s*\n\s*data-testid="e1722-wealth-loading"/.test(WEALTH_REPORT), '加载容器须全端挂作用域类 + 前景类（z-index 10，位于背景与托底之上）');
 });
 
 /* ═══════════ ③ 静音 / 禁广告 / 清晰星海 ═══════════ */
@@ -87,12 +87,12 @@ test('E172.2-③ 加载过渡页沿用同一背景组件：三参全开、无模
 
 /* ═══════════ ④ 移动端零挂载 ═══════════ */
 
-test('E172.2-④ 移动端零改动：背景组件返回 null；两个加载过渡页的类名与内联样式移动端逐字保留（含 E172.4 报告页零挂载，见 audit-e1724）', () => {
-  assert.ok(/const isDesktop = useIsDesktopViewport\(\);\s*\n\s*if \(!isDesktop\) return null;/.test(BACKDROP), 'AmbientBackdrop 在移动端必须返回 null');
-  assert.ok(APP.includes("className={isDesktopViewport ? 'page loading-page ks-ambient-scope ks-foreground' : 'page loading-page'}"), '缘分加载页移动端类名须逐字为 page loading-page');
+test('E172.2-④ 全端挂载（🌌 E172.5 反转旧「移动端零改动」）：背景组件无视口门控；两个加载过渡页全端挂前景 / 作用域类并透出星空', () => {
+  assert.ok(!/return null;/.test(BACKDROP) && !BACKDROP.includes('useIsDesktopViewport'), 'AmbientBackdrop 不得在移动端返回 null（全端共用根层单实例）');
+  assert.ok(APP.includes('className="page loading-page ks-ambient-scope ks-foreground"'), '缘分加载页须全端挂作用域类 + 前景类');
   assert.ok(APP.includes('className="spinner"') && APP.includes('className="loading-text"'), '缘分加载页结构保持');
-  assert.ok(WEALTH_REPORT.includes("'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)'"), '财富加载页移动端原渐变底须保留');
-  assert.ok(WEALTH_REPORT.includes("className={isDesktopViewport ? 'ks-ambient-scope ks-foreground' : undefined}\n        data-testid={isDesktopViewport ? 'e1722-wealth-loading' : undefined}"), '财富加载页作用域类与测试锚点须仅桌面挂载');
+  assert.ok(/if \(loading\) \{[\s\S]{0,400}background: 'transparent',/.test(WEALTH_REPORT), '财富加载页须全端透明透出星空（不得残留不透明渐变底）');
+  assert.ok(WEALTH_REPORT.includes('data-testid="e1722-wealth-loading"'), '财富加载页测试锚点须全端挂载');
 });
 
 /* ═══════════ ⑤ 报告落地后隔离卸载 ═══════════ */
@@ -143,7 +143,10 @@ const e1723Start = APP_CSS.indexOf(E1723_MARK);
 const e1723Block = e1723Start >= 0 ? APP_CSS.slice(e1723Start) : '';
 const e1723Media = e1723Block.slice(e1723Block.indexOf('@media (min-width: 768px) {'));
 
-test('E172.3-⑧-a 根层背景永居底层：.ks-ambient-bg / .ks-ambient-veil 均 fixed · inset 0 · z-index 0 · pointer-events none（仅 ≥768px）', () => {
+test('E172.3-⑧-a 根层背景永居底层：.ks-ambient-bg / .ks-ambient-veil 均 fixed · inset 0 · z-index 0 · pointer-events none（🌌 E172.5：全端基础层 + 桌面端档）', () => {
+  const e1725At = APP_CSS.indexOf('E172.5（主公军令 2026-12-23）：全端统一');
+  const e1725Base = e1725At >= 0 ? APP_CSS.slice(e1725At, APP_CSS.indexOf('E172（主公军令 2026-12-23）：缘分密码')) : '';
+  assert.ok(e1725Base.length > 0 && (e1725Base.match(/@media/g) || []).length === 1 && e1725Base.includes('@media (max-width: 767.98px)'), 'E172.5 基础层须存在于媒体查询之外（移动端同样永居底层）；仅允许 1 个 < 768px 的移动端覆写');
   for (const [name, sel] of [['背景容器', '.ks-ambient-bg'], ['中心托底', '.ks-ambient-veil']]) {
     // 展示态规则活在 E172 样式块（≥768px 媒体查询）内
     const media = APP_CSS.slice(APP_CSS.indexOf('@media (min-width: 768px) {', APP_CSS.indexOf('E172（主公军令 2026-12-23）')));
@@ -153,7 +156,16 @@ test('E172.3-⑧-a 根层背景永居底层：.ks-ambient-bg / .ks-ambient-veil 
       assert.ok(m[1].includes(decl), `${name} 缺少「${decl}」（背景一旦高于 z0 或拦截指针即会盖住 / 阻断前景）`);
     }
   }
-  assert.ok(APP_CSS.indexOf('.ks-ambient-bg,\n.ks-ambient-veil { display: none; }') >= 0, '移动端默认隐藏氛围层（CSS 兜底）保持');
+  for (const [name, sel] of [['背景容器', '.ks-ambient-bg'], ['中心托底', '.ks-ambient-veil']]) {
+    const m = new RegExp(`${sel.replace('.', '\\.')} \\{([\\s\\S]*?)\\n\\}`).exec(e1725Base);
+    assert.ok(m, `E172.5 基础层缺少 ${name} 规则`);
+    for (const decl of ['position: fixed', 'inset: 0', 'z-index: 0', 'pointer-events: none', 'width: 100%', 'height: 100%', 'min-height: 100dvh', ...(sel === '.ks-ambient-bg' ? ['overflow: hidden'] : [])]) {
+      assert.ok(m[1].includes(decl), `基础层 ${name} 缺少「${decl}」`);
+    }
+    if (sel === '.ks-ambient-bg') assert.ok(m[1].includes('-webkit-filter: none;') && m[1].includes('filter: none;') && m[1].includes('opacity: 1;'), '背景容器须零模糊零降亮');
+    assert.ok(!/blur\(|brightness\(/.test(m[1]), `${name} 不得有任何模糊或降亮`);
+  }
+  assert.ok(!/\.ks-ambient-bg,\s*\n\.ks-ambient-veil \{ display: none; \}/.test(APP_CSS), '不得残留「移动端默认隐藏氛围层」旧规则');
 });
 
 test('E172.3-⑧-b 前景视图统一起层：全部外层容器自身显式 z-index 10（fixed 容器只给层级不改定位）', () => {
@@ -163,21 +175,22 @@ test('E172.3-⑧-b 前景视图统一起层：全部外层容器自身显式 z-i
   }
   // 兜底铁律：背景挂载期间，.app 的每个直接子节点一律显式 z10（任何状态切换下前景都不可能被根层背景覆盖）
   assert.ok(e1723Media.includes('.app:has(> .ks-ambient-bg) > *:not(.ks-ambient-bg):not(.ks-ambient-veil) { z-index: 10; }'), '缺少 .app:has 兜底起层铁律');
-  // 缘分输入页（P0 事故页）：fixed 壳自身 z10 + 静态星空兜底层桌面隐藏
-  assert.ok(APP.includes("<div className={isDesktopViewport ? 'ks-foreground-fixed' : undefined} data-testid=\"ks-romance-form-shell\" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>"), '缘分表单壳须在桌面端挂 .ks-foreground-fixed（事故页根治点）');
-  assert.ok(APP.includes("<div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient("), '缘分表单壳内静态星空兜底层须在桌面端隐藏');
-  assert.ok(APP.includes("className={isDesktopViewport ? 'page loading-page ks-ambient-scope ks-foreground' : 'page loading-page'}"), '缘分加载页外层容器须挂 .ks-foreground');
-  assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-foreground' : undefined}\n      data-testid=\"e168-wealth-form-shell\""), '/wealth 输入页壳层须挂 .ks-foreground');
-  assert.ok(WEALTH.includes("<div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient("), '/wealth 静态星空兜底层须在桌面端隐藏');
-  assert.equal(count(WEALTH_REPORT, "className={isDesktopViewport ? 'ks-foreground' : undefined} style={{"), 3, '/wealth/report 加载态 / 两个错误态·主报告页外层容器均须挂 .ks-foreground');
-  assert.ok(WEALTH_REPORT.includes("className={isDesktopViewport ? 'ks-ambient-scope ks-foreground' : undefined}"), '财富加载页外层容器须挂 .ks-foreground');
+  // 缘分输入页（P0 事故页）：fixed 壳自身 z10 + 静态星空兜底层隐藏（E172.5 全端）
+  assert.ok(APP.includes('<div className="ks-foreground-fixed" data-testid="ks-romance-form-shell" style={{ position:'), '缘分表单壳须挂 .ks-foreground-fixed（事故页根治点，E172.5 全端）');
+  assert.ok(APP.includes('<div className="ks-static-stars-hidden" style={{ position:'), '缘分表单壳内静态星空兜底层须全端隐藏（E172.5）');
+  assert.ok(APP.includes('className="page loading-page ks-ambient-scope ks-foreground"'), '缘分加载页外层容器须挂 .ks-foreground');
+  assert.ok(WEALTH.includes('className="ks-foreground"\n      data-testid="e168-wealth-form-shell"'), '/wealth 输入页壳层须挂 .ks-foreground');
+  assert.ok(WEALTH.includes('<div className="ks-static-stars-hidden" style={{ position:'), '/wealth 静态星空兜底层须全端隐藏');
+  assert.equal(count(WEALTH_REPORT, 'className="ks-foreground" style={{'), 3, '/wealth/report 加载态 / 两个错误态·主报告页外层容器均须挂 .ks-foreground');
+  assert.ok(WEALTH_REPORT.includes('className="ks-ambient-scope ks-foreground"'), '财富加载页外层容器须挂 .ks-foreground');
 });
 
-test('E172.3-⑧-c 移动端零侵入：E172.3 全部规则仅活在 ≥768px 断点内，前景类名仅在桌面端挂载', () => {
-  const pre = e1723Block.slice(0, e1723Block.indexOf('@media (min-width: 768px) {'));
-  assert.ok(!/\{[^}]*\}/.test(pre.replace(/\/\*[\s\S]*?\*\//g, '')), 'E172.3 不得在媒体查询之外写任何展示态规则');
-  assert.equal(count(APP, "'ks-foreground-fixed' : undefined"), 1, 'ks-foreground-fixed 仅 1 处且仅桌面挂载');
-  assert.equal(count(APP, "'ks-static-stars-hidden' : undefined"), 1);
+test('E172.3-⑧-c 全端生效（🌌 E172.5 反转旧「移动端零侵入」）：前景起层 / 静态星空隐藏类名全端挂载，不得残留按视口门控的类名', () => {
+  assert.equal(count(APP, 'className="ks-foreground-fixed"'), 1, 'ks-foreground-fixed 恰 1 处且全端挂载');
+  assert.equal(count(APP, 'className="ks-static-stars-hidden"'), 1);
+  for (const [name, src] of [['App.tsx', APP], ['WealthPage.tsx', WEALTH], ['WealthReportPage.tsx', WEALTH_REPORT]]) {
+    assert.ok(!/className=\{isDesktopViewport \? '(ks-foreground|ks-static-stars-hidden|ks-ambient-scope|ks-foreground-fixed|ks-report-glass)/.test(src), `${name} 不得残留按视口门控的前景 / 作用域类名`);
+  }
 });
 
 /* ═══════════ ⑦ 链位自保 ═══════════ */

@@ -25,7 +25,6 @@ const _ERR_CODE_I18N: Record<string, string> = {
   DAILY_COMPAT_RATE_LIMIT_EXCEEDED: 'wealthReport.dailyRateLimitExceeded',
 };
 import { useTranslation } from 'react-i18next';
-import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
 import { useAmbientActivation } from '../lib/ambientActive';
 import WealthDataGrid from '../components/WealthDataGrid';
 import WealthPaywall from '../components/WealthPaywall';
@@ -1153,7 +1152,6 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   // 🌌 E172.4（主公军令 2026-12-23）：登记范围由加载态扩展至完整报告阅读态 —— /wealth 输入页 → 解码加载态 → 报告正文共用根层同一实例（零闪黑、零二次下载）；
   //    离开 /wealth/report（返回输入页 / 首页）即整体卸载注销。移动端 AmbientBackdrop 返回 null（零 DOM / 零媒体请求）。
   useAmbientActivation(true);
-  const isDesktopViewport = useIsDesktopViewport();
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<WealthOracleResponse | null>(null);
   const [profileBirthDate, setProfileBirthDate] = useState<string | null>(null); // ✦ E162.5-刀二：账号主档案生日（非本人档案提示条）
@@ -2918,15 +2916,16 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   }), [currentLang, birthDate]);
 
   if (loading) {
-    // 🌌 E172.2：桌面端加载过渡页透出氛围星空（去不透明底 + 作用域类抬升至 z-index 10）；移动端类名与内联样式逐字不变。
+    // 🌌 E172.2：加载过渡页透出氛围星空（去不透明底 + 作用域类抬升至 z-index 10）。
+    // 🌌 E172.5：解除视口门控 —— 移动端同样透出星空并挂前景 / 作用域类（全端同实例）。
     // 🌌 E172.3：外层容器自身再挂 .ks-foreground（显式 z-index 10），位于根层背景 z0 之上。
     return (
       <div
-        className={isDesktopViewport ? 'ks-ambient-scope ks-foreground' : undefined}
-        data-testid={isDesktopViewport ? 'e1722-wealth-loading' : undefined}
+        className="ks-ambient-scope ks-foreground"
+        data-testid="e1722-wealth-loading"
         style={{
         minHeight: '100vh',
-        background: isDesktopViewport ? 'transparent' : 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
+        background: 'transparent',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -2957,7 +2956,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     const _nextDate = _ksFormatLockDate(lockInfo.nextAvailable, currentLang);
     const _gold = '#D4AF37';
     return (
-      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
+      <div className="ks-foreground" style={{
         minHeight: '100vh',
         background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
         display: 'flex',
@@ -3051,7 +3050,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
   if (error && !reportData) {
     return (
-      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
+      <div className="ks-foreground" style={{
         minHeight: '100vh',
         background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
         display: 'flex',
@@ -3324,14 +3323,14 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     <>
       {authChecking && <LoadingOverlay message={currentLang === 'zh' ? '正在验证...' : 'Verifying...'} />}
 
-      <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
+      <div className="ks-foreground" style={{
       minHeight: '100vh',
-      // 🌌 E172.4：桌面端撤除全屏不透明纯黑底（透出根层星空）；移动端原渐变逐字不变
-      background: isDesktopViewport ? 'transparent' : 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
+      // 🌌 E172.4：撤除全屏不透明纯黑底（透出根层星空）；🌌 E172.5 扩展至移动端
+      background: 'transparent',
       padding: '56px 16px 60px',
       position: 'relative',
     }}>
-      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{
+      <div className="ks-static-stars-hidden" style={{
         position: 'fixed',
         inset: 0,
         background: `
@@ -3343,7 +3342,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         zIndex: 0,
       }} />
 
-      <div className={isDesktopViewport ? 'ks-report-glass' : undefined} style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto' }}>
+      <div className="ks-report-glass" style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto' }}>
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '16px' }}>
           <button

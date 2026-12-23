@@ -10,7 +10,6 @@ import type { CompatibilityResult } from './lib/algos/types';
 import CelestialBackground from './components/CelestialBackground';
 // 🌌 E172（主公军令 2026-12-23）：桌面端专属静音氛围背景（移动端不挂载；见 AmbientBackdrop）
 import AmbientBackdrop from './components/AmbientBackdrop';
-import { useIsDesktopViewport } from './hooks/useIsDesktopViewport';
 import { useAmbientActive, useAmbientActivation } from './lib/ambientActive';
 import PaywallCard from './components/PaywallCard';
 // 🐾 E133-ROMANCE-PAYWALL-PARITY（主公军令 2026-11-10）：姻缘付费墙「为你孵化专属灵宠」
@@ -528,10 +527,7 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
   const d2Ref = React.useRef<HTMLDivElement>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [showModeModal, setShowModeModal] = useState(false);
-  // 🌌 E172（主公军令 2026-12-23）：桌面端判据（≥768px）——仅在缘分密码表单形态下驱动氛围背景接线；
-  //    移动端恒 false ⇒ AmbientBackdrop 不挂载、不渲染任何音量开关、不发背景媒体请求（零侵入红线）。
-  const isDesktopViewport = useIsDesktopViewport();
-  // 🌌 E172.2：缘分密码表单形态登记桌面端氛围背景（背景自 E172.2 起统一挂载在 App 根层，与解码加载过渡页共用同一实例）。
+  // 🌌 E172.2：缘分密码表单形态登记氛围背景（背景自 E172.2 起统一挂载在 App 根层，与解码加载过渡页共用同一实例）。
   useAmbientActivation(mode === 'compatibility');
   // ⚖️ E127：法律条款原位弹窗状态（'terms' | 'privacy' | null）——
   //    替代旧 `window.location.href` 整页跳转（旧病灶：清空表单数据＋SPA 状态全丢）。
@@ -711,20 +707,20 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     // 🔴 手机端双人表单防右溢加固（主公军令 2026-12-13）。本层是表单唯一滚动容器（overflowY:auto ⇒ 横轴被
     //    规范强制计算为 auto，任何超宽子内容都会让整页可横向拖动）；overflowX:'clip' 只裁横轴、不生成新滚动
     //    容器、纵轴滚动与 absolute 城市下拉纵向下探均不受影响；不支持 clip 的旧内核忽略本声明 ⇒ 行为同旧版。
-    <div className={isDesktopViewport ? 'ks-foreground-fixed' : undefined} data-testid="ks-romance-form-shell" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>
+    <div className="ks-foreground-fixed" data-testid="ks-romance-form-shell" style={{ position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'clip' }}>
       {/* 🌌 军师令：本页去除背景视频（UI 调整期）；换财富模块同款深色星空 CSS 底（自带 #080810 深色兜底，防白屏）。
           结构逐字复刻 WealthPage：fixed 背景层与 relative 内容层为兄弟（真机已验证的渲染形态）。 */}
-      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
+      <div className="ks-static-stars-hidden" style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
       {/* 🌌 E172 / E172.2：桌面端（≥768px）静音氛围背景（流光视频 + Canvas 星辰粒子层，零模糊零降亮，两侧星海 0 压暗 —— E172.1）
           自 E172.2 起统一挂载在 App 根层（见 App 首个子节点 ambientActive），输入页与解码加载过渡页共用同一实例、切换零闪黑。
-          🌌 E172.3 层级铁律：表单壳自身桌面端显式 z-index: 10（.ks-foreground-fixed），静态星空兜底层桌面端隐藏（.ks-static-stars-hidden）——
+          🌌 E172.3 层级铁律：表单壳自身显式 z-index: 10（.ks-foreground-fixed），静态星空兜底层隐藏（.ks-static-stars-hidden）——
           仅靠内层 .ks-ambient-scope 的 z-index 无法把 fixed 壳抬到根层背景之上（P0 事故根因）。
-          移动端不挂载 ⇒ 上方静态星空层与下方内容层（内联样式原样、无作用域类名）与改动前逐字一致；
-          桌面端表单容器的 z-index: 10 由 App.css 在 ≥768px 断点内对 .ks-ambient-scope 抬升（内联样式不动）。 */}
+          🌌 E172.5：解除视口门控 —— 移动端同样挂载前景类 / 作用域类 / 静态星空隐藏类，与桌面端共用根层同一实例；
+          表单容器的 z-index: 10 由 App.css 对 .ks-ambient-scope 抬升（内联样式不动，全端生效）。 */}
       {/* 🔴 防右溢加固：内容层显式 min-w-0 / box-border（width:100% + 全局 border-box 已等价 max-w-full）—— 防长城市名把内容层撑出滚动容器右界 */}
       <div
-        className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
-        data-testid={isDesktopViewport ? 'e172-compat-form-content' : undefined}
+        className="ks-ambient-scope"
+        data-testid="e172-compat-form-content"
         style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px 60px' }}>
         {modalOpen && <LangModal open={modalOpen} onClose={() => setModalOpen(false)} />}
         {modeModal}
@@ -836,12 +832,11 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
 /* ── Loading Page ── */
 function LoadingPage() {
   const { t } = useTranslation();
-  // 🌌 E172.2（主公军令 2026-12-23）：解码加载过渡页 —— 登记保持桌面端氛围背景（与输入页同一实例，零闪黑）；
-  //    移动端 AmbientBackdrop 不挂载，类名与结构逐字不变。
+  // 🌌 E172.2（主公军令 2026-12-23）：解码加载过渡页 —— 登记保持氛围背景（与输入页同一实例，零闪黑）；
+  // 🌌 E172.5：解除视口门控，移动端同样登记并挂前景 / 作用域类（全端同实例）。
   useAmbientActivation(true);
-  const isDesktopViewport = useIsDesktopViewport();
   return (
-    <div className={isDesktopViewport ? 'page loading-page ks-ambient-scope ks-foreground' : 'page loading-page'}>
+    <div className="page loading-page ks-ambient-scope ks-foreground">
       <div className="spinner" />
       <p className="loading-text">{t('result.loading')}</p>
     </div>

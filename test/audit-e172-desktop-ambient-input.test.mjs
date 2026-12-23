@@ -4,10 +4,10 @@
  *   定向审计闸门（纯静态源码断言 + 纯逻辑单测；零 DOM / 零网络 / 零 LLM / 零支付）
  *   ① 背景组件显式控制参数（disableAudio / hideAudioControls / disableAdPlaylist）与绝对静音
  *   ② 首页无参调用逐字不变（默认态零回归）
- *   ③ AmbientBackdrop 移动端条件渲染（< 768px 返回 null ⇒ 零 DOM / 零媒体请求）
- *   ④ CSS 移动端零侵入（.ks-ambient-* 默认隐藏，仅 ≥768px 断点内解禁）+ 层序 + 极轻中心托底 + 毛玻璃令牌
+ *   ③ AmbientBackdrop 全端挂载（🌌 E172.5：解除 < 768px 视口门控，移动端与桌面端共用根层同一实例）
+ *   ④ CSS 全端基础层 + 桌面端档（🌌 E172.5 反转：原「移动端默认隐藏」已撤除）+ 层序 + 极轻中心托底 + 毛玻璃令牌
  *      （🌌 E172.1 主公军令 2026-12-23：撤除 blur / 降亮 / 全屏黑幕，背景画质与首页 1:1；星辰层来源锁定）
- *   ⑤ 两输入页接线（缘分密码表单 / /wealth）：背景层 + 表单容器 z10 + 桌面端毛玻璃；移动端值逐字保留
+ *   ⑤ 两输入页接线（缘分密码表单 / /wealth）：背景层 + 表单容器 z10 + 毛玻璃（🌌 E172.5：全端挂载，桌面 .76 / 移动 .72）
  *      （🌌 E172.2：背景自各页面内部提升到 App 根层单实例挂载，输入页改为登记；加载过渡页断言见 audit-e1722）
  *   ⑥ 氛围锁定纯逻辑（ambientOnlyQueue）：story / ad 永久剔除
  *   ⑦ 链位自保：本闸门入编 test:astro（e40-compat 恒 len-2；链段数不增）
@@ -80,9 +80,10 @@ test('E172-③-a 断点同源：Hook 媒体查询为 (min-width: 768px)，与 CS
   assert.ok(HOOK.includes('useSyncExternalStore('), '须以 useSyncExternalStore 订阅（首帧取真值、跨断点同步）');
 });
 
-test('E172-③-b AmbientBackdrop：移动端返回 null（零 DOM ⇒ 零背景媒体网络请求）', () => {
-  assert.ok(/const isDesktop = useIsDesktopViewport\(\);\s*\n\s*if \(!isDesktop\) return null;/.test(BACKDROP), '移动端必须返回 null');
-  assert.ok(BACKDROP.includes("import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';"), '必须使用桌面端判据 Hook');
+test('E172-③-b AmbientBackdrop：全端挂载，无任何视口门控（🌌 E172.5 反转旧「移动端返回 null」断言）', () => {
+  assert.ok(!BACKDROP.includes('useIsDesktopViewport'), '背景组件不得再引用桌面端判据（移动端同样挂载根层星空）');
+  assert.ok(!/return null;/.test(BACKDROP), '背景组件不得在移动端返回 null');
+  assert.ok(!APP.includes('useIsDesktopViewport'), 'App.tsx 不得再按视口门控氛围层 / 前景类名');
 });
 
 test('E172-③-c AmbientBackdrop：三参全开（严格静音 + 广告解耦）', () => {
@@ -98,13 +99,20 @@ const e172Start = APP_CSS.indexOf(E172_MARK);
 const e172Block = e172Start >= 0 ? APP_CSS.slice(e172Start) : '';
 const [e172PreMedia = '', e172Media = ''] = e172Block.split('@media (min-width: 768px) {');
 
-test('E172-④-a E172 样式块存在，且全部展示态规则只活在 @media (min-width: 768px) 内', () => {
+const E1725_MARK = 'E172.5（主公军令 2026-12-23）：全端统一';
+const e1725Start = APP_CSS.indexOf(E1725_MARK);
+const e1725Base = e1725Start >= 0 && e172Start > e1725Start ? APP_CSS.slice(e1725Start, e172Start) : '';
+
+test('E172-④-a E172 样式块存在；🌌 E172.5 全端基础层在媒体查询之外（移动端同享），桌面端档只活在 @media (min-width: 768px) 内', () => {
   assert.ok(e172Start >= 0, 'App.css 缺少 E172 样式块');
   assert.ok(e172Media.length > 0, 'E172 样式块缺少 ≥768px 媒体查询');
-  assert.ok(e172PreMedia.includes('.ks-ambient-bg,\n.ks-ambient-veil { display: none; }'), '移动端默认必须隐藏氛围层（CSS 兜底）');
-  for (const rule of ['position: fixed', 'z-index: 0', 'z-index: 1', 'filter: none', 'opacity: 1', 'display: block']) {
-    assert.ok(!e172PreMedia.includes(rule), `展示态规则「${rule}」泄漏到媒体查询之外（移动端会被污染）`);
-    assert.ok(e172Media.includes(rule), `媒体查询内缺少规则「${rule}」`);
+  assert.ok(e1725Base.length > 0, '缺少 E172.5 全端基础层');
+  assert.equal((e1725Base.match(/@media/g) || []).length, 1, '基础层只允许 1 个媒体查询（移动端 < 768px 的 /wealth 壳层透明覆写），其余规则全端生效');
+  assert.ok(e1725Base.includes('@media (max-width: 767.98px)'), '移动端专属覆写须限定在 < 768px 断点');
+  assert.ok(!/\.ks-ambient-bg,\s*\n\.ks-ambient-veil \{ display: none; \}/.test(APP_CSS), '不得残留「移动端默认隐藏氛围层」旧规则');
+  for (const rule of ['position: fixed', 'z-index: 0', 'filter: none', 'opacity: 1', 'display: block']) {
+    assert.ok(e1725Base.includes(rule), `全端基础层缺少规则「${rule}」`);
+    assert.ok(e172Media.includes(rule), `桌面端档媒体查询内缺少规则「${rule}」`);
   }
 });
 
@@ -165,22 +173,21 @@ test('E172-④-d 暗色磨砂玻璃（E172.1）：氛围作用域内覆写令牌
 const compatShellStart = APP.indexOf('data-testid="ks-romance-form-shell"');
 const compatBlock = compatShellStart >= 0 ? APP.slice(compatShellStart, compatShellStart + 3000) : '';
 
-test('E172-⑤-a 缘分密码表单页：登记桌面氛围背景（背景挂载在 App 根层单实例），内容层桌面 z10 / 移动 z1，作用域类名仅桌面挂载', () => {
+test('E172-⑤-a 缘分密码表单页：登记氛围背景（App 根层单实例），作用域类名全端挂载（🌌 E172.5）', () => {
   assert.ok(compatShellStart >= 0, 'App.tsx 缺少缘分密码表单壳 ks-romance-form-shell');
   assert.ok(APP.includes("useAmbientActivation(mode === 'compatibility');"), '缘分密码表单形态必须登记氛围背景（E172.2 提升至 App 根层单实例）');
   assert.ok(!compatBlock.includes('<AmbientBackdrop />'), '表单壳内不得再各自挂载背景（否则输入态 → 加载态会卸载重建）');
   assert.equal(count(APP, '<AmbientBackdrop'), 1, 'App.tsx 仅保留根层一处 AmbientBackdrop 挂载');
   assert.ok(APP.includes('{ambientActive && <AmbientBackdrop />}'), '根层背景须由 ambientActive 登记态驱动');
   assert.ok(APP.includes("import AmbientBackdrop from './components/AmbientBackdrop';"), 'App.tsx 必须引入 AmbientBackdrop');
-  assert.ok(APP.includes("import { useIsDesktopViewport } from './hooks/useIsDesktopViewport';"), 'App.tsx 必须引入桌面端判据 Hook');
   // 内容层内联样式逐字不动（E168 防溢出基线 zIndex: 1 / min-w-0 被审计锁定）；桌面端 z-index: 10 由 CSS 在断点内抬升
   assert.ok(compatBlock.includes("style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px 60px' }}"), '内容层内联样式须逐字保留（E168 基线）');
-  assert.ok(compatBlock.includes("className={isDesktopViewport ? 'ks-ambient-scope' : undefined}"), '作用域类名须仅桌面挂载');
-  assert.ok(compatBlock.includes("data-testid={isDesktopViewport ? 'e172-compat-form-content' : undefined}"), '测试锚点须仅桌面挂载');
+  assert.ok(compatBlock.includes('className="ks-ambient-scope"'), '作用域类名须全端挂载（E172.5）');
+  assert.ok(compatBlock.includes('data-testid="e172-compat-form-content"'), '测试锚点须全端挂载');
   assert.ok(APP.includes("if (mode === 'landing') {"), '首页落地页分支保持（切入输入页时首页背景组件卸载 ⇒ 音乐自然停止）');
 });
 
-test('E172-⑤-b 缘分密码表单页移动端逐字保留：静态星空层 + 内容层尺寸内距 + 滚动容器', () => {
+test('E172-⑤-b 缘分密码表单页结构保持：静态星空层（全端隐藏类）+ 内容层尺寸内距 + 滚动容器', () => {
   assert.ok(compatBlock.includes("overflowX: 'clip'"), '滚动容器 overflowX clip 保持');
   assert.ok(compatBlock.includes("#080810', pointerEvents: 'none', zIndex: 0 }} />"), '移动端静态星空层保持');
   assert.ok(compatBlock.includes("padding: '24px 16px 60px'"), '内容层内距保持');
@@ -193,17 +200,18 @@ test('E172-⑤-b 缘分密码表单页移动端逐字保留：静态星空层 + 
   assert.ok(!/<(WealthPage|InputPage|LoadingPage|ResultPage|PolicyPage|WealthReportPage)\b/.test(APP.slice(appOpen, bgAt)), '根层氛围层之前不得挂载任何页面组件');
 });
 
-test('E172-⑤-c 财富密码输入页（/wealth）：挂载 AmbientBackdrop，内容层桌面 z10 / 移动 z1，表单卡桌面毛玻璃', () => {
+test('E172-⑤-c 财富密码输入页（/wealth）：登记根层背景，作用域类全端挂载，表单卡毛玻璃（桌面 .76 / 移动 .72）', () => {
   assert.ok(WEALTH.includes('useAmbientActivation(true);'), '/wealth 必须登记氛围背景（E172.2 提升至 App 根层单实例）');
   assert.ok(!WEALTH.includes('<AmbientBackdrop'), '/wealth 不得再各自挂载背景');
   assert.ok(WEALTH.includes("style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}"), '/wealth 内容层内联样式须逐字保留（E168 基线；桌面 z10 由 CSS 抬升）');
-  assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-ambient-scope' : undefined}"), '/wealth 作用域类名须仅桌面挂载');
-  assert.ok(WEALTH.includes("background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)'"), '表单卡底色须桌面玻璃 rgba(14,13,24,.76) / 移动原渐变');
-  assert.ok(WEALTH.includes("isDesktopViewport ? 'rgba(255,255,255,0.09)' : 'rgba(212,175,55,0.25)'"), '表单卡描边须桌面白 9% / 移动香槟金');
-  assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-e172-glass-card' : undefined}"), '毛玻璃类名须仅桌面挂载');
+  assert.ok(WEALTH.includes('className="ks-ambient-scope"'), '/wealth 作用域类名须全端挂载');
+  assert.ok(WEALTH.includes("background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'rgba(14, 13, 24, 0.72)'"), '表单卡底色须为玻璃色（桌面 .76 / 移动 .72）');
+  assert.ok(WEALTH.includes("dateError ? 'rgba(224,92,92,0.4)' : 'rgba(255,255,255,0.09)'"), '表单卡描边须为白 9%（报错态红描边）');
+  assert.ok(WEALTH.includes('className="ks-e172-glass-card"'), '毛玻璃类名须全端挂载');
+  assert.ok(APP_CSS.includes('@media (max-width: 767.98px)') && APP_CSS.includes('[data-testid="e168-wealth-form-shell"] { background: transparent !important; }'), '/wealth 壳层移动端须透明透出星空（E172.5），桌面端保持原深色长列');
 });
 
-test('E172-⑤-d 财富输入页移动端逐字保留：壳层尺寸 / 最小高 / 静态星空层 / 日期报错红描边 / 金色 CTA', () => {
+test('E172-⑤-d 财富输入页结构保持：壳层尺寸 / 最小高 / 静态星空层 / 日期报错红描边 / 金色 CTA', () => {
   assert.ok(WEALTH.includes("minHeight: '100vh',"), '壳层 minHeight 100vh 保持');
   assert.ok(WEALTH.includes("#080810', pointerEvents: 'none', zIndex: 0 }} />"), '静态星空层保持');
   assert.ok(WEALTH.includes("dateError ? 'rgba(224,92,92,0.4)'"), '日期报错红描边保持');

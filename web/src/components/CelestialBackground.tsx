@@ -646,6 +646,11 @@ export default function CelestialBackground({
         playsInline
         muted={effectiveMuted}
         preload="auto"
+        // 🌌 E172.5（主公军令 2026-12-23）iOS Safari / 移动端护栏：行内播放、禁画中画、永不显示原生播放控件
+        //    （配合 muted + volume 0，杜绝切页 / 点屏拉起系统全屏播放器或播放按钮）
+        controls={false}
+        disablePictureInPicture
+        webkit-playsinline="true"
         onClick={noAudioControls ? undefined : () => setIsMuted(m => !m)}
         onCanPlay={() => setReadyA(true)}
         style={{
@@ -670,6 +675,10 @@ export default function CelestialBackground({
           playsInline
           muted={effectiveMuted}
           preload="auto"
+          // 🌌 E172.5：iOS Safari / 移动端护栏（同 A 槽）
+          controls={false}
+          disablePictureInPicture
+          webkit-playsinline="true"
           onClick={noAudioControls ? undefined : () => setIsMuted(m => !m)}
           onCanPlay={() => setReadyB(true)}
           style={{

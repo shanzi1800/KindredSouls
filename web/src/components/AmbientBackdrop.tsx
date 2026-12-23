@@ -1,14 +1,12 @@
 import CelestialBackground from './CelestialBackground';
-import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
 
 /**
  * AmbientBackdrop —— 输入页静音氛围背景（🌌 E172 主公军令 2026-12-23）
  *
  * 为「缘分密码输入页」与「财富密码输入页（/wealth）」复用首页原生动态氛围背景。
  *
- * 🔴 移动端零侵入红线（< 768px）：本组件在移动端视口直接返回 null ——
- *    不挂载任何背景视频 / 动效 DOM，不发起任何背景媒体网络请求。
- *    CSS 层另有同断点 display:none 兜底（.ks-ambient-* 默认隐藏，仅 ≥768px 解禁）＝ 双保险。
+ * 🌌 E172.5（主公军令 2026-12-23）：解除视口门控 —— 移动端与桌面端共用同一根层单实例（全端「输入页 → 加载页 → 报告页」同实例零闪黑）。
+ *    画质分档由 App.css 承担：< 768px 移动端令牌（托底 ≤ .22、玻璃 .72/.78、blur 12px）；≥ 768px 桌面端沿用 E172 / E172.1 / E172.4 原值（零回归）。
  *
  * 🔇 严格静音 + 广告解耦：三参全开（disableAudio / hideAudioControls / disableAdPlaylist）
  *    - 不挂载音频引擎、不初始化 BGM、不渲染任何音量/静音开关；<video> 恒 muted + volume = 0
@@ -29,8 +27,6 @@ export const E172_AMBIENT_PROPS = {
 } as const;
 
 export default function AmbientBackdrop() {
-  const isDesktop = useIsDesktopViewport();
-  if (!isDesktop) return null;
   return (
     <>
       {/* 底层：首页原生氛围背景（静音 · 氛围锁定）—— 含流光视频与 Canvas 星辰粒子层，容器不做任何模糊/降亮 */}
