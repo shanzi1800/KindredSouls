@@ -11,6 +11,7 @@ import CelestialBackground from './components/CelestialBackground';
 // 🌌 E172（主公军令 2026-12-23）：桌面端专属静音氛围背景（移动端不挂载；见 AmbientBackdrop）
 import AmbientBackdrop from './components/AmbientBackdrop';
 import { useIsDesktopViewport } from './hooks/useIsDesktopViewport';
+import { useAmbientActive, useAmbientActivation } from './lib/ambientActive';
 import PaywallCard from './components/PaywallCard';
 // 🐾 E133-ROMANCE-PAYWALL-PARITY（主公军令 2026-11-10）：姻缘付费墙「为你孵化专属灵宠」
 //    前置——与财富模块 E132 动线镜像（先缔结羁绊、后支付解锁）；复用 FamiliarPicker 单源
@@ -530,6 +531,8 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
   // 🌌 E172（主公军令 2026-12-23）：桌面端判据（≥768px）——仅在缘分密码表单形态下驱动氛围背景接线；
   //    移动端恒 false ⇒ AmbientBackdrop 不挂载、不渲染任何音量开关、不发背景媒体请求（零侵入红线）。
   const isDesktopViewport = useIsDesktopViewport();
+  // 🌌 E172.2：缘分密码表单形态登记桌面端氛围背景（背景自 E172.2 起统一挂载在 App 根层，与解码加载过渡页共用同一实例）。
+  useAmbientActivation(mode === 'compatibility');
   // ⚖️ E127：法律条款原位弹窗状态（'terms' | 'privacy' | null）——
   //    替代旧 `window.location.href` 整页跳转（旧病灶：清空表单数据＋SPA 状态全丢）。
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
@@ -712,11 +715,10 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
       {/* 🌌 军师令：本页去除背景视频（UI 调整期）；换财富模块同款深色星空 CSS 底（自带 #080810 深色兜底，防白屏）。
           结构逐字复刻 WealthPage：fixed 背景层与 relative 内容层为兄弟（真机已验证的渲染形态）。 */}
       <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      {/* 🌌 E172（主公军令 2026-12-23）：桌面端（≥768px）复用首页原生静音氛围背景（固定视口 z0：流光视频 + Canvas 星辰粒子层，零模糊零降亮；
-          其上 z1 为仅覆盖居中表单区的极轻托底，左右两侧星海 0 压暗 —— E172.1）。
-          移动端该组件返回 null ⇒ 上方静态星空层与下方内容层（内联样式原样、无作用域类名）与改动前逐字一致；
+      {/* 🌌 E172 / E172.2：桌面端（≥768px）静音氛围背景（流光视频 + Canvas 星辰粒子层，零模糊零降亮，两侧星海 0 压暗 —— E172.1）
+          自 E172.2 起统一挂载在 App 根层（见 App 末尾 ambientActive），输入页与解码加载过渡页共用同一实例、切换零闪黑。
+          移动端不挂载 ⇒ 上方静态星空层与下方内容层（内联样式原样、无作用域类名）与改动前逐字一致；
           桌面端表单容器的 z-index: 10 由 App.css 在 ≥768px 断点内对 .ks-ambient-scope 抬升（内联样式不动）。 */}
-      <AmbientBackdrop />
       {/* 🔴 防右溢加固：内容层显式 min-w-0 / box-border（width:100% + 全局 border-box 已等价 max-w-full）—— 防长城市名把内容层撑出滚动容器右界 */}
       <div
         className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
@@ -832,8 +834,12 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
 /* ── Loading Page ── */
 function LoadingPage() {
   const { t } = useTranslation();
+  // 🌌 E172.2（主公军令 2026-12-23）：解码加载过渡页 —— 登记保持桌面端氛围背景（与输入页同一实例，零闪黑）；
+  //    移动端 AmbientBackdrop 不挂载，类名与结构逐字不变。
+  useAmbientActivation(true);
+  const isDesktopViewport = useIsDesktopViewport();
   return (
-    <div className="page loading-page">
+    <div className={isDesktopViewport ? 'page loading-page ks-ambient-scope' : 'page loading-page'}>
       <div className="spinner" />
       <p className="loading-text">{t('result.loading')}</p>
     </div>
@@ -3256,6 +3262,10 @@ const _e159PlainRestore = _e159OnResultRoute && !isOAuthCallback && !justLoggedI
   }, []);
 
 
+  // 🌌 E172.2（主公军令 2026-12-23）：桌面端静音氛围背景单实例挂载点 —— 由输入页 / 解码加载过渡页登记驱动（见 lib/ambientActive.ts）；
+  //    报告阅读页与支付解锁页不登记 ⇒ 背景干净卸载，绝不渗入报告正文。移动端 AmbientBackdrop 返回 null（零 DOM / 零媒体请求）。
+  const ambientActive = useAmbientActive();
+
   const handleCalculate = (d1: string, d2: string, tt: CompatTimeTruth, meta?: CompatSceneMeta) => {
     setErr('');
     _setPage('loading');
@@ -3375,6 +3385,9 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
         onClose={() => { setRxRemedy(null); _cleanRxParam(); }}
         onAskCompanion={_handleRxAsk}
       />
+      {/* 🌌 E172.2：桌面端静音氛围背景（单实例）。置于 .app 末尾 ⇒ DOM 序晚于各页面的静态星空兜底层，桌面端完整覆盖；
+          前景内容层均为 .ks-ambient-scope（z-index 10），位于背景 z0 / 中心托底 z1 之上。 */}
+      {ambientActive && <AmbientBackdrop />}
     </div>
   );
 }

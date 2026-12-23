@@ -25,6 +25,8 @@ const _ERR_CODE_I18N: Record<string, string> = {
   DAILY_COMPAT_RATE_LIMIT_EXCEEDED: 'wealthReport.dailyRateLimitExceeded',
 };
 import { useTranslation } from 'react-i18next';
+import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
+import { useAmbientActivation } from '../lib/ambientActive';
 import WealthDataGrid from '../components/WealthDataGrid';
 import WealthPaywall from '../components/WealthPaywall';
 import ManageSubscriptionButton from '../components/ManageSubscriptionButton';
@@ -1147,6 +1149,10 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   // selectedCity/showAdvanced 已移除(报告页不再展示输入框)
   const [lang, setLang] = useState<string>('en');
   const [loading, setLoading] = useState(true);
+  // 🌌 E172.2（主公军令 2026-12-23）：解码加载过渡态登记桌面端氛围背景（与 /wealth 输入页同一实例，零闪黑）；
+  //    loading 结束（进入报告阅读页 / 周期锁态 / 报错 / 支付解锁）即注销 ⇒ 背景干净卸载，不渗入报告正文。
+  useAmbientActivation(loading);
+  const isDesktopViewport = useIsDesktopViewport();
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<WealthOracleResponse | null>(null);
   const [profileBirthDate, setProfileBirthDate] = useState<string | null>(null); // ✦ E162.5-刀二：账号主档案生日（非本人档案提示条）
@@ -2911,10 +2917,14 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   }), [currentLang, birthDate]);
 
   if (loading) {
+    // 🌌 E172.2：桌面端加载过渡页透出氛围星空（去不透明底 + 作用域类抬升至 z-index 10）；移动端类名与内联样式逐字不变。
     return (
-      <div style={{
+      <div
+        className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
+        data-testid={isDesktopViewport ? 'e1722-wealth-loading' : undefined}
+        style={{
         minHeight: '100vh',
-        background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
+        background: isDesktopViewport ? 'transparent' : 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

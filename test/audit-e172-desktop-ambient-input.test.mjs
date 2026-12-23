@@ -8,6 +8,7 @@
  *   ④ CSS 移动端零侵入（.ks-ambient-* 默认隐藏，仅 ≥768px 断点内解禁）+ 层序 + 极轻中心托底 + 毛玻璃令牌
  *      （🌌 E172.1 主公军令 2026-12-23：撤除 blur / 降亮 / 全屏黑幕，背景画质与首页 1:1；星辰层来源锁定）
  *   ⑤ 两输入页接线（缘分密码表单 / /wealth）：背景层 + 表单容器 z10 + 桌面端毛玻璃；移动端值逐字保留
+ *      （🌌 E172.2：背景自各页面内部提升到 App 根层单实例挂载，输入页改为登记；加载过渡页断言见 audit-e1722）
  *   ⑥ 氛围锁定纯逻辑（ambientOnlyQueue）：story / ad 永久剔除
  *   ⑦ 链位自保：本闸门入编 test:astro（e40-compat 恒 len-2；链段数不增）
  * ═══════════════════════════════════════════════════════════════════════════
@@ -164,9 +165,12 @@ test('E172-④-d 暗色磨砂玻璃（E172.1）：氛围作用域内覆写令牌
 const compatShellStart = APP.indexOf('data-testid="ks-romance-form-shell"');
 const compatBlock = compatShellStart >= 0 ? APP.slice(compatShellStart, compatShellStart + 3000) : '';
 
-test('E172-⑤-a 缘分密码表单页：挂载 AmbientBackdrop，内容层桌面 z10 / 移动 z1，作用域类名仅桌面挂载', () => {
+test('E172-⑤-a 缘分密码表单页：登记桌面氛围背景（背景挂载在 App 根层单实例），内容层桌面 z10 / 移动 z1，作用域类名仅桌面挂载', () => {
   assert.ok(compatShellStart >= 0, 'App.tsx 缺少缘分密码表单壳 ks-romance-form-shell');
-  assert.ok(compatBlock.includes('<AmbientBackdrop />'), '缘分密码表单页必须挂载 AmbientBackdrop');
+  assert.ok(APP.includes("useAmbientActivation(mode === 'compatibility');"), '缘分密码表单形态必须登记氛围背景（E172.2 提升至 App 根层单实例）');
+  assert.ok(!compatBlock.includes('<AmbientBackdrop />'), '表单壳内不得再各自挂载背景（否则输入态 → 加载态会卸载重建）');
+  assert.equal(count(APP, '<AmbientBackdrop'), 1, 'App.tsx 仅保留根层一处 AmbientBackdrop 挂载');
+  assert.ok(APP.includes('{ambientActive && <AmbientBackdrop />}'), '根层背景须由 ambientActive 登记态驱动');
   assert.ok(APP.includes("import AmbientBackdrop from './components/AmbientBackdrop';"), 'App.tsx 必须引入 AmbientBackdrop');
   assert.ok(APP.includes("import { useIsDesktopViewport } from './hooks/useIsDesktopViewport';"), 'App.tsx 必须引入桌面端判据 Hook');
   // 内容层内联样式逐字不动（E168 防溢出基线 zIndex: 1 / min-w-0 被审计锁定）；桌面端 z-index: 10 由 CSS 在断点内抬升
@@ -181,12 +185,12 @@ test('E172-⑤-b 缘分密码表单页移动端逐字保留：静态星空层 + 
   assert.ok(compatBlock.includes("#080810', pointerEvents: 'none', zIndex: 0 }} />"), '移动端静态星空层保持');
   assert.ok(compatBlock.includes("padding: '24px 16px 60px'"), '内容层内距保持');
   assert.ok(compatBlock.includes("maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto'"), '内容层尺寸保持');
-  assert.ok(compatBlock.indexOf("#080810', pointerEvents: 'none', zIndex: 0 }} />") < compatBlock.indexOf('<AmbientBackdrop />'), '氛围层须位于静态星空层之后（DOM 序即绘制序，桌面端完整覆盖）');
+  assert.ok(APP.lastIndexOf('<AmbientBackdrop') > APP.indexOf('data-testid="ks-romance-form-shell"'), '根层氛围层须晚于各页面（DOM 序即绘制序，桌面端完整覆盖页面自带静态星空层）');
 });
 
 test('E172-⑤-c 财富密码输入页（/wealth）：挂载 AmbientBackdrop，内容层桌面 z10 / 移动 z1，表单卡桌面毛玻璃', () => {
-  assert.ok(WEALTH.includes('<AmbientBackdrop />'), '/wealth 必须挂载 AmbientBackdrop');
-  assert.ok(WEALTH.includes("import AmbientBackdrop from '../components/AmbientBackdrop';"), '/wealth 必须引入 AmbientBackdrop');
+  assert.ok(WEALTH.includes('useAmbientActivation(true);'), '/wealth 必须登记氛围背景（E172.2 提升至 App 根层单实例）');
+  assert.ok(!WEALTH.includes('<AmbientBackdrop'), '/wealth 不得再各自挂载背景');
   assert.ok(WEALTH.includes("style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px' }}"), '/wealth 内容层内联样式须逐字保留（E168 基线；桌面 z10 由 CSS 抬升）');
   assert.ok(WEALTH.includes("className={isDesktopViewport ? 'ks-ambient-scope' : undefined}"), '/wealth 作用域类名须仅桌面挂载');
   assert.ok(WEALTH.includes("background: isDesktopViewport ? 'rgba(14, 13, 24, 0.76)' : 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)'"), '表单卡底色须桌面玻璃 rgba(14,13,24,.76) / 移动原渐变');

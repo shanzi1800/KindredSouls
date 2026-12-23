@@ -10,8 +10,8 @@ import type { CityRecord } from '../hooks/useCitySearch';
 import LegalTermsModal from '../components/legal/LegalTermsModal';
 import BirthPrivacyNote from '../components/BirthPrivacyNote';
 // 🌌 E172（主公军令 2026-12-23）：桌面端专属静音氛围背景（移动端不挂载；见 AmbientBackdrop）
-import AmbientBackdrop from '../components/AmbientBackdrop';
 import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
+import { useAmbientActivation } from '../lib/ambientActive';
 
 interface WealthPageProps {
   onNavigate: (path: string) => void;
@@ -143,6 +143,8 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
   // 🌌 E172（主公军令 2026-12-23）：桌面端判据（≥768px）——驱动静音氛围背景与暗色毛玻璃卡片；
   //    移动端恒 false ⇒ AmbientBackdrop 不挂载、卡片样式与内容层层级与改动前逐字一致（零侵入红线）。
   const isDesktopViewport = useIsDesktopViewport();
+  // 🌌 E172.2：财富密码输入页登记桌面端氛围背景（背景统一挂载在 App 根层，与 /wealth/report 加载过渡态共用同一实例）。
+  useAmbientActivation(true);
   const openLegal = (doc: 'terms' | 'privacy') => (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     setLegalModal(doc);
@@ -225,9 +227,7 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     }}>
       <style>{inputShakeKeyframes}</style>
       <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(1.5px 1.5px at 20% 30%, rgba(212,175,55,0.3) 50%, transparent 50%), radial-gradient(1.5px 1.5px at 80% 70%, rgba(129,216,208,0.3) 50%, transparent 50%), radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.2) 50%, transparent 50%), #080810', pointerEvents: 'none', zIndex: 0 }} />
-      {/* 🌌 E172（主公军令 2026-12-23）：桌面端（≥768px）复用首页原生静音氛围背景（固定视口 z0 + 压暗蒙版 z1）。
-          移动端该组件返回 null ⇒ 零背景 DOM、零媒体请求。 */}
-      <AmbientBackdrop />
+      {/* 🌌 E172 / E172.2：桌面端静音氛围背景自 E172.2 起统一挂载在 App 根层（本页仅登记）；移动端不挂载 ⇒ 零背景 DOM、零媒体请求。 */}
 
       <div
         className={isDesktopViewport ? 'ks-ambient-scope' : undefined}
