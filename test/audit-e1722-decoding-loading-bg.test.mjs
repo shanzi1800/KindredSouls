@@ -7,7 +7,7 @@
  *   ② 双模块加载过渡态覆盖：缘分 LoadingPage / 财富 /wealth/report 加载态
  *   ③ 严格三参静音 / 禁广告；无模糊、无降亮、两侧星海 0 压暗
  *   ④ 移动端零挂载（< 768px）：背景组件返回 null；加载过渡页类名与内联样式逐字保留
- *   ⑤ 报告落地后隔离卸载：登记只跟随加载态，报告阅读页 / 支付解锁页不登记
+ *   ⑤ 报告落地后保持同实例星空（🌌 E172.4 改写：两页报告页全程登记），离开报告页干净卸载、首页不残留双视频
  *   ⑥ 登记处纯逻辑：引用计数 + 归零延迟一拍（同帧先注销后登记不触发卸载）
  *   ⑦ 链位自保：接入 test:fast 与 test:astro 末段（链段数 134 不新增）
  *   ⑧ 🌌 E172.3（主公军令 2026-12-23）层级铁律防遮挡闸：根层背景永居底层 + 全部前景视图外层容器显式 z10
@@ -58,14 +58,15 @@ test('E172.2-①-b 缘分密码：输入态与加载态先后登记 ⇒ 切换�
   assert.ok(lp >= 0, '缺少 LoadingPage');
   const lpBlock = APP.slice(lp, lp + 700);
   assert.ok(/function LoadingPage\(\) \{[\s\S]{0,400}useAmbientActivation\(true\);/.test(lpBlock), '解码加载过渡页必须登记氛围背景');
-  assert.equal(count(APP, 'useAmbientActivation('), 2, 'App.tsx 仅表单形态与加载过渡页两处登记（首页落地页 / 报告页不登记）');
+  // 🌌 E172.4：登记处扩至三处（表单形态 / 加载过渡页 / 缘分报告页）；首页落地页仍不登记（自带原生背景与音频）
+  assert.equal(count(APP, 'useAmbientActivation('), 3, 'App.tsx 登记须且仅须三处：表单形态 / 加载过渡页 / 缘分报告页（首页落地页不登记）');
 });
 
 /* ═══════════ ② 财富模块加载过渡态 ═══════════ */
 
-test('E172.2-② 财富：/wealth 输入页与 /wealth/report 加载态登记；加载容器桌面透出星空并抬升至前景', () => {
+test('E172.2-② 财富：/wealth 输入页登记；/wealth/report 全程登记（🌌 E172.4：加载态 + 报告阅读态）；加载容器桌面透出星空并抬升至前景', () => {
   assert.ok(WEALTH.includes('useAmbientActivation(true);'), '/wealth 输入页必须登记');
-  assert.ok(WEALTH_REPORT.includes('useAmbientActivation(loading);'), '/wealth/report 加载态必须登记（且只跟随 loading）');
+  assert.ok(WEALTH_REPORT.includes('useAmbientActivation(true);'), '/wealth/report 必须全程登记（E172.4：由加载态扩展至报告阅读态，同一实例零闪黑）');
   const m = /if \(loading\) \{[\s\S]*?background: isDesktopViewport \? 'transparent' : 'linear-gradient\(180deg, #080810 0%, #0D0D1A 100%\)',/.exec(WEALTH_REPORT);
   assert.ok(m, '加载容器须在桌面端去掉不透明深色底，移动端保留原渐变');
   assert.ok(/if \(loading\) \{[\s\S]{0,500}className=\{isDesktopViewport \? 'ks-ambient-scope ks-foreground' : undefined\}/.test(WEALTH_REPORT), '加载容器须在桌面端挂作用域类 + 前景类（z-index 10，位于背景与托底之上）');
@@ -86,7 +87,7 @@ test('E172.2-③ 加载过渡页沿用同一背景组件：三参全开、无模
 
 /* ═══════════ ④ 移动端零挂载 ═══════════ */
 
-test('E172.2-④ 移动端零改动：背景组件返回 null；两个加载过渡页的类名与内联样式移动端逐字保留', () => {
+test('E172.2-④ 移动端零改动：背景组件返回 null；两个加载过渡页的类名与内联样式移动端逐字保留（含 E172.4 报告页零挂载，见 audit-e1724）', () => {
   assert.ok(/const isDesktop = useIsDesktopViewport\(\);\s*\n\s*if \(!isDesktop\) return null;/.test(BACKDROP), 'AmbientBackdrop 在移动端必须返回 null');
   assert.ok(APP.includes("className={isDesktopViewport ? 'page loading-page ks-ambient-scope ks-foreground' : 'page loading-page'}"), '缘分加载页移动端类名须逐字为 page loading-page');
   assert.ok(APP.includes('className="spinner"') && APP.includes('className="loading-text"'), '缘分加载页结构保持');
@@ -96,9 +97,11 @@ test('E172.2-④ 移动端零改动：背景组件返回 null；两个加载过�
 
 /* ═══════════ ⑤ 报告落地后隔离卸载 ═══════════ */
 
-test('E172.2-⑤ 报告落地后严格隔离：登记只跟随加载态，报告阅读页 / 支付解锁页不登记', () => {
-  assert.equal(count(WEALTH_REPORT, 'useAmbientActivation('), 1, '/wealth/report 仅允许加载态一处登记');
-  assert.ok(!/function ResultPage[\s\S]*?useAmbientActivation/.test(APP), '缘分报告页不得登记氛围背景');
+test('E172.2-⑤ 报告页保持同实例星空；离开报告页干净卸载、首页不残留双视频（🌌 E172.4 改写）', () => {
+  assert.equal(count(WEALTH_REPORT, 'useAmbientActivation('), 1, '/wealth/report 仅允许组件级一处登记（全程有效）');
+  const _rp = APP.indexOf('function ResultPage(');
+  assert.ok(_rp >= 0 && APP.indexOf('useAmbientActivation(true);', _rp) < APP.indexOf('\n  return (', _rp), '缘分报告页必须登记氛围背景（输入页 → 加载页 → 报告页同一实例）');
+  assert.ok(!/if \(mode === 'landing'\) \{[\s\S]{0,900}?useAmbientActivation/.test(APP), '首页落地页不得登记（自带原生背景与音频；两支视频绝不并存）');
   assert.ok(!/function PaywallCard[\s\S]*?useAmbientActivation/.test(APP), '支付解锁卡片不得登记氛围背景');
   assert.ok(!read('web/src/components/WealthPaywall.tsx').includes('useAmbientActivation'), '财富付费墙不得登记氛围背景');
 });

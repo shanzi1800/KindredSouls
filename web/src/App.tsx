@@ -2797,6 +2797,9 @@ function e161ReadOnce(key: string): { t: string; l: string } | null {
 /* ── Result Page ── */
 function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPendingInsightTrigger, pendingReportTrigger = null, setPendingReportTrigger, onLogout }: { result: CompatibilityResult; onBack: () => void; lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'; pendingInsightTrigger?: boolean; setPendingInsightTrigger?: (v: boolean) => void; pendingReportTrigger?: 'monthly' | 'yearly' | null; setPendingReportTrigger?: (v: 'monthly' | 'yearly' | null) => void; onLogout?: () => void }) {
   const { t } = useTranslation();
+  // 🌌 E172.4（主公军令 2026-12-23）：缘分报告页登记桌面端静音星空 —— 与输入页 / 解码加载页共用根层同一实例（同一 video / canvas，零闪黑、零二次下载）；
+  //    报告页内付费解锁后的深度解读生成加载态同样在本页内 ⇒ 全程连续；卸载（返回首页 / 重新测算）即注销。移动端 AmbientBackdrop 返回 null（零 DOM / 零媒体请求）。
+  useAmbientActivation(true);
   // 🤝 E156：关系坐标场景（输入页胶囊随结果下传；解锁后可原地切换 ⇒ 四维/付费墙/报告同频换词）
   const e156BaseScene = e156SceneOf(result as unknown as { _scene?: string });
   // 🤝 E161-刀一（主公军令 2026-12-02）：回跳 URL ?scene= 为第一真理（支付回跳携带的场景 ⇒ 权益落盘与视图同源）；

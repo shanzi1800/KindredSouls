@@ -3431,3 +3431,35 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
 
   .app:has(> .ks-ambient-bg) > *:not(.ks-ambient-bg):not(.ks-ambient-veil) { z-index: 10; }
 }
+
+/* ═══ 🌌 E172.4（主公军令 2026-12-23）：报告页桌面端清晰静音星空 × 正文长卷暗色毛玻璃 ═══
+   两页报告页（缘分 /result、财富 /wealth/report）桌面端登记根层星空后，外层全屏不透明底与静态兜底星空层撤除（透出左右星海）；
+   正文长卷统一落在「暗色磨砂玻璃面板」上：rgba(14,13,24,.82) + blur(14px) + 白 9% 描边 ⇒ 长文对比度 ≥ 4.5，滚动到底无露黑断层。
+   层级沿 E172.3 铁律：背景 / 托底 z0 永居底层，报告页外层容器 z10（.page.result-page 在此显式起层；财富报告根容器挂 .ks-foreground）。
+   🔴 移动端零侵入红线：全部规则仅活在 ≥768px 断点内；类名仅在桌面端挂载，移动端 DOM / 配色 / 间距逐字不变。 */
+@media (min-width: 768px) {
+  .page.result-page { z-index: 10; }
+
+  .ks-report-glass,
+  .page.result-page {
+    background: rgba(14, 13, 24, 0.82);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 22px;
+    padding: 18px 16px;
+    margin: 16px auto;
+  }
+
+  /* 报告内主要模块卡（缘分四维 / 引擎卡 / 展开触发条）：遮盖度提升至 .82，面板内层次分明 */
+  .page.result-page .dim-section,
+  .page.result-page .engine-card,
+  .page.result-page .ks-detail-toggle { background: rgba(14, 13, 24, 0.82); }
+
+  /* 财富四张结论卡（内联渐变底 ⇒ 桌面端以作用域类 + !important 覆写为磨砂玻璃） */
+  .ks-report-card {
+    background: rgba(14, 13, 24, 0.82) !important;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+}

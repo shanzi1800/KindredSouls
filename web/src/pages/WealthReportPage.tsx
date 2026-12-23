@@ -1150,8 +1150,9 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const [lang, setLang] = useState<string>('en');
   const [loading, setLoading] = useState(true);
   // 🌌 E172.2（主公军令 2026-12-23）：解码加载过渡态登记桌面端氛围背景（与 /wealth 输入页同一实例，零闪黑）；
-  //    loading 结束（进入报告阅读页 / 周期锁态 / 报错 / 支付解锁）即注销 ⇒ 背景干净卸载，不渗入报告正文。
-  useAmbientActivation(loading);
+  // 🌌 E172.4（主公军令 2026-12-23）：登记范围由加载态扩展至完整报告阅读态 —— /wealth 输入页 → 解码加载态 → 报告正文共用根层同一实例（零闪黑、零二次下载）；
+  //    离开 /wealth/report（返回输入页 / 首页）即整体卸载注销。移动端 AmbientBackdrop 返回 null（零 DOM / 零媒体请求）。
+  useAmbientActivation(true);
   const isDesktopViewport = useIsDesktopViewport();
   const [error, setError] = useState<string | null>(null);
   const [reportData, setReportData] = useState<WealthOracleResponse | null>(null);
@@ -3325,11 +3326,12 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
       <div className={isDesktopViewport ? 'ks-foreground' : undefined} style={{
       minHeight: '100vh',
-      background: 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
+      // 🌌 E172.4：桌面端撤除全屏不透明纯黑底（透出根层星空）；移动端原渐变逐字不变
+      background: isDesktopViewport ? 'transparent' : 'linear-gradient(180deg, #080810 0%, #0D0D1A 100%)',
       padding: '56px 16px 60px',
       position: 'relative',
     }}>
-      <div style={{
+      <div className={isDesktopViewport ? 'ks-static-stars-hidden' : undefined} style={{
         position: 'fixed',
         inset: 0,
         background: `
@@ -3341,7 +3343,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         zIndex: 0,
       }} />
 
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto' }}>
+      <div className={isDesktopViewport ? 'ks-report-glass' : undefined} style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', margin: '0 auto' }}>
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '16px' }}>
           <button

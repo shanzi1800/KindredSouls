@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ZodiacIcon from './ZodiacIcon';
 import IChingIcon from './IChingIcon';
 import TarotIcon from './TarotIcon';
+import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
 
 // ── Types ──
 interface DataField {
@@ -71,6 +72,7 @@ const CARD_CONFIG = [
 const WealthDataGrid: React.FC<WealthDataGridProps> = ({ bazi, zodiac, iching, tarot, lang }) => {
   const refs = useStaggeredFadeIn(4);
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  const isDesktopViewport = useIsDesktopViewport(); // 🌌 E172.4：桌面端结论卡磨砂玻璃类名判据
 
   const fields: Record<string, DataField> = { bazi, zodiac, iching, tarot };
 
@@ -90,6 +92,8 @@ const WealthDataGrid: React.FC<WealthDataGridProps> = ({ bazi, zodiac, iching, t
           <div
             key={card.key}
             ref={ref}
+            // 🌌 E172.4：桌面端暗色磨砂玻璃卡（见 App.css .ks-report-card）；移动端无类名、原渐变底不变
+            className={isDesktopViewport ? 'ks-report-card' : undefined}
             onClick={() => hasDetail ? toggleExpand(card.key) : null}
             style={{
               background: 'linear-gradient(135deg, #0e0e1a 0%, #12121f 100%)',
