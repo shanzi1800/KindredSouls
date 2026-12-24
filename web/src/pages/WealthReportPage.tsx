@@ -3144,7 +3144,9 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
             value: `${tHexagram(ic.hexName, currentLang as AlgLang)} #${ic.hexNum}`,
             subValue: `${tBagua(ic.hexNature, currentLang as AlgLang)} · ${tChanging(ic.changingLineDesc || ic.changingLine, currentLang as AlgLang)} → ${tHexagram(ic.transformedHexName, currentLang as AlgLang)}`,
             detail: '',
-            oneLiner: oneLinerIChing
+            oneLiner: oneLinerIChing,
+            // 🔮 E172.7：易经原始数据透传给动态绘卦组件（1:1 绘出当次测算的真实卦象）
+            iching: { hexName: ic.hexName, hexNum: typeof ic.hexNum === 'number' ? ic.hexNum : null, changingLine: typeof ic.changingLine === 'number' ? ic.changingLine : null }
           };
       })()
     : { label: '', value: '--', subValue: '', detail: '', oneLiner: '' };

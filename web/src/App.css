@@ -3241,3 +3241,79 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
   height: 16px;
   flex: none;
 }
+
+/* ═══ 🔮 E172.7（主公军令 2026-12-24）之一：财富报告四张结论卡 Logo 统一规格（全端生效） ═══
+   四卡（八字命盘 / 星座分析 / 易经卦象 / 今日塔罗）图标统一落在 40×40 徽章盒内：
+   · .ks-card-logo        40×40 固定徽章盒（flex-shrink: 0）——四卡图标占位、上下留白与标题基线逐像素齐平；
+   · .ks-card-logo-visual 28×28 视觉框——内部图形统一校准到同一视觉体量（太极 SVG / 星座符号 24px /
+                          易经动态绘卦 SVG 28px / 塔罗动态 emoji 23.8px）；
+   · 易经卦象按当次测算结果动态绘卦（components/IchingHexagramIcon），严禁写死。 */
+.ks-card-logo {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ks-card-logo-visual {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: top;
+}
+.ks-card-logo-visual > svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+  flex: none;
+}
+.ks-card-logo-glyph {
+  font-size: 24px;
+  line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+/* ═══ 🔮 E172.7（主公军令 2026-12-24）之二：移动端（< 768px）财富页宽幅对齐与全覆盖 ═══
+   仅在 < 768px 生效——桌面端（≥ 768px）输入页与报告版宽零改动（上方 E172 / E172.4 / E172.5 桌面档原值不动）。
+   基准（390×844 实测）：缘分密码输入页星盘卡 left 16 / right 374 / width 358；
+   财富输入页主卡原 left 33 / width 324，报告玻璃长卷原 left 33 / width 324，四卡正文内宽仅 105px。
+   宽幅手法：两页外层容器都在 .app（左右内边距 16px）内、#root 另有 1px 透明边框（E168 锁定），
+   故左右各外扩 17px（calc(100% + 34px) + 负外边距）即与屏幕左右边缘齐平、且不引入 100vw
+   （窄窗口经典滚动条场景下 100vw 会多算滚动条宽度而横向溢出）。 */
+@media (max-width: 767.98px) {
+  /* 1. 财富输入页壳层贴边 ⇒ 主卡 / 底部联动提示卡 left 16 / right 374 / width 358，与缘分输入页星盘卡 1:1 */
+  .app > .ks-foreground[data-testid="e168-wealth-form-shell"] {
+    width: calc(100% + 34px) !important; /* 壳层内联 width / max-width / margin 属 E168 防溢出基线（审计锁定，不动），此处覆写 */
+    max-width: none !important;
+    margin-left: -17px !important;
+    margin-right: -17px !important;
+  }
+
+  /* 2. 财富报告页：最外层主容器贴边全覆盖（取消左右外边距与水平留白），玻璃长卷左右边线与屏幕边缘齐平 */
+  .app > .ks-foreground:has(> .ks-report-glass) {
+    width: calc(100% + 34px);
+    max-width: none;
+    margin-left: -17px;
+    margin-right: -17px;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box;
+  }
+  .app > .ks-foreground > .ks-report-glass {
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 18px 10px; /* 正文外层内边距收紧至左右 10px */
+    box-sizing: border-box;
+  }
+
+  /* 内框与四卡同步外扩：列间距 12 → 8px，结论卡内边距 16 → 10px，金色竖线解读块 10px 12px → 8px 10px */
+  .ks-wealth-grid { gap: 8px !important; }
+  .ks-wealth-grid .ks-report-card { padding: 10px !important; }
+  .ks-wealth-grid .ks-card-oneliner { padding: 8px 10px !important; }
+}

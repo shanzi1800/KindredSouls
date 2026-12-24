@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ZodiacIcon from './ZodiacIcon';
-import IChingIcon from './IChingIcon';
+import IchingHexagramIcon from './IchingHexagramIcon';
+import BaziTaijiIcon from './BaziTaijiIcon';
 import TarotIcon from './TarotIcon';
 
 // ── Types ──
@@ -11,6 +12,8 @@ interface DataField {
   detail?: string; // 展开后显示的详细信息（如卦辞）
   oneLiner?: string; // 灵魂释义（军师一句话天机）
   cardId?: number; // 塔罗牌ID (0-21)
+  // 🔮 E172.7：易经原始数据（卦名 / 卦序 / 动爻），供动态绘卦 1:1 读取；缺席时回落解析 value 文本
+  iching?: { hexName?: string | null; hexNum?: number | null; changingLine?: number | null };
 }
 
 interface WealthDataGridProps {
@@ -79,7 +82,8 @@ const WealthDataGrid: React.FC<WealthDataGridProps> = ({ bazi, zodiac, iching, t
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', margin: '20px 0' }}>
+    // 🔮 E172.7：挂 .ks-wealth-grid——移动端 < 768px 由 App.css 收紧列间距至 8px（桌面端保持内联 12px 不变）
+    <div className="ks-wealth-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', margin: '20px 0' }}>
       {CARD_CONFIG.map((card, i) => {
         const field = fields[card.key];
         const ref = (el: HTMLDivElement | null) => { refs.current[i] = el; };
@@ -131,22 +135,32 @@ const WealthDataGrid: React.FC<WealthDataGridProps> = ({ bazi, zodiac, iching, t
               onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.left = '100%'; }}
             />
 
-            {/* 动态图标: 星座/易经/塔罗根据数据变化, 八字固定 */}
-            <div style={{ marginBottom: '8px' }}>
-              {card.key === 'zodiac' && field.value ? (
-                <ZodiacIcon sign={field.value} size={32} color="#D4AF37" />
-              ) : card.key === 'iching' && field.value ? (
-                <IChingIcon hexName={field.value} size={32} color="#D4AF37" />
-              ) : card.key === 'tarot' && field.cardId !== undefined ? (
-                <TarotIcon 
-                  cardId={field.cardId} 
-                  reversed={field.subValue ? /逆|reversed|invertido|renversé|ผ่านกลับ|ngược/.test(field.subValue) : false}
-                  size={32} 
-                  color="#D4AF37" 
-                />
-              ) : (
-                <span style={{ fontSize: '28px', fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}>{card.icon}</span>
-              )}
+            {/* 🔮 E172.7：四卡 Logo 统一规格——40×40 徽章盒（.ks-card-logo）× 28×28 视觉框（.ks-card-logo-visual），
+                四卡图标占位、上下留白与标题基线逐像素齐平。
+                八字 = 统一金色线描太极 SVG；星座 = 24px 星座符号；易经 = 按真实卦象动态绘卦 SVG；塔罗 = 按牌面动态 emoji */}
+            <div className="ks-card-logo" data-card-logo={card.key}>
+              <div className="ks-card-logo-visual">
+                {card.key === 'bazi' ? (
+                  <BaziTaijiIcon />
+                ) : card.key === 'zodiac' && field.value ? (
+                  <ZodiacIcon sign={field.value} size={24} color="#D4AF37" />
+                ) : card.key === 'iching' ? (
+                  <IchingHexagramIcon
+                    hexName={field.iching?.hexName ?? field.value}
+                    hexNum={field.iching?.hexNum}
+                    changingLine={field.iching?.changingLine}
+                  />
+                ) : card.key === 'tarot' && field.cardId !== undefined ? (
+                  <TarotIcon 
+                    cardId={field.cardId} 
+                    reversed={field.subValue ? /逆|reversed|invertido|renversé|ผ่านกลับ|ngược/.test(field.subValue) : false}
+                    size={28} 
+                    color="#D4AF37" 
+                  />
+                ) : (
+                  <span className="ks-card-logo-glyph">{card.icon}</span>
+                )}
+              </div>
             </div>
             <div style={{ fontSize: '11px', color: '#8B8778', marginBottom: '6px', textTransform: (lang === 'vi' ? 'none' : 'uppercase') as 'none' | 'uppercase' }}>
               {card.label[lang] || card.label.en}
@@ -161,7 +175,7 @@ const WealthDataGrid: React.FC<WealthDataGridProps> = ({ bazi, zodiac, iching, t
             )}
             {/* 灵魂释义（军师一句话天机） */}
             {field.oneLiner && (
-              <div style={{ 
+              <div className="ks-card-oneliner" style={{ 
                 marginTop: '12px', 
                 padding: '10px 12px', 
                 background: 'rgba(212, 175, 55, 0.08)',
