@@ -74,8 +74,8 @@ test('E172.2-② 财富：/wealth 输入页登记；/wealth/report 全程登记�
 
 /* ═══════════ ③ 静音 / 禁广告 / 清晰星海 ═══════════ */
 
-test('E172.2-③ 加载过渡页沿用同一背景组件：三参全开、无模糊无降亮、两侧星海 0 压暗', () => {
-  assert.ok(/E172_AMBIENT_PROPS = \{\s*\n\s*disableAudio: true,\s*\n\s*hideAudioControls: true,\s*\n\s*disableAdPlaylist: true,\s*\n\s*\} as const;/.test(BACKDROP), '三参必须全为 true（零音频、零广告轮播）');
+test('E172.2-③ 加载过渡页沿用同一背景组件：三参全开（视频恒静音 · 广告隔离；背景音乐自 E172.6 起由根层音频单例承载）、无模糊无降亮、两侧星海 0 压暗', () => {
+  assert.ok(/E172_AMBIENT_PROPS = \{\s*\n\s*disableAudio: true,\s*\n\s*hideAudioControls: true,\s*\n\s*disableAdPlaylist: true,\s*\n\s*\} as const;/.test(BACKDROP), '三参必须全为 true（视频零发声、零广告轮播；全局静音键与音乐见 audit-e1726）');
   const media = APP_CSS.slice(APP_CSS.indexOf('@media (min-width: 768px) {', APP_CSS.indexOf('E172')));
   const bg = /\.ks-ambient-bg \{([\s\S]*?)\n  \}/.exec(media);
   assert.ok(bg && bg[1].includes('filter: none;') && bg[1].includes('opacity: 1;'), '背景容器须 filter: none + opacity: 1');

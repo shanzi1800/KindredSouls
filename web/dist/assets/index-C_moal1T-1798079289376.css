@@ -3542,3 +3542,45 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
     backdrop-filter: blur(14px);
   }
 }
+
+
+/* ═══ 🔊 E172.6（主公军令 2026-12-23）：全端背景音乐无缝同步——全局迷你静音开关 ═══
+   portal 到 body 的根层固定控件：左上安全区定位（与顶部「← 返回」居中键 / 右上语言胶囊 / 登录胶囊 / 底部灵宠入口零重叠）；
+   层级 z-index: 50——高于前景 z10 与背景 z0，低于灵宠抽屉 z900 及各登录 / 付费弹窗（≥ 9000）；
+   暗色毛玻璃 + 香槟金描边，常驻低透明度、悬停 / 聚焦时提亮；弹窗覆盖时由组件自动隐去。 */
+.ks-bgm-switch {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 50;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  background: rgba(10, 9, 20, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #EAD9A6;
+  opacity: 0.6;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transition: opacity 160ms ease-out, border-color 160ms ease-out;
+}
+.ks-bgm-switch:hover,
+.ks-bgm-switch:focus-visible {
+  opacity: 1;
+  border-color: rgba(212, 175, 55, 0.6);
+}
+.ks-bgm-switch:focus-visible {
+  outline: 2px solid rgba(212, 175, 55, 0.7);
+  outline-offset: 2px;
+}
+.ks-bgm-switch svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

@@ -72,7 +72,7 @@ test('E172.5-①-b 回首页防双视频（登记处与视口无关）：全部�
 
 /* ═══════════ ② iOS Safari 护栏 ═══════════ */
 
-test('E172.5-②-a <video> 移动端护栏：双槽 muted + playsInline + webkit-playsinline + controls=false + 禁画中画；A 槽 autoPlay + loop', () => {
+test('E172.5-②-a <video> 移动端护栏：双槽 muted + playsInline + webkit-playsinline + controls=false + 禁画中画；A 槽 autoPlay + loop（E172.6：video 恒静音，音乐走根层 <audio> 单例）', () => {
   assert.equal(count(CELESTIAL, 'muted={effectiveMuted}'), 2);
   assert.equal(count(CELESTIAL, 'playsInline'), 2);
   assert.equal(count(CELESTIAL, 'webkit-playsinline="true"'), 2, '须带 webkit-playsinline="true"（旧版 iOS Safari 行内播放）');
@@ -85,8 +85,9 @@ test('E172.5-②-a <video> 移动端护栏：双槽 muted + playsInline + webkit
       assert.ok(m[0].includes(attr), `<video> 缺少「${attr}」`);
     }
   }
-  assert.ok(CELESTIAL.includes('const vol = audioLocked ? 0 : 1.0;'), '绝对静音时双槽 volume 归零');
-  assert.ok(CELESTIAL.includes('const effectiveMuted = disableAudio ? true : isMuted;'), '绝对静音时 muted 恒 true');
+  assert.ok(CELESTIAL.includes('const vol = 0;'), 'E172.6：双槽 volume 恒归零（video 永不发声）');
+  assert.ok(CELESTIAL.includes('const effectiveMuted = true;'), 'E172.6：<video> muted 恒 true（解除静音会拉起 iOS 系统播放器，严禁）');
+  assert.equal(count(CELESTIAL, '<video'), 2, '恰两处 <video>（A / B 双槽）；E172.6 音乐走根层 <audio> 单例');
 });
 
 test('E172.5-②-b 低电量 / 自动播放受限兜底：视频 opacity 由 onCanPlay 就绪态驱动（未就绪不显示破块），Canvas 星辰层独立常驻', () => {

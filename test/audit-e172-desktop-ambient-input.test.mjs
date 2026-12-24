@@ -43,17 +43,18 @@ test('E172-①-a 显式控制参数：三参可选且默认 false（disableAudio
   }
 });
 
-test('E172-①-b 绝对静音：不注册解除静音监听、双槽音量归零、<video> 恒 muted', () => {
-  assert.ok(/if \(audioLocked\) return;\s*\n\s*const unmute = \(\) => \{/.test(CELESTIAL), 'disableAudio 时必须跳过解除静音监听');
-  assert.ok(CELESTIAL.includes('const vol = audioLocked ? 0 : 1.0;'), 'disableAudio 时双槽 volume 必须归零');
-  assert.ok(CELESTIAL.includes('const effectiveMuted = disableAudio ? true : isMuted;'), 'disableAudio 时 muted 必须恒 true');
+test('E172-①-b 绝对静音：不注册解除静音监听、双槽音量归零、<video> 恒 muted（🔊 E172.6：全站 video 恒静音，背景音乐归根层音频单例）', () => {
+  assert.ok(!/setIsMuted|isMuted\b|const unmute = /.test(CELESTIAL), '组件内不得残留任何解除静音 / 静音切换逻辑（音频已归 lib/ambientAudio.ts 单例）');
+  assert.ok(CELESTIAL.includes('const vol = 0;'), 'E172.6：双槽 volume 恒归零（与传参无关）');
+  assert.ok(CELESTIAL.includes('const effectiveMuted = true;'), 'E172.6：<video> muted 恒 true（与传参无关）');
   assert.equal(count(CELESTIAL, 'muted={effectiveMuted}'), 2, 'A / B 双槽都必须绑定 effectiveMuted');
   assert.equal(count(CELESTIAL, 'autoPlay'), 1, 'A 槽 autoPlay 保持（强制 muted autoPlay loop playsInline）');
 });
 
-test('E172-①-c 音频开关：hideAudioControls ⇒ 无点击切换、视频层 pointer-events: none（零音量/静音按钮）', () => {
-  assert.ok(CELESTIAL.includes('const noAudioControls = hideAudioControls || disableAudio;'), '必须以 noAudioControls 统一判定');
-  assert.equal(count(CELESTIAL, 'onClick={noAudioControls ? undefined : () => setIsMuted(m => !m)}'), 2, '双槽点击切换静音必须受控');
+test('E172-①-c 音频开关：视频层无点击切换、pointer-events: none（零音量/静音按钮——全局静音键由根层单例提供，见 E172.6）', () => {
+  assert.ok(CELESTIAL.includes('const noAudioControls = true;'), 'E172.6：视频层恒不接管点击（noAudioControls 恒 true）');
+  assert.ok(!/onClick=/.test(CELESTIAL), 'E172.6：视频不得再有点击切换静音（全局静音键由根层单例提供）');
+  assert.equal(count(CELESTIAL, '<video'), 2, '恰两处 <video>（A / B 双槽），不得新增任何媒体元素');
   assert.equal(count(CELESTIAL, "pointerEvents: noAudioControls ? 'none' :"), 2, '双槽 pointer-events 必须受控');
   assert.ok(!/<(button|audio)[\s\S]{0,200}(mute|volume)/i.test(CELESTIAL), '组件内不得渲染任何音量/静音按钮或 <audio>');
 });
@@ -66,11 +67,13 @@ test('E172-①-d 广告解耦：disableAdPlaylist ⇒ 不拉取 bg-queue.json �
 
 /* ═══════════ ② 首页无参调用零回归 ═══════════ */
 
-test('E172-② 首页落地页仍为无参 <CelestialBackground />（音频与广告位逻辑逐字不变）', () => {
+test('E172-② 首页落地页仍为无参 <CelestialBackground />（广告位逻辑不变；音频自 E172.6 起归根层单例）', () => {
   assert.equal(count(APP, '<CelestialBackground'), 1, 'App.tsx 仅首页落地页挂载一次 CelestialBackground');
   assert.ok(APP.includes('<CelestialBackground />'), '首页必须保持无参调用');
   assert.ok(APP.includes("import CelestialBackground from './components/CelestialBackground';"), '首页引入保持');
-  assert.ok(!APP.includes('<CelestialBackground disableAudio'), '首页不得带 disableAudio（音乐逻辑不变）');
+  assert.ok(!APP.includes('<CelestialBackground disableAudio'), '首页不得带 disableAudio');
+  // 🔊 E172.6：背景音乐 = App 根层音频单例（lib/ambientAudio.ts），首页落地页自身零音频元素
+  assert.equal(count(APP, '<audio'), 0, '首页落地页不得出现 <audio>（音乐由根层单例承载）');
 });
 
 /* ═══════════ ③ AmbientBackdrop 移动端条件渲染 ═══════════ */
@@ -222,7 +225,8 @@ test('E172-⑤-d 财富输入页结构保持：壳层尺寸 / 最小高 / 静态
 
 test('E172-⑤-e 两条输入页均不得挂载独立对话窗或音频/广告逻辑（全局交互唯一性红线）', () => {
   for (const [name, src] of [['App.tsx InputPage', compatBlock], ['WealthPage.tsx', WEALTH]]) {
-    assert.ok(!/<audio[\s>]/i.test(src), `${name} 不得出现 <audio>`);
+    assert.ok(!/<audio[\s>]/i.test(src), `${name} 不得出现 <audio>（E172.6：背景音乐由根层音频单例统一承载，页面自身零音频元素）`);
+    assert.ok(!/ambientAudio|bgmToggle/.test(src), `${name} 不得自建音频逻辑（统一走全局单例）`);
     assert.ok(!/bg-queue\.json/.test(src), `${name} 不得直接拉取广告队列配置`);
     assert.ok(!/FamiliarChatSheet|FamiliarOverlay/.test(src), `${name} 不得挂载独立对话窗`);
   }

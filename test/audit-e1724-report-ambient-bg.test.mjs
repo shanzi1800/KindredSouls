@@ -106,8 +106,8 @@ test('E172.4-④ 层级：背景 / 托底仍 z0 · pointer-events none 永居底
 
 /* ═══════════ ⑤ 静音 / 禁广告 ═══════════ */
 
-test('E172.4-⑤ 背景画质与静音锁定不变：三参全开、无模糊无降亮、两侧星海 0 压暗', () => {
-  assert.ok(/E172_AMBIENT_PROPS = \{\s*\n\s*disableAudio: true,\s*\n\s*hideAudioControls: true,\s*\n\s*disableAdPlaylist: true,\s*\n\s*\} as const;/.test(BACKDROP), '三参必须全为 true');
+test('E172.4-⑤ 背景画质与视频静音锁定不变：三参全开（背景音乐自 E172.6 起由根层音频单例承载、全局静音键常驻）、无模糊无降亮、两侧星海 0 压暗', () => {
+  assert.ok(/E172_AMBIENT_PROPS = \{\s*\n\s*disableAudio: true,\s*\n\s*hideAudioControls: true,\s*\n\s*disableAdPlaylist: true,\s*\n\s*\} as const;/.test(BACKDROP), '三参必须全为 true（视频恒静音 + 广告隔离；音乐走根层单例，见 audit-e1726）');
   assert.ok(BACKDROP.includes('<CelestialBackground {...E172_AMBIENT_PROPS} />'), '背景组件须整体复用首页组件');
   const media = APP_CSS.slice(APP_CSS.indexOf('@media (min-width: 768px) {', APP_CSS.indexOf('E172（主公军令 2026-12-23）')));
   const bg = /\.ks-ambient-bg \{([\s\S]*?)\n  \}/.exec(media);
