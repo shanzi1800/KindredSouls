@@ -3000,6 +3000,31 @@ html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.
   .ks-chat-flow { flex: 1 1 0%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 }
 
+/* ═══ 🐂 E173.3（主公军令 2026-12-25）：移动端专属顶栏毫米级联动微调 ═══
+   换算标尺 1mm = 4px / 2mm = 8px。严格限定 (max-width: 767px)，桌面 ≥768px 零改动。
+   三项全部靠「收紧文档流间距」而非 transform: translateY 单挪某一行，保证其下所有内容自然联动：
+   ① .ks-chat-status margin-top: -4px  ⇒ 默契行（含呼吸圆点）及其下方的分割线、消息区、首条气泡整体 -4px；
+   ② .ks-chat-head padding-bottom 10→6px ⇒ 分割线及其下方消息区再 -4px（累计净 -8px = 2mm），
+      气泡距横线间距（flow padding 12px）零改动，底部输入区贴底不动，flow flex:1 额外获得 8px 可读视口；
+   ③ .ks-chat-sheet top: -8px + height/max-height calc(100dvh + 8px) ⇒ 只把顶边纯向上外扩 8px、
+      底边锚定不变；同时 .ks-chat-head padding-top +8px（12→20，且并入 env(safe-area-inset-top)）
+      完全抵消顶边上移对内部的牵引 ⇒ 头像 / 名称 / 灵犀星 / 关闭键屏幕 Y 与改前逐像素持平，
+      而尾尖距对话框顶边净增 8px 上沿呼吸空间（head/sheet 均零 overflow 裁切）。 */
+@media (max-width: 767px) {
+  .ks-chat-sheet {
+    top: -8px;
+    height: calc(100vh + 8px);
+    height: calc(100dvh + 8px);
+    max-height: calc(100vh + 8px);
+    max-height: calc(100dvh + 8px);
+  }
+  .ks-chat-head {
+    padding-top: max(20px, calc(env(safe-area-inset-top) + 8px));
+    padding-bottom: 6px;
+  }
+  .ks-chat-status { margin-top: -4px; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    🐾🏆💠 E105（主公军令 2026-10-30）：伴读共鸣／命盘金卡／骨架承接样式
    ═══════════════════════════════════════════════════════════════════ */

@@ -310,3 +310,32 @@ function pyProbe(t, check) {
   assert.equal(res.status, 0, 'PIL 解码头像失败：' + String(res.stderr).slice(0, 300));
   check(JSON.parse(res.stdout));
 }
+
+/* ══════════ 九、E173.3 移动端专属毫米级联动微调（严格限定 <768px） ══════════ */
+test('E173.3-⑫ 联动样式：默契行 -4 / 分割线再 -4 / 顶边纯外扩 8px + padding-top +8px 抵消，且桌面 ≥768px 零改动', () => {
+  // 注释不参与静态判定（先把块注释剥净），避免注释里的参数描述干扰「桌面零改动」检查
+  const bare = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const mb = [...bare.matchAll(/@media \(max-width: 767px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.ks-chat-status'));
+  assert.ok(mb, '须存在 @media (max-width: 767px) 移动端联动块（桌面 ≥768px 不受影响）');
+  // ③ 只抬顶边、底边锚定不变：top -8 + height/max-height +8
+  assert.match(mb, /\.ks-chat-sheet\s*\{[^}]*top:\s*-8px/, '移动端舱体顶边须纯向上外扩 8px');
+  assert.match(mb, /\.ks-chat-sheet\s*\{[^}]*height:\s*calc\(100dvh \+ 8px\)/, '移动端舱体 height 须同步 +8px 保持底边锚定');
+  assert.match(mb, /\.ks-chat-sheet\s*\{[^}]*max-height:\s*calc\(100dvh \+ 8px\)/, '移动端舱体 max-height 须同步 +8px');
+  // ③ 顶栏 padding-top +8px 抵消牵引（并入 iOS 安全区）
+  assert.match(mb, /\.ks-chat-head\s*\{[^}]*padding-top:\s*max\(20px,\s*calc\(env\(safe-area-inset-top\) \+ 8px\)\)/, '顶栏 padding-top 须 +8px 并保留 env(safe-area-inset-top) 护栏');
+  // ② 分割线及下方再 -4px（10→6）
+  assert.match(mb, /\.ks-chat-head\s*\{[^}]*padding-bottom:\s*6px/, '顶栏 padding-bottom 须 10→6px（-4px）');
+  // ① 默契行（含呼吸圆点）及下方自然联动 -4px（文档流收紧，禁用 translateY 单挪）
+  assert.match(mb, /\.ks-chat-status\s*\{[^}]*margin-top:\s*-4px/, '默契行须以 margin-top:-4px 收紧文档流');
+  assert.ok(!/translateY/.test(mb), '严禁仅用 transform: translateY 单独挪动默契行（下方须自然联动）');
+  // 桌面 ≥768px 零改动：767px 块之外的所有 CSS 不得出现本役特征声明
+  const desktop = bare.replace(/@media \(max-width: 767px\)\s*\{[\s\S]*?\n\}/g, '');
+  for (const sig of ['calc(100dvh + 8px)', 'margin-top: -4px', 'top: -8px', 'padding-top: max(20px']) {
+    assert.ok(!desktop.includes(sig), `E173.3 声明「${sig}」泄漏到桌面/全局规则（桌面须零改动）`);
+  }
+  const head = rule('.ks-chat-head');
+  assert.match(decl(head, 'padding') || '', /^4px 2px 10px$/, '桌面/基础顶栏 padding 须保持 4px 2px 10px');
+  assert.equal(decl(head, 'gap'), '3px', '桌面/基础顶栏 gap 须保持 3px');
+  assert.match(decl(head, 'border-bottom') || '', /1px solid/, '分割横线 border-bottom 须保留');
+  assert.equal(decl(rule('.ks-chat-status'), 'margin-top'), undefined, '默契行基础规则不得含 margin-top（桌面零改动）');
+});
