@@ -2692,6 +2692,24 @@ html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.
   .ks-chat-status { margin-top: -4px; }
 }
 
+/* ═══ 🐂 E173.5（主公军令 2026-12-25）：PC 端专属顶栏毫米级文档流联动微调 ═══
+   换算标尺 1mm = 4px / 2mm = 8px。严格限定 @media (min-width: 768px)，移动端 <768px 零回归
+   （E173.4 移动端已彻底定版：767px 块与 E160 全屏基座一律不碰）。
+   与移动端 E173.3 同标准的两项「文档流收紧」，绝不使用 transform: translateY 单独挪动默契行：
+   ① .ks-chat-status margin-top: -4px ⇒ 默契行（含呼吸圆点）及其下方分割线、消息区、首条气泡整体 -4px；
+      head 为 flex column + gap:3px，负 margin 收紧文档流 ⇒ head 内容高度同步 -4px，
+      status.top -4 且默契行与灵宠底部四爪仍有 7px 清晰间距（桌面实测 11→7px），零重叠；
+   ② .ks-chat-head padding-bottom 10→6px ⇒ 分割线及下方消息区再 -4px（累计净 -8px = 2mm），
+      气泡距横线间距（flow padding 12px）零改动，底部快捷胶囊 / 输入框贴底不动，
+      flow flex:1 额外获得 8px 可读视口；
+   桌面外框位置与高度、左右停靠（Milo 右下 / Sophia 左下）、头像尺寸与 E173.2 的 -4/-8 偏移、
+   名称 / 灵犀星徽章 / 关闭键全部 0px 位移零改动。本块置于基础规则与移动端覆盖块之后
+   （同特异度靠源序覆盖），≥768px 生效，<768px 完全不命中。 */
+@media (min-width: 768px) {
+  .ks-chat-status { margin-top: -4px; }
+  .ks-chat-head { padding-bottom: 6px; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    🐾🏆💠 E105（主公军令 2026-10-30）：伴读共鸣／命盘金卡／骨架承接样式
    ═══════════════════════════════════════════════════════════════════ */

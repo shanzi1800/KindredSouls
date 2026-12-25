@@ -35,6 +35,18 @@ function decl(body, prop) {
   const m = new RegExp(`(?:^|;)\\s*(?:/\\*[^*]*\\*/\\s*)?${prop}\\s*:\\s*([^;]+)`).exec(body);
   return m ? m[1].trim() : undefined;
 }
+/* 🐂 E173.5：严格区分断点 —— 返回剥离「移动端 767px 块」与「桌面 E173.5 (min-width:768px) 块」后的 CSS，
+   用于断言毫米级联动声明只出现在这两个专属断点内，绝不泄漏到全局 / 其他断点规则。 */
+function outsideBreakpoints(css) {
+  return css
+    .replace(/@media \(max-width: 767px\)\s*\{[\s\S]*?\n\}/g, '')
+    .replace(/@media \(min-width: 768px\)\s*\{[\s\S]*?\n\}/g, (m) => (m.includes('.ks-chat-status') ? '' : m));
+}
+/* 取某断点块正文（767px 移动端 / 768px+ 桌面），可选按特征筛选 */
+function mediaBlock(css, query, signature) {
+  return [...css.matchAll(new RegExp(`@media \\(${query}\\)\\s*\\{([\\s\\S]*?)\\n\\}`, 'g'))]
+    .map((m) => m[1]).find((b) => !signature || b.includes(signature)) || null;
+}
 /* 纯 Node 解析 WebP 容器头：VP8X（带 Alpha 标志位）/ VP8L（无损，恒带 Alpha）/ VP8 （有损，无 Alpha） */
 function webpInfo(buf) {
   assert.equal(buf.toString('latin1', 0, 4), 'RIFF', '须为 RIFF 容器');
@@ -312,10 +324,10 @@ function pyProbe(t, check) {
 }
 
 /* ══════════ 九、E173.3 移动端专属毫米级联动微调（严格限定 <768px） ══════════ */
-test('E173.3-⑫ 联动样式：默契行 -4 / 分割线再 -4 / +8px 有效 padding-top 单源（E173.4 顶边锁 0 后真实生效），且桌面 ≥768px 零改动', () => {
-  // 注释不参与静态判定（先把块注释剥净），避免注释里的参数描述干扰「桌面零改动」检查
+test('E173.3-⑫ 联动样式：默契行 -4 / 分割线再 -4 / +8px 有效 padding-top 单源（E173.4 顶边锁 0 后真实生效），且声明严格限定在专属断点内', () => {
+  // 注释不参与静态判定（先把块注释剥净），避免注释里的参数描述干扰「断点零泄漏」检查
   const bare = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  const mb = [...bare.matchAll(/@media \(max-width: 767px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.ks-chat-status'));
+  const mb = mediaBlock(bare, 'max-width: 767px', '.ks-chat-status');
   assert.ok(mb, '须存在 @media (max-width: 767px) 移动端联动块（桌面 ≥768px 不受影响）');
   // 🐂 E173.4：根治 y<0 裁切失效 —— 舱体外框锁 top:0 / 100dvh，杜绝屏外负位移
   const sheetBlock = /\.ks-chat-sheet\s*\{([^}]*)\}/.exec(mb);
@@ -331,10 +343,10 @@ test('E173.3-⑫ 联动样式：默契行 -4 / 分割线再 -4 / +8px 有效 pad
   // ① 默契行（含呼吸圆点）及下方自然联动 -4px（文档流收紧，禁用 translateY 单挪）
   assert.match(mb, /\.ks-chat-status\s*\{[^}]*margin-top:\s*-4px/, '默契行须以 margin-top:-4px 收紧文档流');
   assert.ok(!/translateY/.test(mb), '严禁仅用 transform: translateY 单独挪动默契行（下方须自然联动）');
-  // 桌面 ≥768px 零改动：767px 块之外的所有 CSS 不得出现本役特征声明
-  const desktop = bare.replace(/@media \(max-width: 767px\)\s*\{[\s\S]*?\n\}/g, '');
+  // 断点零泄漏：767px 移动块与 E173.5 桌面 768+ 块之外的所有 CSS 不得出现本役特征声明
+  const outside = outsideBreakpoints(bare);
   for (const sig of ['calc(100dvh + 8px)', 'margin-top: -4px', 'top: -8px', 'padding-top: max(20px']) {
-    assert.ok(!desktop.includes(sig), `E173.3/E173.4 声明「${sig}」泄漏到桌面/全局规则（桌面须零改动）`);
+    assert.ok(!outside.includes(sig), `E173.3/E173.4/E173.5 声明「${sig}」泄漏到全局/其他断点规则`);
   }
   const head = rule('.ks-chat-head');
   assert.match(decl(head, 'padding') || '', /^4px 2px 10px$/, '桌面/基础顶栏 padding 须保持 4px 2px 10px');
@@ -350,7 +362,7 @@ test('E173.4-⑬ 可见视口顶边：全站无屏外负位移、767px 块内 to
   assert.ok(!/top:\s*-8px/.test(bare), '全站须彻底移除 top:-8px（rect.top < 0 会被浏览器裁出视口）');
   assert.ok(!/calc\(100dvh \+ 8px\)/.test(bare), '全站须彻底移除 calc(100dvh + 8px) 屏外高度外扩');
   // 767px 块内：top 锁 0 + 100dvh 底边锚定 + +8px 有效 padding-top 三者共存 ⇒ visibleTopGap 净增 8px
-  const mb = [...bare.matchAll(/@media \(max-width: 767px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.ks-chat-status'));
+  const mb = mediaBlock(bare, 'max-width: 767px', '.ks-chat-status');
   assert.ok(mb, '须存在 767px 移动端块');
   // 除默契行的 -4px 文档流收紧外，舱体/顶栏不得另加负 margin-top 造成屏外位移
   for (const sel of ['.ks-chat-sheet', '.ks-chat-head']) {
@@ -362,18 +374,56 @@ test('E173.4-⑬ 可见视口顶边：全站无屏外负位移、767px 块内 to
   assert.ok(/padding-top:\s*max\(20px,\s*calc\(env\(safe-area-inset-top\) \+ 8px\)\)/.test(mb), '767px 块内须保留 +8px 有效 padding-top（负 top 移除后真实生效，含 iOS 安全区护栏）');
   assert.ok(/padding-bottom:\s*6px/.test(mb) && /margin-top:\s*-4px/.test(mb), 'E173.3 三段紧凑间距声明须 100% 原样保留（不回弹）');
   // E160 全屏基座（768px 块）：inset:0 / 100dvh 恒为顶边贴 0 的基座，零改动
-  const e160 = [...bare.matchAll(/@media \(max-width: 768px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('position: fixed') && b.includes('.ks-chat-sheet'));
+  const e160 = mediaBlock(bare, 'max-width: 768px', 'position: fixed');
   assert.ok(e160, 'E160 移动端全屏基座块须存在');
   assert.match(e160, /\.ks-chat-sheet\s*\{[^}]*inset:\s*0/, '基座须 position:fixed; inset:0（顶边本就贴 0，无法向 y<0 扩展）');
   assert.match(e160, /height:\s*100dvh/, '基座 height 须 100dvh');
   assert.match(e160, /max-height:\s*100dvh/, '基座 max-height 须 100dvh');
   assert.match(e160, /\.ks-chat-head\s*\{[^}]*padding-top:\s*max\(12px, env\(safe-area-inset-top\)\)/, '基座顶栏 padding-top 护栏须原样保留');
-  // 桌面 ≥768px 零回归：767px 块外不得出现本役/上役任何移动端特征声明
-  const desktop = bare.replace(/@media \(max-width: 767px\)\s*\{[\s\S]*?\n\}/g, '');
+  // 断点零泄漏：767px 移动块与 E173.5 桌面 768+ 块外不得出现任何断点专属声明
+  const outside = outsideBreakpoints(bare);
   for (const sig of ['margin-top: -4px', 'padding-top: max(20px', 'calc(100dvh + 8px)', 'top: -8px']) {
-    assert.ok(!desktop.includes(sig), `移动端声明「${sig}」泄漏到桌面/全局规则（桌面须逐像素零改动）`);
+    assert.ok(!outside.includes(sig), `断点专属声明「${sig}」泄漏到全局/其他断点规则`);
   }
   assert.match(decl(rule('.ks-chat-sheet'), 'padding') || '', /^0 14px calc\(10px \+ env\(safe-area-inset-bottom\)\)$/, '桌面/基础舱体 padding 须原样保留');
   assert.equal(decl(rule('.ks-chat-head'), 'gap'), '3px', '顶栏 gap 须 3px');
+  assert.equal(PKG.scripts['test:astro'].split('&&').map((x) => x.trim()).filter(Boolean).length, 134, '链段数仍 134');
+});
+
+/* ══════════ 十一、E173.5 PC 端专属毫米级联动（严格区分 ≥768px 与 <768px 断点） ══════════ */
+test('E173.5-⑭ 桌面端联动：仅 (min-width:768px) 块内 status margin-top:-4px + head padding-bottom:6px，767px 移动块与基础规则零改动', () => {
+  const bare = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  // 🖥 桌面专属块：与移动端同标准的两项文档流收紧，恰好 -4 / 再 -4（累计 -8px）
+  const db = mediaBlock(bare, 'min-width: 768px', '.ks-chat-status');
+  assert.ok(db, '须存在 @media (min-width: 768px) 桌面端联动块（Milo 右下 / Sophia 左下同步生效）');
+  assert.match(db, /\.ks-chat-status\s*\{[^}]*margin-top:\s*-4px/, '桌面默契行须以 margin-top:-4px 收紧文档流（1mm，其下自然联动）');
+  assert.match(db, /\.ks-chat-head\s*\{[^}]*padding-bottom:\s*6px/, '桌面顶栏 padding-bottom 须 10→6px（再 -4px，分割线及下方累计 -8px）');
+  assert.ok(!/translateY/.test(db), '严禁仅用 transform: translateY 单独挪动默契行（须文档流收紧）');
+  // 🔴 严格区分断点：桌面块内不得混入移动端外框/安全区/顶边声明
+  assert.ok(!/100dvh|padding-top|top:\s*0|calc\(100dvh \+|max\(20px/.test(db), '桌面块不得混入 E173.4 移动端顶边/安全区声明（断点须严格隔离）');
+  // 📱 移动端 767px 块：E173.4 定版须 100% 原样（外框、可见顶距、默契行、分割线零回归）
+  const mb = mediaBlock(bare, 'max-width: 767px', '.ks-chat-status');
+  assert.ok(mb, '767px 移动端块须存在');
+  const msheet = /\.ks-chat-sheet\s*\{([^}]*)\}/.exec(mb);
+  assert.ok(msheet && /top:\s*0/.test(msheet[1]) && /height:\s*100dvh/.test(msheet[1]) && /max-height:\s*100dvh/.test(msheet[1]), '移动端舱体 top:0/100dvh 须原样（E173.4 定版）');
+  assert.ok(/padding-top:\s*max\(20px,\s*calc\(env\(safe-area-inset-top\) \+ 8px\)\)/.test(mb), '移动端 +8px 有效 padding-top 须原样（可见顶距 12px 不回弹）');
+  assert.match(mb, /\.ks-chat-head\s*\{[^}]*padding-bottom:\s*6px/, '移动端分割线间距须原样');
+  assert.match(mb, /\.ks-chat-status\s*\{[^}]*margin-top:\s*-4px/, '移动端默契行间距须原样');
+  // E160 全屏基座零改动
+  const e160 = mediaBlock(bare, 'max-width: 768px', 'position: fixed');
+  assert.ok(e160 && /\.ks-chat-sheet\s*\{[^}]*inset:\s*0/.test(e160), 'E160 移动端全屏基座须原样');
+  // 🖥 桌面/全局基础规则零改动：外框、顶栏、头像尺寸与偏移、停靠一律不碰
+  assert.match(decl(rule('.ks-chat-head'), 'padding') || '', /^4px 2px 10px$/, '基础顶栏 padding 简写须保持 4px 2px 10px（桌面块只覆盖 padding-bottom）');
+  assert.equal(decl(rule('.ks-chat-head'), 'gap'), '3px', '基础顶栏 gap 须 3px');
+  assert.match(decl(rule('.ks-chat-head'), 'border-bottom') || '', /1px solid/, '分割横线 border-bottom 须保留');
+  assert.equal(decl(rule('.ks-chat-status'), 'margin-top'), undefined, '默契行基础规则不得含 margin-top（只在断点块内覆盖）');
+  assert.equal(decl(rule('.ks-chat-sheet'), 'height'), '55vh', '基础舱体 height 须原样');
+  assert.match(decl(rule('.ks-chat-sheet'), 'padding') || '', /^0 14px calc\(10px \+ env\(safe-area-inset-bottom\)\)$/, '基础舱体 padding 须原样');
+  assert.equal(decl(rule('.ks-chat-avatar-slot'), 'transform'), 'translate(-4px, -8px)', 'E173.2 头像偏移须原样');
+  // 断点零泄漏：两个专属块之外不得出现毫米级联动声明
+  const outside = outsideBreakpoints(bare);
+  for (const sig of ['margin-top: -4px', 'padding-top: max(20px', 'calc(100dvh + 8px)', 'top: -8px']) {
+    assert.ok(!outside.includes(sig), `断点专属声明「${sig}」泄漏到全局/其他断点规则`);
+  }
   assert.equal(PKG.scripts['test:astro'].split('&&').map((x) => x.trim()).filter(Boolean).length, 134, '链段数仍 134');
 });
