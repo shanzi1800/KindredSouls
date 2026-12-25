@@ -2251,13 +2251,39 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   justify-content: space-between;
   gap: 10px;
 }
+/* 🐂 E173（主公军令 2026-12-25）：顶栏头像精修 —— 头像占位槽 48×48 锁定（flex: 0 0 48px ·
+   flex-shrink:0 · overflow 可见，禁圆角裁切）：新头像带「左侧环绕身体、尾尖翘卷至头顶上方」的
+   完整星空尾巴，槽内留足余量保证尾尖与左侧弧线完整入画；::before 为极淡径向星光托底，
+   暗色舱底上灵宠与尾缘不融黑。与右侧名称 / 灵犀星胶囊 / ✕ 保持垂直居中（row 的 align-items:center）。 */
+.ks-chat-avatar-slot {
+  position: relative;
+  flex: 0 0 48px;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  border-radius: 0;
+}
+.ks-chat-avatar-slot::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(154, 126, 240, 0.20), rgba(212, 175, 55, 0.06) 62%, transparent 100%);
+  pointer-events: none;
+}
 .ks-chat-avatar {
-  width: 42px;
-  height: 42px;
+  position: relative;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+  /* 🐂 E173：旧纯黑投影在暗舱里会让尾缘发黑 ⇒ 改柔紫星光微光（黑色投影减弱保留立体感） */
+  filter: drop-shadow(0 0 5px rgba(176, 148, 255, 0.45)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.32));
   animation: ksChatBreathe 4.6s ease-in-out infinite;
-  flex: 0 0 auto;
+  flex: 0 0 48px;
+  flex-shrink: 0;
 }
 .ks-chat-sophia .ks-chat-avatar { animation-duration: 5.4s; }
 @keyframes ksChatBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }

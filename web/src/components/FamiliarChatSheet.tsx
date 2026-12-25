@@ -21,8 +21,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
-import miloSprite from '../assets/familiar_milo.webp';
-import sophiaSprite from '../assets/familiar_sophia.webp';
+// 🐂 E173（主公军令 2026-12-25）：对话舱顶栏专用头像 —— 原本体像素 × 原尾层素材合成（512×512 透明底）：
+// 尾巴自左下伸出、顺左侧弧线向上环绕、尾尖翘卷至头顶上方；Milo / Sophia 朝向完全一致（尾均在左）。
+// 首页骑键主视觉与定制页仍用上方 familiar_milo / familiar_sophia 原图，本役零触碰。
+import miloAvatar from '../assets/familiar_milo_avatar.webp';
+import sophiaAvatar from '../assets/familiar_sophia_avatar.webp';
 // @ts-ignore —— 纯逻辑核（本命真值提取；形状由既有 E46/E49 闸门守备）
 import { extractBirthTruth, readFamiliarRecord, familiarChartSig } from '../lib/familiarHome.mjs';
 // 🏆 E112-刀二（主公军令 2026-11-01）：最近解锁付费报告读取（形状守卫 fail-closed）
@@ -1660,7 +1663,8 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
   // 🔴 后继化（E164.1，主公军令 2026-12-07 定稿）：E164 分时段生活胶囊整体撤回——日常能力全部内化进 SOUL OS 内核，
   //    用户随口问再答；胶囊栏恢复 chatQ1/chatQ3 纯双核心专业入口（E142.1 钦定铁律原样）。
   const pills = [t('familiar.chatQ1'), t('familiar.chatQ3')];
-  const avatar = ip === 'Milo' ? miloSprite : sophiaSprite;
+  // 🐂 E173：顶栏头像换用带完整翘顶尾巴的新头像（两位灵宠同朝向：尾在左、翘卷至头顶上方）
+  const avatar = ip === 'Milo' ? miloAvatar : sophiaAvatar;
 
   return createPortal(
     /* 🐾 E77（主公亲令 2026-10-20）: 桌面悬浮舱按**角色朝向**左右镜像 ——
@@ -1688,10 +1692,15 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
             病灶（主公实测图实锤）；Sophia/Milo 共用同一结构零分叉。 */}
         <div className="ks-chat-head">
           <div className="ks-chat-head-row">
-            <img
-              className={`ks-chat-avatar${avatarBreathe ? ' ks-chat-avatar-breathe' : ''}`}
-              src={avatar} alt="" draggable={false}
-            />
+            {/* 🐂 E173（主公军令 2026-12-25）：头像占位槽 48×48 锁定（flex: 0 0 48px · overflow 可见 · 极淡径向星光托底）——
+                翘顶尾尖与左侧环绕弧线完整入画、不被圆角/溢出裁切，暗色舱底上尾缘不发黑。 */}
+            <span className="ks-chat-avatar-slot" data-testid="chat-avatar-slot" data-familiar-ip={ip.toLowerCase()} aria-hidden="true">
+              <img
+                className={`ks-chat-avatar${avatarBreathe ? ' ks-chat-avatar-breathe' : ''}`}
+                src={avatar} alt="" draggable={false}
+                data-testid="chat-avatar"
+              />
+            </span>
             <div className="ks-chat-name">{name}</div>
             {/* 🏆 E112-刀三：灵犀星徽章归位——与标题行平行靠右（✕ 左侧），
                 深空黑金轻奢胶囊 [ ✦ 灵犀星: N ]；首页按钮下方旧徽章已拆除。
