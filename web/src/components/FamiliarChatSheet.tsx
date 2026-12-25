@@ -1692,8 +1692,9 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
             病灶（主公实测图实锤）；Sophia/Milo 共用同一结构零分叉。 */}
         <div className="ks-chat-head">
           <div className="ks-chat-head-row">
-            {/* 🐂 E173（主公军令 2026-12-25）：头像占位槽 48×48 锁定（flex: 0 0 48px · overflow 可见 · 极淡径向星光托底）——
-                翘顶尾尖与左侧环绕弧线完整入画、不被圆角/溢出裁切，暗色舱底上尾缘不发黑。 */}
+            {/* 🐂 E173.2（主公军令 2026-12-25）：头像槽桌面 64×64 / 移动 54×54，
+                撤除发雾底晕改干净立体暗影，并统一左上微调 -4px / -8px（CSS 单源）；
+                flex-shrink:0 · object-fit:contain · overflow 可见 ⇒ 翘顶尾尖与左侧毛流零裁切。 */}
             <span className="ks-chat-avatar-slot" data-testid="chat-avatar-slot" data-familiar-ip={ip.toLowerCase()} aria-hidden="true">
               <img
                 className={`ks-chat-avatar${avatarBreathe ? ' ks-chat-avatar-breathe' : ''}`}

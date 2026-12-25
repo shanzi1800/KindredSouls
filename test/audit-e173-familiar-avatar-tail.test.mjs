@@ -136,7 +136,7 @@ print(json.dumps(out))
 });
 
 /* ══════════ 四、顶栏头像容器：锁定占位 · 不裁切尾巴 ══════════ */
-test('E173-④ 容器：头像槽 48×48 · flex-shrink:0 · overflow 可见 · 无圆角裁切 · ≥44px', () => {
+test('E173-④ 容器：头像槽桌面 64×64 / 移动 54×54 · flex-shrink:0 · overflow 可见 · 无圆角裁切', () => {
   const slot = rule('.ks-chat-avatar-slot');
   const avatar = rule('.ks-chat-avatar');
   assert.ok(slot && avatar, '.ks-chat-avatar-slot / .ks-chat-avatar 规则须存在');
@@ -144,12 +144,21 @@ test('E173-④ 容器：头像槽 48×48 · flex-shrink:0 · overflow 可见 · 
     assert.match(decl(body, 'flex-shrink'), /^0$/, `${name} 须 flex-shrink: 0`);
     assert.ok(!/hidden|clip/.test(decl(body, 'overflow') || 'visible'), `${name} 不得 overflow:hidden/clip（会裁掉翘顶尾尖）`);
     const size = Number.parseInt(decl(body, 'width'), 10);
-    assert.ok(size >= 44 && size <= 48, `${name} 宽须 44–48px（实得 ${size}）`);
+    assert.equal(size, 64, `${name} 桌面宽须 64px（E173.2 锐度升级，实得 ${size}）`);
     assert.equal(decl(body, 'height'), decl(body, 'width'), `${name} 须正方形占位`);
   }
   assert.equal(decl(slot, 'border-radius'), '0', '头像槽不得圆角裁切');
   assert.equal(decl(avatar, 'object-fit'), 'contain', '头像须 object-fit: contain');
-  assert.match(decl(avatar, 'flex') || '', /^0 0 48px$/, '头像 flex 须锁定 0 0 48px');
+  assert.match(decl(avatar, 'flex') || '', /^0 0 64px$/, '头像 flex 须锁定 0 0 64px');
+  // 🐂 E173.2：移动端 <768px 抽屉顶栏同步放大至 54×54（位移沿用槽上的单源声明）
+  const mobs = [...CSS.matchAll(/@media \(max-width: 768px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+  const mb = mobs.find((b) => b.includes('.ks-chat-avatar-slot'));
+  assert.ok(mb, '移动端媒体查询须含头像槽尺寸覆盖');
+  assert.match(mb, /\.ks-chat-avatar-slot\s*\{[^}]*width:\s*54px/, '移动端头像槽须 54px');
+  assert.match(mb, /\.ks-chat-avatar\s*\{[^}]*width:\s*54px/, '移动端头像 img 须 54px');
+  // 🐂 E173.2：撤除发雾柔紫径向微光托底，改干净立体暗影
+  assert.ok(!/\.ks-chat-avatar-slot::before/.test(CSS), '须撤除 ::before 柔紫径向微光托底（暗舱泛灰雾）');
+  assert.match(decl(avatar, 'filter') || '', /drop-shadow\(0 4px 10px rgba\(10, 6, 24, 0\.55\)\)/, '头像须用干净立体暗影');
   // JSX：槽包裹头像、带 testid 与角色标识（供双内核实测断言）
   assert.ok(/className="ks-chat-avatar-slot"[^>]*data-testid="chat-avatar-slot"[^>]*data-familiar-ip=\{ip\.toLowerCase\(\)\}/.test(SHEET), '头像槽须带 chat-avatar-slot / data-familiar-ip');
   assert.ok(/className=\{`ks-chat-avatar\$\{[^}]*\}`\}[\s\S]{0,160}?src=\{avatar\}[\s\S]{0,80}?data-testid="chat-avatar"/.test(SHEET), '头像 img 须带 chat-avatar testid');
@@ -229,16 +238,16 @@ test('E173.1-⑦ 透明底净化：四角 Alpha=0 · 主体外围零杂点零水
     }
   });
 });
-test('E173.1-⑧ 双宠体量均衡：512 画布 · 主体高度 88%–92% · 四周 4%–6% 呼吸边 · 非空占比偏差 <0.05', { timeout: 60000 }, (t) => {
+test('E173.1-⑧ 双宠体量均衡：512 画布 · 主体高度 94%–96% · 上下 2%–3% 呼吸边 · 非空占比偏差 <0.05', { timeout: 60000 }, (t) => {
   pyProbe(t, (d) => {
     const m = d.milo, s = d.sophia;
     for (const [who, v] of [['milo', m], ['sophia', s]]) {
       const ratio = v.body_h / v.h;
-      assert.ok(ratio >= 0.88 && ratio <= 0.92, `${who} 主体高度占比须 88%–92%（实得 ${(ratio * 100).toFixed(1)}%）`);
+      assert.ok(ratio >= 0.94 && ratio <= 0.96, `${who} 主体高度占比须 94%–96%（E173.2 收紧无用留白，实得 ${(ratio * 100).toFixed(1)}%）`);
       const [x0, y0, x1, y1] = v.bbox;
       for (const [side, px] of [['top', y0], ['bottom', v.h - 1 - y1]]) {
         const p = px / v.h;
-        assert.ok(p >= 0.04 && p <= 0.06, `${who} ${side} 呼吸边须 4%–6%（实得 ${(p * 100).toFixed(1)}%）`);
+        assert.ok(p >= 0.02 && p <= 0.03, `${who} ${side} 呼吸边须 2%–3%（实得 ${(p * 100).toFixed(1)}%）`);
       }
       // 水平方向：定稿原画为竖长 C 形构图，左右必然宽于 4%–6%（强行填满＝扭曲角色，违军令红线）；
       // 只要求 ≥4% 不裁切且不超 20%，并锁定双宠左右留白一致（体量严格对齐）。
@@ -261,6 +270,35 @@ test('E173.1-⑨ 废除硬拼贴：生产链路不得引用旧 build_avatar.py /
   for (const k of ['test:fast', 'test:astro', 'build']) assert.ok(!/build_avatar\.py/.test(PKG.scripts[k] || ''), `${k} 不得编排旧拼贴脚本`);
   const guard = read('scripts/guard-billing-injection.mjs');
   assert.ok(!/build_avatar\.py/.test(guard), '守卫脚本不得引用旧拼贴脚本');
+});
+
+
+/* ══════════ 八、E173.2 精准左上微调 × 锐度升级静态护栏 ══════════ */
+test('E173.2-⑩ 位移：统一左移 4px × 上移 8px（桌面严格 -4/-8），且祖先零裁切', () => {
+  const slot = rule('.ks-chat-avatar-slot');
+  assert.equal(decl(slot, 'transform'), 'translate(-4px, -8px)', '头像槽须统一 transform: translate(-4px, -8px)（1mm 左 / 2mm 上）');
+  // 位移不得写在头像自身：ksChatBreathe / ksAstralBreathe 用 transform: scale，会互相覆盖
+  assert.ok(!/translate\(/.test(decl(rule('.ks-chat-avatar'), 'transform') || ''), '头像 img 不得另写 transform 位移（与 breathe 动画冲突）');
+  assert.ok(breezeOk(rule('@keyframes ksChatBreathe')), 'ksChatBreathe 仍仅允许 scale 缩放');
+  assert.ok(breezeOk(rule('@keyframes ksAstralBreathe')), 'ksAstralBreathe 仍仅允许 scale 缩放');
+  // 零裁切护栏：槽、顶栏、舱体外框均不得 overflow:hidden/clip
+  for (const sel of ['.ks-chat-avatar-slot', '.ks-chat-head-row', '.ks-chat-head', '.ks-chat-sheet']) {
+    const body = rule(sel);
+    assert.ok(body, `${sel} 规则须存在`);
+    assert.ok(!/hidden|clip/.test(decl(body, 'overflow') || 'visible'), `${sel} 不得裁切（放大 64px 并左上位移后尾尖会断）`);
+  }
+  // 撤除发雾底晕后不得有残留的径向托底伪元素
+  assert.ok(!/radial-gradient\(closest-side, rgba\(154, 126, 240/.test(CSS), '柔紫径向托底须彻底撤除');
+});
+test('E173.2-⑪ 锐度升级声明：阶梯锐化脚本仅在 outputs（不入库、不入编），资产仍为 512 高画质 WebP', () => {
+  for (const k of ['test:fast', 'test:astro', 'build']) assert.ok(!/sharpen_avatar\.py/.test(PKG.scripts[k] || ''), `${k} 不得编排锐化脚本`);
+  assert.ok(!/sharpen_avatar\.py/.test(SHEET), '对话舱组件不得引用锐化脚本（纯静态资产）');
+  for (const who of ['milo', 'sophia']) {
+    const info = webpInfo(readFileSync(path.join(ROOT, ASSETS[who])));
+    assert.equal(info.w, 512, `${who} 仍须 512 宽`);
+    assert.equal(info.h, 512, `${who} 仍须 512 高`);
+    assert.ok(info.alpha, `${who} 仍须带 Alpha 透明通道`);
+  }
 });
 
 function pyProbe(t, check) {

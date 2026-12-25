@@ -2594,39 +2594,42 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
   justify-content: space-between;
   gap: 10px;
 }
-/* 🐂 E173（主公军令 2026-12-25）：顶栏头像精修 —— 头像占位槽 48×48 锁定（flex: 0 0 48px ·
-   flex-shrink:0 · overflow 可见，禁圆角裁切）：新头像带「左侧环绕身体、尾尖翘卷至头顶上方」的
-   完整星空尾巴，槽内留足余量保证尾尖与左侧弧线完整入画；::before 为极淡径向星光托底，
-   暗色舱底上灵宠与尾缘不融黑。与右侧名称 / 灵犀星胶囊 / ✕ 保持垂直居中（row 的 align-items:center）。 */
+/* 🐂 E173.2（主公军令 2026-12-25）：顶栏头像锐度升级 × 精准左上微调。
+   桌面 ≥768px 渲染 64×64、移动 <768px 54×54（E173 的 48×48 缩小后发糊 ⇒ 有效像素面积翻倍以上）；
+   撤除 E173 的 ::before 柔紫径向微光托底（暗舱里泛灰雾），改用与首页按钮灵宠同源的干净立体暗影
+   drop-shadow(0 4px 10px rgba(10,6,24,.55))，边缘锐利通透；
+   统一 transform: translate(-4px, -8px)＝左移 1mm / 上移 2mm（相对现行基线平行位移，双端一致）。
+   槽锁 flex-shrink:0 · object-fit:contain · overflow 可见 · 无 border-radius 裁切，
+   且 head / sheet 均无 overflow:hidden（sheet 的 contain:content 只裁到自身 border box，
+   槽上移 8px 后仍完全落在舱体内），翘顶尾尖与左侧毛流零裁断。 */
 .ks-chat-avatar-slot {
   position: relative;
-  flex: 0 0 48px;
+  flex: 0 0 64px;
   flex-shrink: 0;
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   display: grid;
   place-items: center;
   overflow: visible;
   border-radius: 0;
-}
-.ks-chat-avatar-slot::before {
-  content: '';
-  position: absolute;
-  inset: -5px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(154, 126, 240, 0.20), rgba(212, 175, 55, 0.06) 62%, transparent 100%);
-  pointer-events: none;
+  /* 🐂 E173.2：精准左上微调——左移 4px（1mm）× 上移 8px（2mm），双端同步 */
+  transform: translate(-4px, -8px);
 }
 .ks-chat-avatar {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
-  /* 🐂 E173：旧纯黑投影在暗舱里会让尾缘发黑 ⇒ 改柔紫星光微光（黑色投影减弱保留立体感） */
-  filter: drop-shadow(0 0 5px rgba(176, 148, 255, 0.45)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.32));
+  /* 🐂 E173.2：撤除发雾柔紫底晕，改干净立体暗影（与首页按钮灵宠同源） */
+  filter: drop-shadow(0 4px 10px rgba(10, 6, 24, 0.55));
   animation: ksChatBreathe 4.6s ease-in-out infinite;
-  flex: 0 0 48px;
+  flex: 0 0 64px;
   flex-shrink: 0;
+}
+/* 🐂 E173.2：移动端抽屉顶栏同步放大至 54×54（位移 -4/-8 沿用槽上的单源声明） */
+@media (max-width: 768px) {
+  .ks-chat-avatar-slot { flex: 0 0 54px; width: 54px; height: 54px; }
+  .ks-chat-avatar { width: 54px; height: 54px; flex: 0 0 54px; }
 }
 .ks-chat-sophia .ks-chat-avatar { animation-duration: 5.4s; }
 @keyframes ksChatBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
