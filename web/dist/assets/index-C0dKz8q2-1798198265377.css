@@ -3002,21 +3002,31 @@ html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.
 
 /* ═══ 🐂 E173.3（主公军令 2026-12-25）：移动端专属顶栏毫米级联动微调 ═══
    换算标尺 1mm = 4px / 2mm = 8px。严格限定 (max-width: 767px)，桌面 ≥768px 零改动。
-   三项全部靠「收紧文档流间距」而非 transform: translateY 单挪某一行，保证其下所有内容自然联动：
+   E173.3 三项联动（本役 ①② 原样保留，内部紧凑间距 100% 维持）：
    ① .ks-chat-status margin-top: -4px  ⇒ 默契行（含呼吸圆点）及其下方的分割线、消息区、首条气泡整体 -4px；
    ② .ks-chat-head padding-bottom 10→6px ⇒ 分割线及其下方消息区再 -4px（累计净 -8px = 2mm），
       气泡距横线间距（flow padding 12px）零改动，底部输入区贴底不动，flow flex:1 额外获得 8px 可读视口；
-   ③ .ks-chat-sheet top: -8px + height/max-height calc(100dvh + 8px) ⇒ 只把顶边纯向上外扩 8px、
-      底边锚定不变；同时 .ks-chat-head padding-top +8px（12→20，且并入 env(safe-area-inset-top)）
-      完全抵消顶边上移对内部的牵引 ⇒ 头像 / 名称 / 灵犀星 / 关闭键屏幕 Y 与改前逐像素持平，
-      而尾尖距对话框顶边净增 8px 上沿呼吸空间（head/sheet 均零 overflow 裁切）。 */
+   ③ .ks-chat-head padding-top +8px（12→20，且并入 env(safe-area-inset-top)）为顶栏留白单源，
+      E173.3 曾另加 .ks-chat-sheet top: -8px + height/max-height calc(100dvh + 8px) 抵消牵引。
+
+   ═══ 🐂 E173.4（主公军令 2026-12-25）：根治顶边 y < 0 裁切失效，为尾尖腾出真实 8px 上沿 ═══
+   根因：E160 起移动端舱体为 position:fixed; inset:0，顶边本已贴合视口 y=0（iOS Safari 状态栏下沿）。
+   网页无法向 y<0 扩展进系统状态栏；E173.3 的 top:-8px 把外框顶边推到屏外 -8px，被浏览器直接裁切，
+   而 padding-top +8px 又把内部顶回屏幕原 Y ⇒ 用户肉眼所见「尾尖到可见顶边」净增为 0（仍仅 4px）。
+   治法（严格限定 max-width:767px，桌面 ≥768px 逐像素零改动）：
+   ◆ 彻底移除屏外负位移：top 锁 0（rect.top === 0，绝不 <0），height/max-height 回 100dvh；
+     top 0 + 100dvh 与 -8 + (100dvh+8) 底边同为 100dvh ⇒ 输入区 / 快捷胶囊继续稳固贴底；
+   ◆ E173.3 的 +8px 有效 padding-top 不再被负 top 抵消 ⇒ 顶栏第一行（头像/名称/灵犀星/关闭键）
+     与下方默契行、分割线、对话区作为整体同步顺移 8px，内部三段紧凑间距（7/7/12）零偏差；
+   ◆ 结果：可见顶边 y=0 完全在视口内，头像实际渲染上沿（含 E173.2 槽 translateY(-8px)）
+     距可见顶边 4→12px（净 +8px = 2mm），头顶翘起的尾尖与紫色背景之间留下清晰呼吸留白，绝不贴边。 */
 @media (max-width: 767px) {
   .ks-chat-sheet {
-    top: -8px;
-    height: calc(100vh + 8px);
-    height: calc(100dvh + 8px);
-    max-height: calc(100vh + 8px);
-    max-height: calc(100dvh + 8px);
+    top: 0;                 /* 🐂 E173.4：锁死可见视口上沿，严禁 y < 0 屏外假扩展 */
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
   }
   .ks-chat-head {
     padding-top: max(20px, calc(env(safe-area-inset-top) + 8px));
