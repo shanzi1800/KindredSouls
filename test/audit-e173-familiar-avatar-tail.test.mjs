@@ -185,3 +185,90 @@ test('E173-⑥ 入编：test:fast / test:astro 均含 e173（居 e1727 后），
   const parts = PKG.scripts['test:astro'].split('&&').map((x) => x.trim()).filter(Boolean);
   assert.strictEqual(parts.length, 134, '军规链段数漂移：' + parts.length);
 });
+
+/* ══════════ 七、E173.1 定稿原画净化验收：四角纯净 × 体量均衡 × 无硬拼贴 ══════════ */
+const PY_PROBE = `
+import json
+from PIL import Image
+import numpy as np
+from scipy import ndimage as nd
+out = {}
+for who in ['milo', 'sophia']:
+    a = np.array(Image.open('web/src/assets/familiar_%s_avatar.webp' % who).convert('RGBA'))
+    al = a[:, :, 3].astype(np.int32); rgb = a[:, :, :3].astype(np.int32)
+    H, W = al.shape
+    corners = [int(al[y, x]) for y, x in [(0, 0), (0, W-1), (H-1, 0), (H-1, W-1)]]
+    solid = al > 8
+    ys, xs = np.where(solid)
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+    # 主体外围纯净：alpha>0 的像素必须贴合核心（距 alpha>=250 核心 <= 8px），且无孤立小连通域
+    core = al >= 250
+    d = nd.distance_transform_edt(~core)
+    stray = int(((al > 0) & (d > 8)).sum())
+    lab, k = nd.label(al > 16, np.ones((3, 3)))
+    sizes = nd.sum(al > 16, lab, range(1, k + 1)) if k else np.array([])
+    isles = int((sizes < 60).sum()) if len(sizes) else 0
+    # 白边/灰框：半透明边缘近白低饱和像素占比（真高光不成片，白边会成片）
+    fringe = (al > 0) & (al < 250)
+    nearwhite = fringe & (rgb.min(axis=2) > 205) & ((rgb.max(axis=2) - rgb.min(axis=2)) < 45)
+    out[who] = {'w': W, 'h': H, 'corners': corners, 'stray': stray, 'isles': isles,
+                'bbox': [x0, y0, x1, y1], 'body_h': int(y1 - y0 + 1), 'body_w': int(x1 - x0 + 1),
+                'opaque': round(float(solid.mean()), 4), 'fringe': int(fringe.sum()),
+                'white_fringe': int(nearwhite.sum())}
+print(json.dumps(out))
+`;
+test('E173.1-⑦ 透明底净化：四角 Alpha=0 · 主体外围零杂点零水印 · 无成片白边', { timeout: 60000 }, (t) => {
+  pyProbe(t, (d) => {
+    for (const who of ['milo', 'sophia']) {
+      const v = d[who];
+      assert.deepEqual(v.w, 512, `${who} 宽须 512`);
+      assert.deepEqual(v.corners, [0, 0, 0, 0], `${who} 四角 Alpha 须全为 0`);
+      assert.equal(v.stray, 0, `${who} 主体外围不得有远离核心的杂点/图源水印（实得 ${v.stray}）`);
+      assert.equal(v.isles, 0, `${who} 不得有孤立小连通域残片（实得 ${v.isles}）`);
+      assert.ok(v.white_fringe / Math.max(v.fringe, 1) < 0.4, `${who} 半透明边缘近白像素过多＝白边残留（${v.white_fringe}/${v.fringe}）`);
+    }
+  });
+});
+test('E173.1-⑧ 双宠体量均衡：512 画布 · 主体高度 88%–92% · 四周 4%–6% 呼吸边 · 非空占比偏差 <0.05', { timeout: 60000 }, (t) => {
+  pyProbe(t, (d) => {
+    const m = d.milo, s = d.sophia;
+    for (const [who, v] of [['milo', m], ['sophia', s]]) {
+      const ratio = v.body_h / v.h;
+      assert.ok(ratio >= 0.88 && ratio <= 0.92, `${who} 主体高度占比须 88%–92%（实得 ${(ratio * 100).toFixed(1)}%）`);
+      const [x0, y0, x1, y1] = v.bbox;
+      for (const [side, px] of [['top', y0], ['bottom', v.h - 1 - y1]]) {
+        const p = px / v.h;
+        assert.ok(p >= 0.04 && p <= 0.06, `${who} ${side} 呼吸边须 4%–6%（实得 ${(p * 100).toFixed(1)}%）`);
+      }
+      // 水平方向：定稿原画为竖长 C 形构图，左右必然宽于 4%–6%（强行填满＝扭曲角色，违军令红线）；
+      // 只要求 ≥4% 不裁切且不超 20%，并锁定双宠左右留白一致（体量严格对齐）。
+      for (const [side, px] of [['left', x0], ['right', v.w - 1 - x1]]) {
+        const p = px / v.w;
+        assert.ok(p >= 0.04 && p <= 0.20, `${who} ${side} 呼吸边须 ≥4% 留足余量（实得 ${(p * 100).toFixed(1)}%）`);
+      }
+      assert.ok(Math.abs(x0 - (v.w - 1 - x1)) <= 2, `${who} 主体须水平居中（左 ${x0} / 右 ${v.w - 1 - x1}）`);
+      assert.ok(v.opaque > 0.30 && v.opaque < 0.65, `${who} 非空像素占比异常：${v.opaque}`);
+    }
+    assert.ok(Math.abs(m.opaque - s.opaque) < 0.05, `双宠非空像素占比须均衡（Milo ${m.opaque} / Sophia ${s.opaque}）`);
+    assert.ok(Math.abs(m.body_h - s.body_h) <= 2, `双宠主体高度须一致（${m.body_h} / ${s.body_h}）`);
+    assert.ok(Math.abs(m.bbox[0] - s.bbox[0]) <= 6, `双宠水平落位须一致（${m.bbox[0]} / ${s.bbox[0]}）`);
+  });
+});
+test('E173.1-⑨ 废除硬拼贴：生产链路不得引用旧 build_avatar.py / 旧尾层素材拼接', () => {
+  const code = SHEET.replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!/familiar_(milo|sophia)_tail\.webp/.test(code), '对话舱组件不得再引用旧尾层素材');
+  assert.ok(!/build_avatar\.py/.test(code), '对话舱组件不得引用旧拼贴脚本');
+  for (const k of ['test:fast', 'test:astro', 'build']) assert.ok(!/build_avatar\.py/.test(PKG.scripts[k] || ''), `${k} 不得编排旧拼贴脚本`);
+  const guard = read('scripts/guard-billing-injection.mjs');
+  assert.ok(!/build_avatar\.py/.test(guard), '守卫脚本不得引用旧拼贴脚本');
+});
+
+function pyProbe(t, check) {
+  const res = spawnSync('python3', ['-c', PY_PROBE], { cwd: ROOT, encoding: 'utf8' });
+  if (res.status !== 0 && /No module named|can't open file|not found|ENOENT/i.test((res.stderr || '') + (res.error || ''))) {
+    t.skip('像素段需 venv python＋Pillow＋numpy＋scipy（test:fast 已注入 PATH）：' + String(res.stderr || res.error).slice(0, 120));
+    return;
+  }
+  assert.equal(res.status, 0, 'PIL 解码头像失败：' + String(res.stderr).slice(0, 300));
+  check(JSON.parse(res.stdout));
+}
