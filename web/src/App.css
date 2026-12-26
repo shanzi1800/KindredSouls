@@ -3359,6 +3359,312 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
 
+/* 🐂 E174 样式块置于 E172.7 之二断点之前（源序覆盖 E114 idle 旧规则，且 E172.7 断点自保断言 tail 仅含 767.98px） */
+/* ═══════════════════════════════════════════════════════════════════════════
+   🐂 E174（主公军令 2026-12-26）：首页按钮灵宠待机大动作 × 触发节律 × 伴音精修
+   三大根因：① 旧气泡层 z-index 缺省（auto），在 isolation:isolate 层叠上下文内
+   被尾层 1 / 本体 2 / 眨眼 3 完全盖住，且起点压在本体不透明区域内 ⇒ 肉眼不可见；
+   ② 旧单块同源帧耳层 clip-path 复制叠加，底层本体静止耳在摆动时露出成「四耳」，
+   且 ±8° 绕远支点仅约 1.5px 位移 ⇒ 看不清；③ 见 familiarSfx.ts 头注（非手势
+   resume 致 AudioContext 恒 suspended ＋ 主增益 0.15 过低 ⇒ 伴音听不见）。
+   本块置于文件末尾（同特异度靠源序覆盖旧 idle 规则，旧断言原文零触碰）。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 气泡/金尘层防裁切与层级：强制可见、严格居顶、物理穿透零遮挡按钮 */
+.ks-fam-breakout { overflow: visible; }
+.ks-fam-pop {
+  position: absolute;
+  overflow: visible;              /* 气泡与金尘绝不裁断 */
+  pointer-events: none;           /* 🔒 E174 铁律：零遮挡按钮点击或文字 */
+  z-index: 20;                    /* 根因修复：压过本体 2 / 眨眼 3 / 耳层 4 */
+  left: calc(68% - 15px);
+  top: 1%;
+  width: 30px;
+  height: 30px;
+}
+.ks-fam-pop-sub {
+  left: calc(68% - 10px);
+  top: 2%;
+  width: 20px;
+  height: 20px;
+}
+/* 高通透晶蓝球体＋香槟金双层发光边＋明亮 4 角星芒核心 */
+.ks-fam-pop .ks-fam-pop-bub {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255,255,255,0.98) 0%, rgba(214,246,255,0.92) 16%, rgba(150,226,255,0.72) 42%, rgba(96,186,232,0.42) 72%, rgba(70,150,210,0.22) 100%);
+  border: 2px solid rgba(255, 226, 150, 0.95);
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 214, 0.75) inset,
+    0 0 12px rgba(160, 230, 255, 0.95),
+    0 0 24px rgba(240, 208, 96, 0.55);
+  opacity: 0;
+  animation: none;
+}
+/* 4 角星芒核心（内高光弧＋十字星芒） */
+.ks-fam-pop .ks-fam-pop-bub::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 46%; height: 46%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0) 100%),
+              linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.98) 50%, rgba(255,255,255,0) 100%);
+  filter: drop-shadow(0 0 4px rgba(255, 246, 200, 1));
+  clip-path: polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%);
+}
+/* 破裂波纹环（金色/晶蓝 ring burst，顶点瞬间膨胀外扩） */
+.ks-fam-pop .ks-fam-pop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 231, 158, 0.98);
+  box-shadow: 0 0 10px rgba(255, 220, 130, 0.9), 0 0 18px rgba(150, 226, 255, 0.7) inset;
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
+/* 高对比度高亮金尘：4~7px 混合细小四角星芒与高亮光点＋香槟金外光晕 */
+.ks-fam-pop .ks-fam-pop-dust {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #FFFDF2 0%, #FFE9A8 45%, #F0C96A 100%);
+  box-shadow: 0 0 9px rgba(255, 236, 170, 1), 0 0 20px rgba(255, 205, 100, 0.85), 0 0 4px rgba(255,255,255,0.95) inset;
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+  animation-delay: 0s;            /* 洗掉 E114 旧 nth-child 的 1.66~1.74s 延迟残留 */
+}
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(3),
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(7),
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(3),
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(7) {
+  width: 7px; height: 7px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%);
+}
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(5),
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(5) { width: 4px; height: 4px; }
+
+/* ② Milo 双泡错峰斜上远漂（桌面 100px / 78px，移动 78px / 62px） */
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-bub {
+  animation: ksFamPopMainBub 3s ease-out forwards;
+}
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-sub .ks-fam-pop-bub {
+  animation: ksFamPopSubBub 3s ease-out forwards;
+}
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-ring {
+  animation: ksFamPopMainRing 3s ease-out forwards;
+}
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-sub .ks-fam-pop-ring {
+  animation: ksFamPopSubRing 3s ease-out forwards;
+}
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-dust {
+  animation: ksFamPopDustBurst 3s ease-out forwards;
+  animation-delay: 0s;
+}
+.ks-fam-milo.ks-fam-idle .ks-fam-pop-sub .ks-fam-pop-dust {
+  animation: ksFamPopDustBurstSub 3s ease-out forwards;
+  animation-delay: 0s;
+}
+/* 主泡 8 颗 / 副泡 6 颗：26~42px 半径放射＋微缓下坠渐隐 */
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(3)  { --dx:  38px; --dy: -14px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(4)  { --dx:  27px; --dy:  30px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(5)  { --dx:  -6px; --dy: -40px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(6)  { --dx: -34px; --dy:  22px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(7)  { --dx: -30px; --dy: -28px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(8)  { --dx:  14px; --dy:  38px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(9)  { --dx:  36px; --dy:  14px; }
+.ks-fam-pop-main .ks-fam-pop-dust:nth-child(10) { --dx: -16px; --dy: -36px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(3)  { --dx:  30px; --dy: -12px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(4)  { --dx:  20px; --dy:  26px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(5)  { --dx:  -4px; --dy: -32px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(6)  { --dx: -28px; --dy:  18px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(7)  { --dx: -24px; --dy: -22px; }
+.ks-fam-pop-sub  .ks-fam-pop-dust:nth-child(8)  { --dx:  10px; --dy:  30px; }
+
+@keyframes ksFamPopMainBub {
+  0%   { opacity: 0; transform: translate(0, 6px) scale(0.25); }
+  4%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  30%  { opacity: 1; transform: translate(30px, -40px) scale(1.04); }
+  60%  { opacity: 1; transform: translate(62px, -80px) scale(1.1); }
+  65%  { opacity: 1; transform: translate(62px, -80px) scale(1.22); }
+  68%  { opacity: 0; transform: translate(62px, -80px) scale(1.22); }
+  100% { opacity: 0; transform: translate(62px, -80px) scale(1.22); }
+}
+@keyframes ksFamPopSubBub {
+  0%, 9%  { opacity: 0; transform: translate(0, 5px) scale(0.25); }
+  12%     { opacity: 1; transform: translate(0, 0) scale(1); }
+  40%     { opacity: 1; transform: translate(22px, -34px) scale(1.05); }
+  70%     { opacity: 1; transform: translate(44px, -64px) scale(1.12); }
+  75%     { opacity: 1; transform: translate(44px, -64px) scale(1.22); }
+  78%     { opacity: 0; transform: translate(44px, -64px) scale(1.22); }
+  100%    { opacity: 0; transform: translate(44px, -64px) scale(1.22); }
+}
+@keyframes ksFamPopMainRing {
+  0%, 62% { opacity: 0; transform: translate(62px, -80px) scale(0.4); }
+  65%     { opacity: 0.98; transform: translate(62px, -80px) scale(0.9); }
+  80%     { opacity: 0; transform: translate(62px, -80px) scale(2.4); }
+  100%    { opacity: 0; transform: translate(62px, -80px) scale(2.4); }
+}
+@keyframes ksFamPopSubRing {
+  0%, 72% { opacity: 0; transform: translate(44px, -64px) scale(0.4); }
+  75%     { opacity: 0.95; transform: translate(44px, -64px) scale(0.9); }
+  90%     { opacity: 0; transform: translate(44px, -64px) scale(2.2); }
+  100%    { opacity: 0; transform: translate(44px, -64px) scale(2.2); }
+}
+@keyframes ksFamPopDustBurst {
+  0%, 64% { opacity: 0; transform: translate(-50%, -50%) translate(62px, -80px) scale(0.3); }
+  68%     { opacity: 1; transform: translate(-50%, -50%) translate(62px, -80px) scale(1); }
+  84%     { opacity: 0.92; transform: translate(-50%, -50%) translate(calc(62px + var(--dx, 20px)), calc(-80px + var(--dy, 20px))) scale(0.95); }
+  100%    { opacity: 0; transform: translate(-50%, -50%) translate(calc(62px + var(--dx, 20px)), calc(-80px + var(--dy, 20px) + 8px)) scale(0.7); }
+}
+@keyframes ksFamPopDustBurstSub {
+  0%, 74% { opacity: 0; transform: translate(-50%, -50%) translate(44px, -64px) scale(0.3); }
+  78%     { opacity: 1; transform: translate(-50%, -50%) translate(44px, -64px) scale(1); }
+  90%     { opacity: 0.9; transform: translate(-50%, -50%) translate(calc(44px + var(--dx, 18px)), calc(-64px + var(--dy, 18px))) scale(0.95); }
+  100%    { opacity: 0; transform: translate(-50%, -50%) translate(calc(44px + var(--dx, 18px)), calc(-64px + var(--dy, 18px) + 6px)) scale(0.7); }
+}
+
+/* ③ Milo 明显坏笑挑眉：蓄力微沉 → 上扬 9px＋侧倾 8°（柔和弹性阻尼） */
+.ks-fam-milo.ks-fam-idle .ks-fam-breathe { animation: ksFamMiloSmirkE174 3s ease-in-out; }
+@keyframes ksFamMiloSmirkE174 {
+  0%   { transform: none; }
+  14%  { transform: translateY(3px) rotate(1deg) scale(0.985); }   /* 蓄力微沉 */
+  44%  { transform: translateY(-9px) rotate(-8deg) skewX(3deg) scale(1.05); }
+  66%  { transform: translateY(-6px) rotate(-5deg) skewX(2deg) scale(1.03); }
+  84%  { transform: translateY(-2px) rotate(-1.5deg) scale(1.01); }
+  100% { transform: none; }
+}
+/* 眯眼坏笑帧稳定停留 1.26s（28%~70% × 3s），头尾平滑淡入淡出 */
+.ks-fam-milo.ks-fam-idle .ks-fam-img-blink { animation: ksFamIdleBlinkE174 3s ease-in-out; }
+.ks-fam-sophia.ks-fam-idle .ks-fam-img-blink { animation: ksFamIdleBlinkE174 3s ease-in-out; }
+@keyframes ksFamIdleBlinkE174 {
+  0%   { opacity: 0; }
+  28%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 尾巴甩动幅度 ±10°~12° 弹性回弹 */
+.ks-fam-milo.ks-fam-idle .ks-fam-tail { animation: ksFamMiloTailFlickE174 3s ease-in-out; }
+@keyframes ksFamMiloTailFlickE174 {
+  0%, 100% { transform: rotate(0deg) skewX(0deg) translateY(0); }
+  24%      { transform: rotate(12deg) skewX(3deg) translateY(-7px); }
+  44%      { transform: rotate(-6deg) skewX(-2deg) translateY(-4px); }
+  62%      { transform: rotate(7deg) skewX(1.8deg) translateY(-5px); }
+  80%      { transform: rotate(-2.5deg) skewX(-1deg) translateY(-2px); }
+}
+/* 拱背 / 宝石光晕 / 脉冲 / 旧耳层节奏统一拉齐 3.0s */
+.ks-fam-sophia.ks-fam-idle .ks-fam-breathe { animation: ksFamSophiaKnead 3s ease-in-out; }
+.ks-fam-gemglow { animation: ksFamGemGlow 3s ease-in-out; }
+.ks-fam-gempulse { animation: ksFamGemPulse 3s ease-in-out; }
+.ks-fam-sophia.ks-fam-idle .ks-fam-ears { animation: ksFamSophiaEars 3s ease-in-out; }
+
+/* ④ Sophia 独立左右耳：干净分离素材（去耳本体＋两片耳贴图），零四耳重影 */
+.ks-fam-ears { display: none; }  /* E114 单块同源帧耳层视觉退役（DOM/规则契约保留） */
+.ks-fam-ear {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  z-index: 4;                 /* 压过本体 2 / 眨眼 3，摆动时永远只有一对耳朵 */
+  pointer-events: none;
+  user-select: none;
+}
+.ks-fam-ear-left  { transform-origin: 20% 18%; }  /* 左耳根支点（原图 145,95） */
+.ks-fam-ear-right { transform-origin: 51% 18%; }  /* 右耳根支点（原图 370,95） */
+.ks-fam-sophia.ks-fam-idle .ks-fam-ear-left  { animation: ksFamEarLeftShake 3s ease-in-out; }
+.ks-fam-sophia.ks-fam-idle .ks-fam-ear-right { animation: ksFamEarRightShake 3s ease-in-out; }
+/* 错拍连抖：先向外俏皮一撇，再左右耳交替轻抖两下并弹性回正（±16°~20°） */
+@keyframes ksFamEarLeftShake {
+  0%   { transform: rotate(0deg); }
+  12%  { transform: rotate(-19deg); }  /* 向外左撇 */
+  28%  { transform: rotate(17deg); }
+  42%  { transform: rotate(-15deg); }
+  56%  { transform: rotate(12deg); }
+  70%  { transform: rotate(-8deg); }
+  85%  { transform: rotate(4deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes ksFamEarRightShake {
+  0%   { transform: rotate(0deg); }
+  18%  { transform: rotate(18deg); }   /* 向外右撇（错拍） */
+  34%  { transform: rotate(-17deg); }
+  48%  { transform: rotate(14deg); }
+  62%  { transform: rotate(-10deg); }
+  78%  { transform: rotate(6deg); }
+  100% { transform: rotate(0deg); }
+}
+/* live 共鸣态双耳微幅前倾（沿用 E114 语义，改挂两片独立耳层） */
+.ks-fam-sophia.ks-fam-live .ks-fam-ear-left,
+.ks-fam-sophia.ks-fam-live .ks-fam-ear-right { animation: ksFamEarLean 1.6s ease-in-out infinite; }
+
+/* ⑤ 移动端 <768px 远漂距离按比例适配，绝不顶出屏幕边界 */
+@media (max-width: 767px) {
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-bub { animation-name: ksFamPopMainBubMobile; }
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-sub  .ks-fam-pop-bub { animation-name: ksFamPopSubBubMobile; }
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-ring { animation-name: ksFamPopMainRingMobile; }
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-sub  .ks-fam-pop-ring { animation-name: ksFamPopSubRingMobile; }
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-main .ks-fam-pop-dust { animation-name: ksFamPopDustBurstMobile; }
+  .ks-fam-milo.ks-fam-idle .ks-fam-pop-sub  .ks-fam-pop-dust { animation-name: ksFamPopDustBurstSubMobile; }
+}
+@keyframes ksFamPopMainBubMobile {
+  0%   { opacity: 0; transform: translate(0, 6px) scale(0.25); }
+  4%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  30%  { opacity: 1; transform: translate(23px, -31px) scale(1.04); }
+  60%  { opacity: 1; transform: translate(48px, -62px) scale(1.1); }
+  65%  { opacity: 1; transform: translate(48px, -62px) scale(1.22); }
+  68%  { opacity: 0; transform: translate(48px, -62px) scale(1.22); }
+  100% { opacity: 0; transform: translate(48px, -62px) scale(1.22); }
+}
+@keyframes ksFamPopSubBubMobile {
+  0%, 9%  { opacity: 0; transform: translate(0, 5px) scale(0.25); }
+  12%     { opacity: 1; transform: translate(0, 0) scale(1); }
+  40%     { opacity: 1; transform: translate(17px, -27px) scale(1.05); }
+  70%     { opacity: 1; transform: translate(35px, -51px) scale(1.12); }
+  75%     { opacity: 1; transform: translate(35px, -51px) scale(1.22); }
+  78%     { opacity: 0; transform: translate(35px, -51px) scale(1.22); }
+  100%    { opacity: 0; transform: translate(35px, -51px) scale(1.22); }
+}
+@keyframes ksFamPopMainRingMobile {
+  0%, 62% { opacity: 0; transform: translate(48px, -62px) scale(0.4); }
+  65%     { opacity: 0.98; transform: translate(48px, -62px) scale(0.9); }
+  80%     { opacity: 0; transform: translate(48px, -62px) scale(2.2); }
+  100%    { opacity: 0; transform: translate(48px, -62px) scale(2.2); }
+}
+@keyframes ksFamPopSubRingMobile {
+  0%, 72% { opacity: 0; transform: translate(35px, -51px) scale(0.4); }
+  75%     { opacity: 0.95; transform: translate(35px, -51px) scale(0.9); }
+  90%     { opacity: 0; transform: translate(35px, -51px) scale(2); }
+  100%    { opacity: 0; transform: translate(35px, -51px) scale(2); }
+}
+@keyframes ksFamPopDustBurstMobile {
+  0%, 64% { opacity: 0; transform: translate(-50%, -50%) translate(48px, -62px) scale(0.3); }
+  68%     { opacity: 1; transform: translate(-50%, -50%) translate(48px, -62px) scale(1); }
+  84%     { opacity: 0.92; transform: translate(-50%, -50%) translate(calc(48px + var(--dx, 20px)), calc(-62px + var(--dy, 20px))) scale(0.95); }
+  100%    { opacity: 0; transform: translate(-50%, -50%) translate(calc(48px + var(--dx, 20px)), calc(-62px + var(--dy, 20px) + 7px)) scale(0.7); }
+}
+@keyframes ksFamPopDustBurstSubMobile {
+  0%, 74% { opacity: 0; transform: translate(-50%, -50%) translate(35px, -51px) scale(0.3); }
+  78%     { opacity: 1; transform: translate(-50%, -50%) translate(35px, -51px) scale(1); }
+  90%     { opacity: 0.9; transform: translate(-50%, -50%) translate(calc(35px + var(--dx, 18px)), calc(-51px + var(--dy, 18px))) scale(0.95); }
+  100%    { opacity: 0; transform: translate(-50%, -50%) translate(calc(35px + var(--dx, 18px)), calc(-51px + var(--dy, 18px) + 6px)) scale(0.7); }
+}
+
+/* ⑥ reduced-motion：本役全部大动作与伴音静默不播 */
+@media (prefers-reduced-motion: reduce) {
+  .ks-fam-pop, .ks-fam-gemglow, .ks-fam-gempulse { display: none; }
+  /* 耳层只停动画不隐藏（去耳本体＋静止耳层仍须合成完整一只猫，零缺耳） */
+  .ks-fam-ear { animation: none !important; }
+  .ks-fam-idle .ks-fam-breathe,
+  .ks-fam-idle .ks-fam-img-blink,
+  .ks-fam-idle .ks-fam-tail,
+  .ks-fam-idle .ks-fam-ear { animation: none; }
+}
+
 /* ═══ 🔮 E172.7（主公军令 2026-12-24）之二：移动端（< 768px）财富页宽幅对齐与全覆盖 ═══
    仅在 < 768px 生效——桌面端（≥ 768px）输入页与报告版宽零改动（上方 E172 / E172.4 / E172.5 桌面档原值不动）。
    基准（390×844 实测）：缘分密码输入页星盘卡 left 16 / right 374 / width 358；

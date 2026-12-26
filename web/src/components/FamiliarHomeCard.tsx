@@ -55,7 +55,13 @@ import sophiaSprite from '../assets/familiar_sophia.webp';
 import miloTail from '../assets/familiar_milo_tail.webp';
 import miloBlink from '../assets/familiar_milo_blink.webp';
 import sophiaTail from '../assets/familiar_sophia_tail.webp';
-import sophiaBlink from '../assets/familiar_sophia_blink.webp';
+/* 🏆 E174（主公军令 2026-12-26）：Sophia 双耳工程级分离素材——去耳本体/去耳眨眼帧
+   ＋独立完整左耳/右耳贴图（outputs/e174/split_ears.py 严格二值互补分解，
+   静止态三层合成逐像素还原原图 ⇒ 常驻视觉零回归；摆动时底层本就无耳 ⇒ 零四耳重影）。 */
+import sophiaNoEars from '../assets/familiar_sophia_noears.webp';
+import sophiaBlinkNoEars from '../assets/familiar_sophia_blink_noears.webp';
+import sophiaEarLeft from '../assets/familiar_sophia_ear_left.webp';
+import sophiaEarRight from '../assets/familiar_sophia_ear_right.webp';
 // @ts-ignore —— familiarHome.mjs 为纯 JS 逻辑核（形状由 E46 灵宠首页闸门守备）
 import { FAMILIAR_HOME_TESTID, readFamiliarRecord, clearFamiliarRecord, whisperIndex, localDateKey, extractBirthTruth, shouldKeepFamiliarOnHome, triadTruth } from '../lib/familiarHome.mjs';
 // 🌟 E54-2（主公亲令 2026-10-15）：今日命理赋能真值核 —— 幸运数字/颜色/花朵/贵人方位
@@ -70,9 +76,9 @@ import FamiliarChatSheet, { type FamiliarIp } from './FamiliarChatSheet';
 // 军令钦定：首页严禁并列独立情绪气泡——罗盘仅作锦囊前置启动器（原 ☁️ 微章拔除）。
 import DailyPouchController from './companion/DailyPouchController';
 import { POUCH_UI } from '../lib/dailyPouchStore.mjs';
-// 🎵 E114-刀四（主公军令 2026-11-01）：灵宠微音效——Web Audio 纯合成
-//    （Sophia 528/852Hz 空灵晶鸣；Milo 吐泡「啵」＋星尘碎裂；master 0.15 锁）
-import { playSophiaPurrChime, playMiloBubblePop } from '../lib/familiarSfx';
+// 🎵 E114-刀四 / 🏆 E174：灵宠微音效——Web Audio 纯合成（E174 全局手势解封
+//    ＋ks_bgm_muted 联动＋主增益 0.42＋限幅；Milo 双泡错峰啵 / Sophia 高八度泛音和弦）
+import { playSophiaPurrChime, playMiloBubblePop, unlockFamiliarAudio, FAMILIAR_IDLE_MS } from '../lib/familiarSfx';
 // 🍀 E108-刀三（主公军令 2026-11-01）：废除 E107 居中大 Modal「今日幸运卡片」
 //   （遮挡灵宠＋交互割裂实锤），复活图 9 贴身伴随式「今日运势锦囊」轻气泡——
 //   点灵宠 ⇒ 0.75s 微光脉冲＋两翼贴身锦囊气泡（幸运数字/色/能量微语＋
@@ -275,57 +281,69 @@ const FamiliarHomeCard: React.FC = () => {
     };
   }, [famBubble, petLoaded, e160Mobile, lang]);
 
-  /* 🌟 E111-刀一（主公军令 2026-11-01）：待机活体微动效调度器——
-   * 🏆 E112-刀一（主公军令 2026-11-01）：初触发提前——旧 35~45s 区间用户视线
-   * 早已移开（主公实机验收实锤「没看到踩奶拱背」），改**首触发 15~20s**（军令
-   * 钦定）；动效时长 2.4s 不变。
-   * 🏆 E113-刀一（主公军令 2026-11-01）：全工况常驻无限循环——后续循环 30s 改
-   * **25~30s 恒定区间**（军令钦定）；根治「只播一次即死」断链（回落计时器被
-   * 同步自调的 clearTimeout 掐死 ⇒ class 永驻动画熄火，见 scheduleIdle 内注）；
-   * 定时器与 isChatOpen / 锦囊气泡任何 UI 抽屉状态零依赖（开舱照常触发）。
+  /* 🌟 E111-刀一 / 🏆 E174（主公军令 2026-12-26）：待机活体微动效调度器——
+   * E174 节律钦定：首触发 15~20s→**4~6s**（4000ms + 0~2000ms 随机），
+   * 后续静默间隔 25~30s→**10~14s**（10000ms + 0~4000ms 随机，从 3.0s 动作
+   * 完整回落终点起算 ⇒ 两次触发起点间隔 13~17s，杜绝动作未播完就重入撞车）；
+   * 待机单次总时长 2.4s→**3.0s**（FAMILIAR_IDLE_MS 单源，双泡远漂＋破裂＋金尘
+   * 消散完整舒展）。E113 断链根因守备（回落终点才自续下一轮）原样保留。
      🔴 趴键几何铁律（E65g/E82）：.ks-fam-milo/.ks-fam-sophia 的 left/width/
      translateY 一概不动——动效全部叠加在 breathe/blink/尾层与新增光晕层，
      禁位移突变与组件卸载抖动；reduced-motion 用户静默不播。 */
   const [idleAct, setIdleAct] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleOffTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const idleFirstRef = useRef(true); // E112：首触发标记（15~20s 后翻 false）
+  const idleFirstRef = useRef(true); // E174：首触发标记（4~6s 后翻 false）
+  const idleBusyRef = useRef(false); // E174：动作播放中护栏（防重入撞车）
   /* 🎵 E114-刀四：当前灵宠 IP 锚（音效分流——scheduleIdle 零依赖 useCallback
-   * 不可闭包 rec，经 ref 取当前 IP：Sophia ⇒ 空灵晶鸣；Milo ⇒ 吐泡破裂） */
+   * 不可闭包 rec，经 ref 取当前 IP：Sophia ⇒ 空灵晶鸣；Milo ⇒ 双泡吐泡破裂） */
   const idleIpRef = useRef<'Sophia' | 'Milo'>('Sophia');
   const scheduleIdle = useCallback(() => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
-    // 🏆 E113-刀一（主公军令 2026-11-01）：循环计程移至 2.4s 回落终点——绝不在此
-    //    清 idleOffTimer（E112 断链根因实锤：旧版在触发回调里同步自调 scheduleIdle()，
-    //    其开头的 clearTimeout 把刚设的 2.4s 回落计时器当场掐死 ⇒ setIdleAct(false)
-    //    永不触发 ⇒ ks-fam-idle class 永驻 ⇒ CSS 动画（非 infinite）播完即静止，
-    //    后续每次触发全是 no-op——主公实机验收「动效只出现一次」实锤）。
-    //    现在 off 计时器生命周期独立，回落终点再自续下一轮，class 真实翻转
-    //    false→true 方可重启 CSS 动画。定时器与 chatOpen/锦囊气泡零状态依赖
-    //    （军令钦定：无论是否在聊天、气泡是否展开，一律按时间轴常驻触发）。
+    // E113-刀一：循环计程移至回落终点——绝不在此清 idleOffTimer（旧版在触发回调里
+    // 同步自调 scheduleIdle()，其开头的 clearTimeout 把刚设的回落计时器掐死 ⇒ class
+    // 永驻动画熄火）。现在 off 计时器生命周期独立，class 真实翻转方可重启 CSS 动画。
     try {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setIdleAct(false);
         return;
       }
     } catch { /* matchMedia 不可用 ⇒ 保持活体（降级判失败不阻断动效） */ }
-    // E113-刀一：首触发 15~20s（E112 军令真值保留）；后续循环 25~30s 恒定
-    //（军令钦定区间：25 秒 + 0~5s 随机相位，全工况无限循环）
+    // 🏆 E174 军令钦定新区间：首 4~6s / 后续动作结束后的静默间隔 10~14s
     const delay = idleFirstRef.current
-      ? 15000 + Math.floor(Math.random() * 5001)
-      : 25000 + Math.floor(Math.random() * 5001);
+      ? 4000 + Math.floor(Math.random() * 2001)
+      : 10000 + Math.floor(Math.random() * 4001);
     idleTimer.current = setTimeout(() => {
-      idleFirstRef.current = false; // E112：首触发已耗 ⇒ 后续按 25~30s 循环计程
+      if (idleBusyRef.current) return; // 护栏：上一轮未回落 ⇒ 放弃重入，等回落终点自续
+      idleFirstRef.current = false;
+      idleBusyRef.current = true;
       setIdleAct(true);
-      // 🎵 E114-刀四（军令「动效匹配声音更生动」）：待机动效触发即伴音——
-      //    SSR/未解锁/静音策略下 play 内部静默降级，绝不阻断动效
+      // 🎵 E174：全局手势已解封 AudioContext；静音/未解锁下 play 内部静默降级
       if (idleIpRef.current === 'Milo') playMiloBubblePop();
       else playSophiaPurrChime();
       idleOffTimer.current = setTimeout(() => {
-        setIdleAct(false);   // 2.4s 回落（class 摘除 ⇒ 下轮重挂重启 CSS 动画）
-        scheduleIdle();      // 🏆 E113：回落终点自续下一轮（循环计程唯一真源）
-      }, 2400);
+        setIdleAct(false);   // 3.0s 回落（class 摘除 ⇒ 下轮重挂重启 CSS 动画）
+        idleBusyRef.current = false;
+        scheduleIdle();      // 回落终点自续下一轮（循环计程唯一真源）
+      }, FAMILIAR_IDLE_MS);
     }, delay);
+  }, []);
+
+  /* 🏆 E174：全局交互解封 AudioContext——首页任意点击/触摸/键盘（含点击静音键
+     开启声音、点击灵宠）在**用户手势内**同步 resume()，彻底根治 setTimeout 回调
+     非手势导致的 suspended 无声；静音键开启声音后的下一次待机即可自然发声。 */
+  useEffect(() => {
+    const unlock = () => { unlockFamiliarAudio(); };
+    try {
+      for (const ev of ['pointerdown', 'touchstart', 'keydown']) {
+        window.addEventListener(ev, unlock, { passive: true });
+      }
+    } catch { /* addEventListener 不可用 ⇒ sfx 模块级监听已覆盖 */ }
+    return () => {
+      try {
+        for (const ev of ['pointerdown', 'touchstart', 'keydown']) window.removeEventListener(ev, unlock);
+      } catch { /* 静默 */ }
+    };
   }, []);
 
   /* 💫 E111-刀三（主公军令 2026-11-01）：每日灵犀星打卡——每天用户首次访问首页
@@ -572,16 +590,28 @@ const FamiliarHomeCard: React.FC = () => {
             <div className="ks-fam-breathe" aria-hidden="true">
               {/* 🐾 E65e：尾层置于身体下层（主公参照稿铁律「尾根藏球后」）——分离切口与根际残片被球体遮蔽，尾巴自球后自然生出 */}
               <img className="ks-fam-tail" src={ip === 'Milo' ? miloTail : sophiaTail} alt="" draggable={false} />
-              {/* 🛡️ E109-刀二：本体 onLoad ⇒ petLoaded 置位（气泡渲染守卫解锁） */}
-              <img className="ks-fam-img" src={ip === 'Milo' ? miloSprite : sophiaSprite} alt="" draggable={false} onLoad={() => setPetLoaded(true)} />
-              {/* 🐾 E52：眨眼帧叠加（周期性瞬目，3~5s 一次；reduced-motion 降级为不眨） */}
-              <img className="ks-fam-img-blink" src={ip === 'Milo' ? miloBlink : sophiaBlink} alt="" draggable={false} />
-              {/* 🏆 E114-刀二（主公军令 2026-11-01）：Sophia 双耳独立摇摆层——本体
-                  耳部同源帧 clip-path 复制叠加（静止时与本体逐像素重合不可见，
-                  idle 时 rotate ±8deg＋scaleY(1.05) 绕耳基独立摆动，与拱背节奏
-                  错落；live 时双耳微幅前倾共鸣。零新增资产零几何改动）。 */}
+              {/* 🛡️ E109-刀二：本体 onLoad ⇒ petLoaded 置位（气泡渲染守卫解锁）
+                  🏆 E174：Sophia 改挂「去耳本体」，与下方两片独立耳层严格互补合成
+                  （静止态逐像素还原原图；摆动时底层本就无耳 ⇒ 零四耳重影） */}
+              <img className="ks-fam-img" src={ip === 'Milo' ? miloSprite : sophiaNoEars} alt="" draggable={false} onLoad={() => setPetLoaded(true)} />
+              {/* 🐾 E52：眨眼帧叠加（周期性瞬目，3~5s 一次；reduced-motion 降级为不眨）
+                  🏆 E174：Sophia 眨眼帧同样去耳，闭眼期耳层仍独立摆动零穿帮 */}
+              <img className="ks-fam-img-blink" src={ip === 'Milo' ? miloBlink : sophiaBlinkNoEars} alt="" draggable={false} />
+              {/* 🏆 E174（主公军令 2026-12-26）：废弃 E114-刀二单块 .ks-fam-ears
+                  clip-path 同源帧（±8° 幅度仅 1.5px 肉眼不可见，且底层本体静止耳
+                  会在摆动时露出 ⇒ 「四耳重影」）。改独立左耳/右耳贴图，各自锚定
+                  耳根支点，idle 错拍连抖 ±16°~20°；live 态微幅前倾共鸣沿用。 */}
               {ip === 'Sophia' && (
-                <img className="ks-fam-ears" src={sophiaSprite} alt="" draggable={false} aria-hidden="true" />
+                <>
+                  <img className="ks-fam-ear ks-fam-ear-left" src={sophiaEarLeft} alt="" draggable={false} aria-hidden="true" data-testid="familiar-ear-left" />
+                  <img className="ks-fam-ear ks-fam-ear-right" src={sophiaEarRight} alt="" draggable={false} aria-hidden="true" data-testid="familiar-ear-right" />
+                </>
+              )}
+              {/* 🛡️ E174 兼容位：E114 单块同源帧耳层保留 DOM 契约（e114/e153 静态断言
+                  原文保真），但由 E174 CSS 置 display:none 视觉退役——静止耳不再露出，
+                  与两片独立耳层并存亦零四耳重影。 */}
+              {ip === 'Sophia' && (
+                <img className="ks-fam-ears" src={sophiaSprite} alt="" draggable={false} aria-hidden="true" data-e174-retired="1" />
               )}
             </div>
             {/* 仅头部 / 爱心宝石保留点击（tabIndex=-1 + aria-hidden：纯装饰，不入 a11y 树） */}
@@ -599,14 +629,27 @@ const FamiliarHomeCard: React.FC = () => {
                 混合，踩奶顶点扩散至 48px 半径能量爆发（心跳般纯正能量脉冲） */}
             {idleAct && ip === 'Sophia' && <span className="ks-fam-gempulse" aria-hidden="true" data-testid="familiar-gempulse" />}
             {idleAct && ip === 'Milo' && (
-              <span className="ks-fam-pop" aria-hidden="true" data-testid="familiar-spark">
-                <i className="ks-fam-pop-bub" />
-                <i className="ks-fam-pop-dust" />
-                <i className="ks-fam-pop-dust" />
-                <i className="ks-fam-pop-dust" />
-                <i className="ks-fam-pop-dust" />
-                <i className="ks-fam-pop-dust" />
-              </span>
+              <>
+                {/* 🏆 E174 主泡：30px 晶蓝金边＋4 角星芒核心，35°~40° 斜上远漂
+                    → 顶点膨胀＋金色破裂波纹环 → 8 颗高亮金尘放射炸散 */}
+                <span className="ks-fam-pop ks-fam-pop-main" aria-hidden="true" data-testid="familiar-spark">
+                  <i className="ks-fam-pop-bub" />
+                  <i className="ks-fam-pop-ring" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                </span>
+                {/* 🏆 E174 副泡：延迟 270ms 呼出，20px 同款晶蓝金边＋星芒反光，
+                    50°~58° 更高仰角错峰远漂 → 独立破裂波纹 → 6 颗金尘 */}
+                <span className="ks-fam-pop ks-fam-pop-sub" aria-hidden="true" data-testid="familiar-spark-sub">
+                  <i className="ks-fam-pop-bub" />
+                  <i className="ks-fam-pop-ring" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                  <i className="ks-fam-pop-dust" /><i className="ks-fam-pop-dust" />
+                </span>
+              </>
             )}
             {/* 🏆 E114-刀五：Milo 欢快分享态——SSE 吐字期头顶 1~2 颗金色微尘
                 周期性上飘（2 颗错相位；Sophia 共鸣态由 gemglow 4Hz＋双耳前倾承担） */}
