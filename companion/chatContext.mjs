@@ -4,6 +4,11 @@
 //    · 共享基础设施一律由 server.js 经 ctx 显式注入（见下方解构行）；companion/ 内任何文件严禁反向 import server.js。
 //    · 搬入代码保持原缩进、逐字未改（仅动态 import 相对路径 ./web → ../web），便于逐行比对「零行为变更」。
 // ════════════════════════════════════════════════════════════════════
+// 🐂 E176（主公军令 2026-12-26）：聊天本命真值改走 v69_client 异步轻量入口，
+//    彻底切断 12 个月流年矩阵误触发与同步 execSync 冻屏。此 import 置于
+//    @companion-body 标记之外 ⇒ 拼合源码视图（test/tools/companion_src.mjs）零漂移。
+import { computeNatalChartOnlyAsync } from '../v69_client.js';
+
 export function createChatContext(ctx) {
   const { safeFetch, e162TierOf, Buffer, createHash, e162SessionAdmission, e162Rpc, getAstroMatrix } = ctx; // ← E166.2 显式注入
 // @companion-body-begin
@@ -287,7 +292,7 @@ async function resolveFamiliarChatTruth(body, auth, lang) {
   const natal = { sun: null, moon: null, asc: null, venus: null, mars: null, source: 'none' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
     try {
-      const m = await getAstroMatrix(
+      const m = await computeNatalChartOnlyAsync(
         birthDate,
         birthTime || undefined,
         Number.isFinite(lat) ? lat : undefined,
@@ -309,6 +314,8 @@ async function resolveFamiliarChatTruth(body, auth, lang) {
       natal.source = 'astro_engine';
       natal.timeKnown = !!(m && m.meta && m.meta.birth_time_known);
     } catch (e) {
+      // 🐂 E176：异步本命超时/子进程异常 ⇒ 清晰告警 ＋ 既有显式降级（绝不臆造真值、绝不抛未捕获异常拖死聊天）
+      console.warn('[E176] async natal degraded:', e && e.code, e && e.signal, e && e.message);
       console.warn('[E66] natal truth unavailable:', e && e.code, e && e.message);
       natal.source = 'unavailable';
     }

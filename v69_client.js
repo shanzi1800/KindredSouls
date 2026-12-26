@@ -189,6 +189,7 @@ async function computeViaPython(birthDate, birthTime, lat, lon, tz, opts = {}) {
   
   let natalResult;
   try {
+    _e176Stats.syncNatalCalls += 1;   // 🐂 E176：报告路径同步 natal 调用计数（仅供并发/真值审计观测，不改变任何行为）
     natalResult = execSync(natalCmd.join(' '), {
       encoding: 'utf8',
       timeout: 60000,   // 🛠️ V471: 15s→60s，高并发/CI 下 Python SwissEph 实算易超 15s 被杀 → matrix null → 真值锁全瘫
@@ -248,6 +249,7 @@ async function computeViaPython(birthDate, birthTime, lat, lon, tz, opts = {}) {
 
   let rawOutput;
   try {
+    _e176Stats.monthlyMatrixCalls += 1;   // 🐂 E176：12 个月矩阵计算入口计数（聊天链路必须严格为 0，见 audit-e176）
     rawOutput = execSync(cmd.join(' '), {
       encoding: 'utf8',
       timeout: 90000,   // 🛠️ V471: 20s→90s，12 个月矩阵实算在并发/CI 场景易超 20s → matrix null
@@ -380,6 +382,12 @@ export async function getAstroMatrix(birthDate, birthTime, lat = 13.75, lon = 10
   try {
     const matrix = await computeViaPython(birthDate, birthTime, lat, lon, tz, { window: win });
     matrixCache.set(cacheKey, { data: matrix, fetchedAt: Date.now() });
+    // 🐂 E176：缓存上限保护（保留原 1h TTL 与 key 契约，FIFO 淘汰最老一条，防长期运行内存泄漏）
+    while (matrixCache.size > E176_MATRIX_CACHE_MAX) {
+      const oldest = matrixCache.keys().next().value;
+      if (oldest === undefined) break;
+      matrixCache.delete(oldest);
+    }
     return matrix;
   } catch (e) {
     // 🛡️ V490: 时区无效**必须上抛**给端点转 HTTP 400 —— 若照旧 `return null`，
@@ -3693,4 +3701,264 @@ export function v462NormalizeMoonLabel(text, lang) {
     .replace(/月亮过境：/g, lang === 'zh' ? '月轨足迹：' : '月亮过境：')
     .replace(/流月月亮依次行经/g, lang === 'zh' ? '月光的足迹掠过' : '流月月亮依次行经');
   return c;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// 🐂 E176（主公军令 2026-12-26）：首页灵宠对话「异步轻量本命真值」入口
+//
+//   病根（E176-DIAG 实锤）：聊天经 getAstroMatrix → computeViaPython 时会顺带
+//   跑两次同步 execSync（natal 60s ＋ 12 个月矩阵 90s）＋第三次月亮换座 execSync，
+//   而聊天只消费第一步 natal 产出的本命字段；cache miss 时同步阻塞 Node 事件循环，
+//   极端样本 totalMs=42944 且全站并发冻屏。
+//
+//   本入口：只跑同一套 SwissEph 本命脚本（--mode natal，参数逐项与 computeViaPython
+//   第一步一致），改用 child_process.execFile 异步非阻塞；同参 Singleflight 合流、
+//   子进程并发闸门、有界缓存三件套保护 Railway 容器。返回 { meta } 与原
+//   getAstroMatrix(...).meta 的本命真值字段 100% 同构（下游 Prompt 拼接零感知）。
+//   既有 getAstroMatrix / computeViaPython / 报告生成路径逐字保留，零破坏。
+// ══════════════════════════════════════════════════════════════════════════
+const { execFile: _e176ExecFile } = require('child_process');
+
+const E176_MATRIX_CACHE_MAX = Math.max(1, Number(process.env.E176_MATRIX_CACHE_MAX) || 2000);
+const E176_NATAL_TIMEOUT_MS = Math.max(1000, Number(process.env.E176_NATAL_TIMEOUT_MS) || 8000);
+const E176_NATAL_MAX_CONCURRENCY = Math.max(1, Number(process.env.E176_NATAL_MAX_CONCURRENCY) || 4);
+const E176_NATAL_CACHE_MAX = Math.max(1, Number(process.env.E176_NATAL_CACHE_MAX) || 2000);
+const E176_NATAL_CACHE_TTL_MS = Math.max(1000, Number(process.env.E176_NATAL_CACHE_TTL_MS) || CACHE_TTL_MS);
+
+const _e176NatalCache = new Map();   // sig -> { at, data }
+const _e176InFlight = new Map();     // sig -> Promise（Singleflight 同参合流）
+const _e176Queue = [];               // 并发闸门等待队列
+let _e176Active = 0;                 // 在跑的 SwissEph 子进程数
+const _e176Stats = {
+  spawned: 0,              // 异步 natal 子进程实际拉起次数
+  singleflightHits: 0,     // 同参命中在途 Promise 的次数
+  cacheHits: 0,
+  cacheMisses: 0,
+  timeouts: 0,
+  failures: 0,
+  syncNatalCalls: 0,       // 报告路径同步 natal execSync 次数
+  monthlyMatrixCalls: 0,   // 12 个月矩阵计算入口次数（聊天链路须严格为 0）
+};
+
+/** execFile 异步 Promise 封装：timeout 到点自动 SIGTERM，残留进程再补 SIGKILL。 */
+function _e176ExecFileAsync(args, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const child = _e176ExecFile('python3', args, {
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      maxBuffer: 10 * 1024 * 1024,
+      killSignal: 'SIGTERM',
+    }, (err, stdout, stderr) => {
+      if (err) {
+        err.stdout = stdout;
+        err.stderr = stderr;
+        if (err.killed || err.signal) {
+          try { child.kill('SIGKILL'); } catch { /* 子进程已退出 */ }
+        }
+        reject(err);
+        return;
+      }
+      resolve(String(stdout || '').trim());
+    });
+  });
+}
+
+/** 轻量进程池闸门：并发最多 E176_NATAL_MAX_CONCURRENCY 个子进程，其余排队。 */
+function _e176WithSlot(run) {
+  return new Promise((resolve, reject) => {
+    _e176Queue.push({ run, resolve, reject });
+    _e176Drain();
+  });
+}
+function _e176Drain() {
+  while (_e176Active < E176_NATAL_MAX_CONCURRENCY && _e176Queue.length) {
+    const job = _e176Queue.shift();
+    _e176Active += 1;
+    Promise.resolve().then(job.run).then(job.resolve, job.reject).finally(() => {
+      _e176Active -= 1;
+      _e176Drain();
+    });
+  }
+}
+
+/** 有界缓存写入：FIFO 淘汰最老一条，保留 TTL 机制。 */
+function _e176BoundedSet(key, data) {
+  _e176NatalCache.set(key, { at: Date.now(), data });
+  while (_e176NatalCache.size > E176_NATAL_CACHE_MAX) {
+    const oldest = _e176NatalCache.keys().next().value;
+    if (oldest === undefined) break;
+    _e176NatalCache.delete(oldest);
+  }
+}
+
+/**
+ * 只跑本命计算（--mode natal），产出与 computeViaPython 第一步完全同源的真值。
+ * 严格跳过 12 个月流年矩阵 / 月亮换座 / 报告窗口三段同步计算。
+ */
+async function _e176ComputeNatalOnly(birthDate, birthTime, lat, lon, tz) {
+  const scriptPath = getScriptPath();
+  const birthTimeKnown = typeof birthTime === 'string' && birthTime.trim().length > 0;
+  const args = [
+    scriptPath,
+    '--birth-date', birthDate,
+    '--birth-time', birthTime || '12:00',
+    '--lat', String(lat),
+    '--lon', String(lon),
+    '--tz', tz || 'Asia/Bangkok',
+    '--mode', 'natal',
+  ];
+  if (!birthTimeKnown) args.push('--no-birth-time');
+
+  console.log('[E176] async natal only:', args.join(' '));
+  _e176Stats.spawned += 1;
+  const raw = await _e176ExecFileAsync(args, E176_NATAL_TIMEOUT_MS);
+
+  let natalData;
+  try {
+    natalData = JSON.parse(raw);
+  } catch (e) {
+    throw new Error('E176_NATAL_JSON_PARSE_FAILURE: ' + e.message);
+  }
+  // 与 computeViaPython 逐项同款真值校验（绝不伪造 Cancer 上升出盘）
+  const risingSign = natalData.rising_sign;
+  const sunSign = natalData.sun_sign || natalData.sunSign;
+  if (!risingSign) throw new Error('NATAL_MISSING_RISING_SIGN');
+  if (!sunSign) throw new Error('NATAL_MISSING_SUN_SIGN');
+
+  // ── 复刻 computeViaPython 的 meta 本命真值合并段（去掉依赖 matrix 的报告专属字段）──
+  const meta = {
+    birth_date: birthDate,
+    rising_sign: risingSign,
+    sun_sign: sunSign,
+    natal_lat: lat,
+    natal_lon: lon,
+    natal_tz: tz,
+    computed_by: 'V138-spawnSync',
+    birth_time_known: birthTimeKnown,
+    rising_sign_source: birthTimeKnown ? 'computed' : 'solar_house_no_time',
+    house_system_used: natalData.house_system_used || 'Placidus',
+  };
+  if (natalData.natal_moon) meta.natal_moon = natalData.natal_moon;
+  if (natalData.ascendant) meta.ascendant = natalData.ascendant;
+  if (natalData.midheaven !== undefined) meta.midheaven = natalData.midheaven;
+  if (natalData.house_cusps_full) meta.house_cusps_full = natalData.house_cusps_full;
+  if (natalData.house_rulers) meta.house_rulers = natalData.house_rulers;
+  if (natalData.planet_longitudes && Object.keys(natalData.planet_longitudes).length > 0) {
+    meta.planet_longitudes = natalData.planet_longitudes;
+  }
+  if (natalData.computed_houses && Object.keys(natalData.computed_houses).length > 0) {
+    meta.computed_houses = natalData.computed_houses;
+  }
+  if (natalData.planets && Object.keys(natalData.planets).length) {
+    const _zorder = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
+    const _rIdx = _zorder.indexOf(risingSign);
+    const _np = {};
+    for (const [pk, pv] of Object.entries(natalData.planets)) {
+      const sIdx = _zorder.indexOf(pv.sign);
+      const house = (_rIdx >= 0 && sIdx >= 0) ? ((sIdx - _rIdx + 12) % 12 + 1) : 1;
+      _np[pk] = { sign: pv.sign, house, retrograde: !!pv.retrograde };
+    }
+    meta.natal_planets = _np;
+  }
+  return { meta };
+}
+
+/**
+ * 🐂 E176 唯一对外异步轻量本命入口。
+ * 位置参数与 getAstroMatrix 完全一致（聊天链路零结构改动即可切换），亦支持对象形式
+ * computeNatalChartOnlyAsync(birthInput, options)（主公军令示例签名）。
+ * 返回 { meta }：行星黄经/星座/度数/宫位与原 SwissEph 真值逐项一致。
+ */
+export async function computeNatalChartOnlyAsync(birthDateOrInput, birthTimeArg, latArg = 13.75, lonArg = 100.5, tzArg = 'Asia/Bangkok', options = {}) {
+  let bd, bt, la, lo, tz;
+  if (birthDateOrInput && typeof birthDateOrInput === 'object') {
+    const b = birthDateOrInput;
+    bd = String(b.birthDate || b.date || '').slice(0, 10);
+    bt = b.birthTime === undefined ? b.time : b.birthTime;
+    la = b.lat === undefined || b.lat === null ? 13.75 : Number(b.lat);
+    lo = b.lon === undefined || b.lon === null ? 100.5 : Number(b.lon);
+    tz = b.tz === undefined || b.tz === null ? 'Asia/Bangkok' : String(b.tz);
+  } else {
+    bd = String(birthDateOrInput || '').slice(0, 10);
+    bt = birthTimeArg;
+    la = latArg; lo = lonArg; tz = tzArg;
+  }
+  bt = bt === undefined || bt === null || bt === '' ? undefined : String(bt).slice(0, 5);
+  la = Number.isFinite(Number(la)) ? Number(la) : 13.75;
+  lo = Number.isFinite(Number(lo)) ? Number(lo) : 100.5;
+  tz = tz ? String(tz) : 'Asia/Bangkok';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd)) return { meta: {} };
+
+  const sig = `${bd}|${bt || ''}|${(Math.floor(la * 100) / 100).toFixed(2)}|${(Math.floor(lo * 100) / 100).toFixed(2)}|${tz}`;
+  const hit = _e176NatalCache.get(sig);
+  if (hit && Date.now() - hit.at < E176_NATAL_CACHE_TTL_MS) {
+    _e176Stats.cacheHits += 1;
+    return hit.data;
+  }
+  _e176Stats.cacheMisses += 1;
+
+  // Singleflight：同一出生坐标并发首聊共享同一个 Promise，只拉起 1 个子进程
+  const flying = _e176InFlight.get(sig);
+  if (flying) {
+    _e176Stats.singleflightHits += 1;
+    return flying;
+  }
+  const p = (async () => {
+    try {
+      const data = await _e176WithSlot(() => _e176ComputeNatalOnly(bd, bt, la, lo, tz));
+      _e176BoundedSet(sig, data);
+      return data;
+    } catch (e) {
+      _e176Stats.failures += 1;
+      if (e && (e.killed || e.signal === 'SIGTERM' || e.code === 'ETIMEDOUT')) {
+        _e176Stats.timeouts += 1;
+        console.warn('[E176] async natal timeout/killed, 走既有降级兜底:', e.message);
+      } else {
+        console.warn('[E176] async natal failed, 走既有降级兜底:', e && e.message);
+      }
+      throw e;
+    } finally {
+      _e176InFlight.delete(sig);
+    }
+  })();
+  _e176InFlight.set(sig, p);
+  return p;
+}
+
+/** 诊断只读钩子（供 audit-e176 并发/真值压测观测；生产链路不依赖）。 */
+export function __e176NatalDiagnostics() {
+  return {
+    spawned: _e176Stats.spawned,
+    singleflightHits: _e176Stats.singleflightHits,
+    cacheHits: _e176Stats.cacheHits,
+    cacheMisses: _e176Stats.cacheMisses,
+    timeouts: _e176Stats.timeouts,
+    failures: _e176Stats.failures,
+    syncNatalCalls: _e176Stats.syncNatalCalls,
+    monthlyMatrixCalls: _e176Stats.monthlyMatrixCalls,
+    active: _e176Active,
+    queued: _e176Queue.length,
+    inFlight: _e176InFlight.size,
+    cacheSize: _e176NatalCache.size,
+    matrixCacheSize: matrixCache.size,
+    limits: {
+      timeoutMs: E176_NATAL_TIMEOUT_MS,
+      maxConcurrency: E176_NATAL_MAX_CONCURRENCY,
+      cacheMax: E176_NATAL_CACHE_MAX,
+      cacheTtlMs: E176_NATAL_CACHE_TTL_MS,
+      matrixCacheMax: E176_MATRIX_CACHE_MAX,
+    },
+  };
+}
+
+/** 审计专用：清空本役缓存与计数器（不影响报告路径 matrixCache）。 */
+export function __e176ResetNatalCaches() {
+  _e176NatalCache.clear();
+  _e176InFlight.clear();
+  for (const k of Object.keys(_e176Stats)) _e176Stats[k] = 0;
+}
+
+/** 审计专用：清空报告路径 matrixCache（构造冷缓存态）。 */
+export function __e176ClearMatrixCache() {
+  matrixCache.clear();
 }
