@@ -509,6 +509,7 @@ function e162CapMsg(sku, lang) {
 }
 import { createCompanionModule } from './companion/index.mjs';  // 🧠 E166.2：灵宠大脑模块（纯搬家抽离；共享基础设施显式注入，companion/ 零反向依赖本文件）
 import { createBillingModule } from './billing/index.mjs';  // 💳 E166.3：收款安全屋模块（纯搬家抽离；共享基础设施显式注入，billing/ 零反向依赖本文件）
+import { createSoulBondV2Store, createSoulBondV2Routes } from './lib/soulBondV2.js';  // 🏆 E175：灵犀默契 2.0 双轨账本独立引擎（数值/连签/护盾/DB 读写全在模块内，server.js 仅极薄挂载）
 
 // ─────────────────────────────────────────────────────────
 // 🛠️ V332-fix: StringDecoder 字节级安全分块
@@ -15547,6 +15548,25 @@ function familiarNatalHash(birthDate, birthTime, lat, lon, tz, relationMode) {
 //    （前端灵宠显隐门禁 / 锁定态胶囊 / 语种校准全以此为据；bearer 鉴权同 _sandboxResolveUser，任何 PAYMENT_MODE 可用）
 // @billing-anchor:g9 💳 E166.3：本段收款/权益代码已逐字迁至 billing/entitlements.mjs（此行为测试拼合视图的原位回填锚点；挂载点与执行顺序同抽离前）
 app.get('/api/me', billing.meHandler);
+
+/* 🏆 E175（主公军令 2026-12-26）：灵犀默契 2.0 一期地基 —— 极薄挂载三接口。
+   全部数值计算 / 连签判定 / 护盾消耗 / DB 读写封装在 lib/soulBondV2.js；
+   此处仅装配依赖并挂路由，严格位于现有鉴权中间件之后、前端兜底路由之前，
+   不触碰 express.raw() / Stripe Webhook / billing/ / 定价与订阅门户代码。
+   缺表时由模块内捕获并优雅降级，绝不抛 500、绝不阻断正常聊天。 */
+const soulBondV2Store = createSoulBondV2Store({
+  safeFetch,
+  config: () => ({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_KEY, anon: process.env.SUPABASE_ANON_KEY }),
+  hasPaidEntitlementOf: async (plans, now) => {
+    const core = await _e1635Core();  // 复用现有订阅态真源（晚绑定句柄，运行期回调零 TDZ）
+    return !!(core && typeof core.e1635HasPaidEntitlement === 'function' && core.e1635HasPaidEntitlement(plans, now));
+  },
+  log: (m) => console.log(m),
+});
+const soulBondV2 = createSoulBondV2Routes(soulBondV2Store);
+app.get('/api/soul-bond', soulBondV2.getHandler);
+app.post('/api/soul-bond/event', soulBondV2.eventHandler);
+app.post('/api/soul-bond/merge-legacy', soulBondV2.mergeLegacyHandler);
 
 // 🔒 E163.5 刀一：灵宠付费硬门禁 —— 未付费（匿名/免费账号）调用灵宠认领 API ⇒ 403（绝不消耗算力/Token）
 const _e1635FamiliarGate = async (req, res) => {

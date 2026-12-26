@@ -144,7 +144,39 @@
     "ritual_solar_card_cta": "Khai Mở Kim Bài Nhật Hồi",
     "solar_card_title": "Nhật Hồi · Kim Bài Lưu Niên",
     "ritual_bond_toast": "Thân Thiết +15",
-    "ritual_replay_aria": "Phát Lại Ánh Sao"
+    "ritual_replay_aria": "Phát Lại Ánh Sao",
+    "bondV2": {
+      "titles": {
+        "lv1": "Sơ Ngộ Tinh Duyên",
+        "lv2": "Vi Quang Tiệm Cận",
+        "lv3": "Tinh Quỹ Đồng Tần",
+        "lv4": "Tâm Chiếu Bất Tuyên",
+        "lv5": "Linh Tê Tương Thông",
+        "lv6": "Mệnh Bàn Cộng Hưởng",
+        "lv7": "Linh Hồn Cộng Sinh",
+        "lv8": "Túc Mệnh Gắn Kết",
+        "lv9": "Vĩnh Hằng Tinh Khế"
+      },
+      "card": {
+        "title": "Khế Ước Linh Tê",
+        "level": "Gắn kết hiện tại",
+        "toNext": "đến cấp tiếp theo",
+        "max": "Vĩnh Hằng Tinh Khế · Viên Mãn",
+        "streak": "Cộng hưởng liên tiếp",
+        "streakUnit": "ngày",
+        "nextMilestone": "Cột mốc chuỗi tiếp theo",
+        "milestoneReward": "{{days}} ngày · +{{xp}}",
+        "milestoneDone": "Mọi cột mốc đã rực sáng",
+        "today": "Tiến độ hôm nay",
+        "todayFull": "Hôm nay đã trọn vẹn, ngày mai tiếp tục cộng hưởng",
+        "shield": "Khiên Tinh Quỹ tháng này",
+        "shieldHint": "Tự bật khi lỡ một ngày để giữ chuỗi liên tiếp",
+        "starPoints": "✦ Điểm Tinh Huy",
+        "future": "Vòng quay Tinh Quỹ 2.0 và trang phục giới hạn sắp khai màn",
+        "dailyCap": "Cộng hưởng mỗi ngày có giới hạn dịu dàng",
+        "close": "Đóng"
+      }
+    }
   },
   "wellness_rx_title": "✦ Phương Thuốc Năng Lượng Theo Mùa ✦",
   "rx_functional_food": "Thực Dưỡng · Trà Thảo Mộc Khí Trường",

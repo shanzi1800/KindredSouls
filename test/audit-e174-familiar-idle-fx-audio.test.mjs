@@ -259,7 +259,9 @@ test('E174-⑩ 链位自保：接入 test:fast 与 test:astro 末段、链段仍
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.ok(fast.includes('test/audit-e173-familiar-avatar-tail.test.mjs ' + SELF), '须续接在 E173 审计之后（同一链段）');
-  assert.ok(astro.includes('test/audit-e173-familiar-avatar-tail.test.mjs ' + SELF + '&& node --test'), '须并入 test:astro 末段（不新开链段）');
+  // 🔴 后继化 E175（入编 2026-12-26）：E175 专项审计续接同一末段 ⇒ 允许其后跟 E175 再接 && node --test
+  assert.ok(astro.includes('test/audit-e173-familiar-avatar-tail.test.mjs ' + SELF + '&& node --test')
+    || astro.includes('test/audit-e173-familiar-avatar-tail.test.mjs ' + SELF + ' test/audit-e175-soul-bond-v2.test.mjs&& node --test'), '须并入 test:astro 末段（不新开链段）');
   assert.equal(count(astro, '&&') + 1, 134, 'test:astro 链段数须保持 134');
   const guard = read('test/audit-e1726-global-bgm-sync.test.mjs');
   assert.ok(guard.includes('audit-e174-familiar-idle-fx-audio.test.mjs'), 'E172.6 链位白名单须按惯例顺延 E174 分支');

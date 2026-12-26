@@ -144,7 +144,39 @@
     "ritual_solar_card_cta": "启封太阳回归黑金签卡",
     "solar_card_title": "太阳回归 · 年度黑金签卡",
     "ritual_bond_toast": "灵犀默契 +15",
-    "ritual_replay_aria": "重放星光"
+    "ritual_replay_aria": "重放星光",
+    "bondV2": {
+      "titles": {
+        "lv1": "初识星伴",
+        "lv2": "微光渐近",
+        "lv3": "星轨同频",
+        "lv4": "心照不宣",
+        "lv5": "灵犀相通",
+        "lv6": "命盘共鸣",
+        "lv7": "灵魂共生",
+        "lv8": "宿命羁绊",
+        "lv9": "永恒星契"
+      },
+      "card": {
+        "title": "灵犀契约",
+        "level": "当前羁绊",
+        "toNext": "距下一级还差",
+        "max": "永恒星契 · 大圆满",
+        "streak": "连续共振",
+        "streakUnit": "天",
+        "nextMilestone": "下一连续里程碑",
+        "milestoneReward": "连签 {{days}} 天 · +{{xp}}",
+        "milestoneDone": "里程碑已全数点亮",
+        "today": "今日默契进度",
+        "todayFull": "今日已满额，明日继续共振",
+        "shield": "本月星轨护盾",
+        "shieldHint": "漏签时自动启用，守护连签不中断",
+        "starPoints": "✦ 星辉积分余额",
+        "future": "2.0 星轨抽奖与限定皮肤兑换即将启幕",
+        "dailyCap": "每日互动有封顶，细水长流",
+        "close": "关闭"
+      }
+    }
   },
   "wellness_rx_title": "✦ 星盘时令能量处方 ✦",
   "rx_functional_food": "食愈 · 时令气场饮",

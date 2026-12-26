@@ -387,8 +387,9 @@ test('E165-14 去按钮纯净度：零「回赠祝福/封存心愿」按钮胶�
   const RI = await import('../web/scripts/check-i18n-keys.mjs');
   assert.equal(RI.checkKeySetParity().ok, true, '六语键集合全等');
   assert.equal(RI.checkI18nKeys().ok, true, '代码引用键六语齐备（零 key 字面量上屏）');
-  assert.equal(RI.checkKeySetParity().total, 146, 'i18n 基准 146（E165 四键入列）');   // 🔴 后继化：入编新键须同步 audit-i18n-keys ⑤ 与 familiar 段键数锚窗
-  assert.equal(Object.keys(LOCALES.zh.familiar).length, 62, 'familiar 段 62 键（E165 四键入列）');   // 🔴 后继化：同上
+  // 🔴 后继化 E175（入编 2026-12-26）：familiar.bondV2 新增 9 级称号 + 17 条小卡文案（26 键）与 1 个段键 ⇒ 146→172 / 62→63
+  assert.equal(RI.checkKeySetParity().total, 172, 'i18n 基准 172（E175 契约词库入列）');   // 🔴 后继化：入编新键须同步 audit-i18n-keys ⑤ 与 familiar 段键数锚窗
+  assert.equal(Object.keys(LOCALES.zh.familiar).length, 63, 'familiar 段 63 键（E175 bondV2 入列）');   // 🔴 后继化：同上
 });
 function SHELL_OK(s) {
   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：仪式探针独立为 e165ProbeRequest（静默）——
@@ -566,7 +567,8 @@ test('E165-19 🩹 E165.1 产线实弹急救：新月当地日全天成立／15s
   assert.equal(/alter\s+table|create\s+table/i.test(SERVER.slice(SERVER.indexOf('E165.1（主公军令 2026-12-09）'))), false, '零 DDL');
   assert.equal(SERVER.includes('PAYMENT_MODE=live'), false, 'PAYMENT_MODE 不碰');
   assert.equal(count(SERVER, "app.post('/api/familiar/"), 4, '零新增 familiar POST 端点');
-  for (const l of LANGS) assert.equal(Object.keys(LOCALES[l].familiar).length, 62, `${l}.familiar 62 键（零 i18n 基准扰动）`);
+  // 🔴 后继化 E175（入编 2026-12-26）：bondV2 段键入列 ⇒ 62→63（六语同步）
+  for (const l of LANGS) assert.equal(Object.keys(LOCALES[l].familiar).length, 63, `${l}.familiar 63 键（零 i18n 基准扰动）`);
 });
 
 test('E165-20 🩹 E165.2 仪式独立气泡 × 今日时间锚点 × 气象活人化防复读 × 差旅自然日核对（零 DDL）', async () => {

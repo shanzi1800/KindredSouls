@@ -144,7 +144,39 @@
     "ritual_solar_card_cta": "Révéler ma carte Révolution Solaire",
     "solar_card_title": "Révolution Solaire · Carte d’Or",
     "ritual_bond_toast": "+15 Lien Complice",
-    "ritual_replay_aria": "Rejouer l’éclat stellaire"
+    "ritual_replay_aria": "Rejouer l’éclat stellaire",
+    "bondV2": {
+      "titles": {
+        "lv1": "Éveil Stellaire",
+        "lv2": "Lueur Proche",
+        "lv3": "Orbite Accordée",
+        "lv4": "Lien Tacite",
+        "lv5": "Âmes en Écho",
+        "lv6": "Accord Astral",
+        "lv7": "Symbiose d'Âme",
+        "lv8": "Lien de Destin",
+        "lv9": "Pacte Éternel"
+      },
+      "card": {
+        "title": "Pacte de l'Âme",
+        "level": "Lien actuel",
+        "toNext": "avant le prochain niveau",
+        "max": "Pacte Éternel · Accompli",
+        "streak": "Résonance continue",
+        "streakUnit": "jours",
+        "nextMilestone": "Prochain jalon de série",
+        "milestoneReward": "{{days}} jours · +{{xp}}",
+        "milestoneDone": "Tous les jalons sont illuminés",
+        "today": "Progrès du jour",
+        "todayFull": "Journée complète — à demain pour la résonance",
+        "shield": "Boucliers d'Orbite du mois",
+        "shieldHint": "Activés automatiquement en cas d'oubli pour préserver la série",
+        "starPoints": "✦ Points d'Éclat Stellaire",
+        "future": "Les tirages d'Orbite 2.0 et les parures inédites arrivent bientôt",
+        "dailyCap": "La résonance quotidienne a un plafond doux",
+        "close": "Fermer"
+      }
+    }
   },
   "wellness_rx_title": "✦ Élixir Astral de Saison ✦",
   "rx_functional_food": "Infusion Botanique & Nutrition",

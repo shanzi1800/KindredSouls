@@ -144,7 +144,39 @@
     "ritual_solar_card_cta": "Revelar Carta de Retorno Solar",
     "solar_card_title": "Retorno Solar · Carta Dorada",
     "ritual_bond_toast": "+15 Vínculo Estelar",
-    "ritual_replay_aria": "Repetir destello estelar"
+    "ritual_replay_aria": "Repetir destello estelar",
+    "bondV2": {
+      "titles": {
+        "lv1": "Primer Destello",
+        "lv2": "Brillo Cercano",
+        "lv3": "Órbita en Fase",
+        "lv4": "Vínculo Tácito",
+        "lv5": "Pulso Afín",
+        "lv6": "Armonía Natal",
+        "lv7": "Simbiosis de Alma",
+        "lv8": "Lazo del Destino",
+        "lv9": "Pacto Eterno"
+      },
+      "card": {
+        "title": "Pacto del Alma",
+        "level": "Vínculo actual",
+        "toNext": "para el siguiente nivel",
+        "max": "Pacto Eterno · Plenitud",
+        "streak": "Resonancia consecutiva",
+        "streakUnit": "días",
+        "nextMilestone": "Próximo hito de racha",
+        "milestoneReward": "{{days}} días · +{{xp}}",
+        "milestoneDone": "Todos los hitos están iluminados",
+        "today": "Progreso de hoy",
+        "todayFull": "Hoy está completo — resuena de nuevo mañana",
+        "shield": "Escudos de Órbita del mes",
+        "shieldHint": "Se activan solos ante un día olvidado para cuidar la racha",
+        "starPoints": "✦ Puntos de Brillo Estelar",
+        "future": "Los sorteos de Órbita 2.0 y atuendos exclusivos llegan pronto",
+        "dailyCap": "La resonancia diaria tiene un límite suave",
+        "close": "Cerrar"
+      }
+    }
   },
   "wellness_rx_title": "✦ Remedio Astral de Estación ✦",
   "rx_functional_food": "Elixir Botánico y Nutrición",

@@ -3665,6 +3665,79 @@ html[lang="th"] :is(.ks-e1635-lock-tip-text, .ks-e1635-lock-tip-badge) { overflo
   .ks-fam-idle .ks-fam-ear { animation: none; }
 }
 
+/* ═══ 🏆 E175（主公军令 2026-12-26）：灵犀契约小卡 × 状态行触发器 ═══
+   纯悬浮层：position:absolute 零文档流占位、无媒体查询分叉，且置于 E172.7 之二
+   断点之前（保其「tail 仅一个 767.98px 断点」自保断言）。
+   🔴 E173.4 / E173.5 红线：绝不改 .ks-chat-head / .ks-chat-status / .ks-chat-flow
+   任何既有间距、padding、margin 与 gap 声明；本役只给状态行加 cursor 与极微弱
+   hover（零排版影响），小卡层级 z-index 12 高于聊天流、严格低于登录/付费弹窗
+   （既有 900 / 9999 / 10000 在舱外层叠上下文之上）。 */
+.ks-chat-status { cursor: pointer; }
+.ks-chat-status:hover .ks-chat-bond { opacity: 1; }
+.ks-bond-card {
+  position: absolute;
+  z-index: 12;
+  top: 100px;
+  left: 14px;
+  right: 14px;
+  max-width: 420px;
+  margin: 0 auto;
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 13px 15px 11px;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  border-radius: 16px;
+  /* 🏆 E175：纯不透明暗夜底 ⇒ 聊天流文字绝不透出（磨砂质感由金缮边框／内高光／blur 边框层承载） */
+  background: linear-gradient(180deg, #1B1530 0%, #0C0918 100%);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: ksBondCardIn 0.22s ease-out;
+  color: #F6F0E4;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@keyframes ksBondCardIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+.ks-bond-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ks-bond-card-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: #F0D060; }
+.ks-bond-card-close {
+  flex: 0 0 auto; width: 22px; height: 22px; line-height: 20px; text-align: center;
+  border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05); color: rgba(237, 232, 220, 0.72);
+  font-size: 11px; cursor: pointer;
+}
+.ks-bond-card-block {
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  overflow-wrap: anywhere;
+}
+.ks-bond-card-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ks-bond-card-label { color: rgba(237, 232, 220, 0.62); }
+.ks-bond-card-value { font-weight: 700; color: #F0D060; text-align: right; overflow-wrap: anywhere; }
+.ks-bond-card-sub { margin-top: 4px; color: rgba(237, 232, 220, 0.52); font-size: 11px; overflow-wrap: anywhere; }
+.ks-bond-card-bar {
+  margin-top: 7px; height: 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); overflow: hidden;
+}
+.ks-bond-card-bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #B8912F, #F0D060);
+  box-shadow: 0 0 10px rgba(240, 208, 96, 0.55);
+}
+.ks-bond-card-points .ks-bond-card-points-val { color: #F6F0E4; font-size: 14px; }
+.ks-bond-card-foot {
+  margin-top: 9px; padding-top: 9px;
+  border-top: 1px solid rgba(212, 175, 55, 0.18);
+  color: rgba(240, 208, 96, 0.72); font-size: 11px; text-align: center;
+  overflow-wrap: anywhere;
+}
+/* 🇹🇭 泰语全局防溢出护栏（铁律：overflow-wrap:anywhere + line-height 1.55） */
+html[lang="th"] .ks-bond-card,
+html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-value, .ks-bond-card-sub, .ks-bond-card-foot) {
+  overflow-wrap: anywhere; line-height: 1.55; word-break: break-word;
+}
+
 /* ═══ 🔮 E172.7（主公军令 2026-12-24）之二：移动端（< 768px）财富页宽幅对齐与全覆盖 ═══
    仅在 < 768px 生效——桌面端（≥ 768px）输入页与报告版宽零改动（上方 E172 / E172.4 / E172.5 桌面档原值不动）。
    基准（390×844 实测）：缘分密码输入页星盘卡 left 16 / right 374 / width 358；

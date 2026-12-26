@@ -195,7 +195,8 @@ test('E172.6-⑧ 链位自保：接入 test:fast 与 test:astro 末段，test:as
   // 🔮 E172.7（主公军令 2026-12-24）：本审计之后在同一链段末尾续接 E172.7 专项审计（链段数不变）
   // 🐂 E173（主公军令 2026-12-25）：E172.7 之后再续接 E173 专项审计（同一链段末尾，链段数仍 134）—— 仅顺延链位白名单，不改业务逻辑
   // 🐂 E174（主公军令 2026-12-26）：E173 之后再续接 E174 专项审计（同一链段末尾，链段数仍 134）—— 仅顺延链位白名单，不改业务逻辑
-  assert.ok(astro.trim().endsWith(`${SELF}&& node --test test/audit-e40-compa`) || astro.includes(`${SELF}&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs test/audit-e173-familiar-avatar-tail.test.mjs&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs test/audit-e173-familiar-avatar-tail.test.mjs test/audit-e174-familiar-idle-fx-audio.test.mjs&& node --test`), '须并入 test:astro 末段（不新开链段）');
+  // 🐂 E175（主公军令 2026-12-26）：E174 之后再续接 E175 专项审计（同一链段末尾，链段数仍 134）—— 仅顺延链位白名单，不改业务逻辑
+  assert.ok(astro.trim().endsWith(`${SELF}&& node --test test/audit-e40-compa`) || astro.includes(`${SELF}&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs test/audit-e173-familiar-avatar-tail.test.mjs&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs test/audit-e173-familiar-avatar-tail.test.mjs test/audit-e174-familiar-idle-fx-audio.test.mjs&& node --test`) || astro.includes(`${SELF} test/audit-e1727-mobile-wealth-layout-iching.test.mjs test/audit-e173-familiar-avatar-tail.test.mjs test/audit-e174-familiar-idle-fx-audio.test.mjs test/audit-e175-soul-bond-v2.test.mjs&& node --test`), '须并入 test:astro 末段（不新开链段）');
   assert.equal(count(astro, '&&') + 1, 134, 'test:astro 链段数须保持 134');
 });
 

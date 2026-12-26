@@ -166,7 +166,8 @@ test('E163.5-7 刀一：首付语种随会话/事件 metadata 透传（沙盒自
 test('E163.5-8 刀一：server —— /api/me 单一真源（hasPaidEntitlement ＋ lockedLocale）', () => {
   const i = SERVER.indexOf("app.get('/api/me', async (req, res) => {");
   assert.ok(i > 0, '/api/me 路由在位');
-  const seg = SERVER.slice(i, i + 2200);
+  // 🔴 后继化 E175（入编 2026-12-26）：/api/me 之后新增 E175 极薄三路由装配 ⇒ 2200 ⇒ 3600（断言未动，仅扩窗）
+  const seg = SERVER.slice(i, i + 3600);
   assert.ok(seg.includes('hasPaidEntitlement: core ? core.e1635HasPaidEntitlement(plans, new Date()) : false'));
   assert.ok(seg.includes('lockedLocale: (lock && lock.lockedLocale) || null'));
   assert.ok(seg.includes('await _sandboxResolveUser(req)'), 'bearer 鉴权（userId 取自验签 token）');

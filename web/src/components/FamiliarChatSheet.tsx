@@ -83,11 +83,15 @@ import { rememberUserName } from '../lib/userNameMemory.mjs';
 import { buildClientTimeContext } from '../lib/clientTimeContext.mjs';
 // @ts-ignore —— e163ChatIntellect.mjs 纯 JS 逻辑核（E163 闸门守备）
 import { buildClientRealtime, readActiveCity } from '../lib/e163ChatIntellect.mjs';
-// 🆕 E143-刀一/刀三（军令 2026-11-17）：灵犀共生状态机＋显式记忆星光微标纯核
-//    （bondLevel 三档/resonanceScore 0-100/六语自容字典；微标三触发去重＋
-//    后台 ks_astral_resonance_log 共振日志零 PII——军令模块一）
-// @ts-ignore —— soulBondState.mjs 纯 JS 逻辑核（形状由 E143 闸门守备）
-import { readSoulBondState, applyBondDelta, resonanceGainFromUserText, bondStatusBarLabel, writeSoulBondState } from '../lib/soulBondState.mjs';
+// 🆕 E143-刀一/刀三（军令 2026-11-17）：显式记忆星光微标纯核（后台共振日志零 PII）
+// 🏆 E175（军令 2026-12-26）：灵犀默契 2.0 —— 状态栏改由 lib/soulBondV2.js 同源 v2 引擎驱动
+//    （9 级 999 分制 / 双轨账本 / 90 天防刷；访客本地同款规则，登录态云端权威快照覆盖）
+// @ts-ignore —— soulBondV2Client.mjs 纯 JS 逻辑核（形状由 E175 闸门守备）
+import {
+  applyEvent, sanitizeV2State, readV2State, writeV2State, snapshot, bondV2StatusLabel,
+  fetchCloudSnapshot, mergeLegacyCloud, postCloudEvent, postCloudRitual, localDateKey, HEARTFELT_HINTS,
+} from '../lib/soulBondV2Client.mjs';
+import SoulBondCard from './SoulBondCard';
 // @ts-ignore —— astralMemoryBadge.mjs 纯 JS 逻辑核（形状由 E143 闸门守备）
 import { badgeLabel, shouldShowBadge, recordBadge, appendResonanceLog } from '../lib/astralMemoryBadge.mjs';
 // @ts-ignore —— e1653GeoFix.mjs 纯 JS 逻辑核（形状由 E165 闸门守备）
@@ -351,14 +355,40 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
    *     今日幸运锦囊问候 helloDaily（{{color}}/{{num}} 真值插值）；
    *  ④ 其余 ⇒ 维持 E111 情境链（日标记契约照旧）。 */
   const [helloMode, setHelloMode] = useState<HelloMode>('plain');
-  /* 🆕 E143-刀三（军令 2026-11-17）：灵犀共生状态——bondLevel 三档
-   *  （Lv.1 初识星伴→Lv.2 星轨同频→Lv.3 灵魂共生）＋resonanceScore 0-100；
-   *  开舱读档（ks_soul_bond_state 均档容错归零重建）＋send 埋点累加写档。 */
-  const [bondState, setBondState] = useState<{ resonanceScore: number; bondLevel: string; updatedAt: number }>(
-    () => readSoulBondState((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null));
-  /* 🆕 E143-刀三：灵犀状态 ref 镜像（send 闭包防陈旧——累加恒基于最新值） */
-  const bondStateRef = useRef<{ resonanceScore: number; bondLevel: string; updatedAt: number }>(
-    readSoulBondState((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null));
+  /* 🏆 E175（军令 2026-12-26）：灵犀默契 2.0 双轨账本状态——9 级 / 999 分 /
+   *  bond_xp 默契轨 + star_points 积分轨 / 连签与月度护盾；旧版 ks_soul_bond_state
+   *  （87/100）在 readV2State 内无感升级为 87/999 + 87 星辉积分，绝不归零。 */
+  const [bondState, setBondState] = useState<any>(
+    () => readV2State((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null));
+  /* 🏆 E175：状态 ref 镜像（send 闭包防陈旧——入账恒基于最新值） */
+  const bondStateRef = useRef<any>(
+    readV2State((typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null));
+  /* 🏆 E175：轻量「灵犀契约小卡」开关（点击状态行 / 外部 / Esc 三路关闭） */
+  const [bondCardOpen, setBondCardOpen] = useState(false);
+  /* 🏆 E175：开舱云端权威快照 + 旧档幂等单向合并（缺表 / 未登录 / 隐私模式全部 fail-soft） */
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    (async () => {
+      try {
+        const store = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+        let legacyRaw: any = null;
+        try {
+          const raw = store && store.getItem('ks_soul_bond_state');
+          if (raw) { const p = JSON.parse(raw); if (!(p && Number(p.v) === 2)) legacyRaw = p; }
+        } catch { /* 坏档忽略 */ }
+        const local = readV2State(store);   // 旧 v1 档在此无感升级为 v2
+        if (legacyRaw) await mergeLegacyCloud(legacyRaw);
+        const cloud = await fetchCloudSnapshot();
+        if (!alive) return;
+        const next = cloud ? sanitizeV2State(cloud) : local;
+        bondStateRef.current = next;
+        setBondState(next);
+        if (cloud) writeV2State(store, next);
+      } catch { /* 云端不可达 ⇒ 本地同款规则继续生效，零阻断聊天 */ }
+    })();
+    return () => { alive = false; };
+  }, [open]);
   /* 🆕 E143-刀三：本轮回复气泡顶部星光微标（{id: assistantMsgId, type}——
    *  流式落地渲染；fail-closed 坏类型永不挂） */
   const [badgeOnMsg, setBadgeOnMsg] = useState<{ id: string; type: string } | null>(null);
@@ -1091,20 +1121,29 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
             { kind: 'badge' });
         } catch { /* 隐私模式 fail-soft */ }
       }
-      // 🆕 E143-刀三：灵犀默契累加（走心回复/情绪在场增益——纯核启发）＋跃迁
-      //  星光呼吸；后台共振日志（chat_round＋followUp 非首击——仅计数零 PII）。
+      // 🏆 E175：双轨权威入账（同款 soulBondV2 纯规则：每日封顶 + 连签递增 +
+      //  里程碑 + 护盾）＋跃迁星光呼吸；登录态另向 /api/soul-bond/event 权威入账
+      //  并用云端快照校正（缺表 / 未登录全部 fail-soft，绝不阻断对话流）。
       try {
-        const _e143Ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-        const _e143Gain = resonanceGainFromUserText(text) + (activeMood ? 1 : 0);
-        const _e143Applied = applyBondDelta(bondStateRef.current, _e143Gain);
-        bondStateRef.current = _e143Applied.state;
-        setBondState(_e143Applied.state);
-        writeSoulBondState(_e143Ls, _e143Applied.state);
-        appendResonanceLog(_e143Ls, { kind: 'chat_round', followUp: firstStrikeRef.current !== true });
-        if (_e143Applied.leveledUp) {
-          setAvatarBreathe(true); // 默契跃迁 ⇒ 星光呼吸 1.5s
-          appendResonanceLog(_e143Ls, { kind: 'bond' });
+        const _e175Ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+        const _e175Text = String(text || '').trim();
+        const _e175Emotion = HEARTFELT_HINTS.test(_e175Text) || !!activeMood;
+        const _e175Out = applyEvent(bondStateRef.current, {
+          kind: 'chat', textLength: _e175Text.length, hasEmotion: _e175Emotion, localDate: localDateKey(),
+        }, { isSubscriber: false, utcNow: new Date() });
+        if (!_e175Out.error) {
+          bondStateRef.current = _e175Out.state;
+          setBondState(_e175Out.state);
+          writeV2State(_e175Ls, _e175Out.state);
+          if (_e175Out.delta.leveledUp) setAvatarBreathe(true); // 默契跃迁 ⇒ 星光呼吸 1.5s
+          postCloudEvent({ textLength: _e175Text.length, hasEmotion: _e175Emotion }).then((cloud) => {
+            if (!cloud) return;
+            const clean = sanitizeV2State(cloud);
+            bondStateRef.current = clean; setBondState(clean); writeV2State(_e175Ls, clean);
+          }).catch(() => { /* 云端校正失败 ⇒ 本地态保持 */ });
         }
+        appendResonanceLog(_e175Ls, { kind: 'chat_round', followUp: firstStrikeRef.current !== true });
+        if (_e175Out.delta.leveledUp) appendResonanceLog(_e175Ls, { kind: 'bond' });
       } catch { /* 隐私模式 fail-soft */ }
       // 🆕 E126-刀三（主公军令 2026-11-05 晚）：Geo-Locale 解耦——客户端时区
       //    随行（服务端 cf-ipcountry 缺席时兜底解析物理生活区；fail-soft：
@@ -1369,10 +1408,19 @@ const FamiliarChatSheet: React.FC<Props> = ({ open, onClose, ip, name, relationM
         setAvatarBreathe(true);
         try {
           const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-          const applied = applyBondDelta(bondStateRef.current, E165_BOND_BONUS);
-          bondStateRef.current = applied.state;
-          setBondState(applied.state);
-          writeSoulBondState(ls, applied.state);
+          // 🏆 E175：仪式回礼 +15（E165_BOND_BONUS）仅入星辉积分轨，
+          //   绝不破坏 999 默契主轨的 90 天物理下限；本地同款规则 + 云端权威入账。
+          const applied = applyEvent(bondStateRef.current, { kind: 'ritual', localDate: localDateKey() }, { utcNow: new Date() });
+          if (!applied.error) {
+            bondStateRef.current = applied.state;
+            setBondState(applied.state);
+            writeV2State(ls, applied.state);
+            postCloudRitual().then((cloud) => {
+              if (!cloud) return;
+              const clean = sanitizeV2State(cloud);
+              bondStateRef.current = clean; setBondState(clean); writeV2State(ls, clean);
+            }).catch(() => { /* 云端校正失败 ⇒ 本地态保持 */ });
+          }
           appendResonanceLog(ls, { kind: 'bond' });
         } catch { /* 隐私模式 fail-soft */ }
       }
@@ -1585,11 +1633,9 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
     setCopiedProxy({ id: msgId, idx });
     try {
       const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-      const applied = applyBondDelta(bondStateRef.current, 5);
-      bondStateRef.current = applied.state;
-      setBondState(applied.state);
-      writeSoulBondState(ls, applied.state);
-      setAvatarBreathe(true); // 默契 +5 ⇒ 星光呼吸 1.5s
+      // 🏆 E175：轻互动不再绕过每日封顶直接加分（防刷引擎单一真源），
+      //   星光呼吸与共振日志视觉反馈原样保留。
+      setAvatarBreathe(true); // 星光呼吸 1.5s
       appendResonanceLog(ls, { kind: 'bond' });
     } catch { /* 隐私模式 fail-soft */ }
   }, []);
@@ -1631,10 +1677,8 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
-      const applied = applyBondDelta(bondStateRef.current, 5);
-      bondStateRef.current = applied.state;
-      setBondState(applied.state);
-      writeSoulBondState(ls, applied.state);
+      // 🏆 E175：轻互动不再绕过每日封顶直接加分（防刷引擎单一真源），
+      //   星光呼吸与共振日志视觉反馈原样保留。
       setAvatarBreathe(true);
       appendResonanceLog(ls, { kind: 'bond' });
     } catch { /* 下载/存储 fail-soft */ }
@@ -1728,13 +1772,27 @@ const e165ReattachRitual = useCallback((list: ChatMsg[], sig: string, today: str
               「{{name}} 正在感应你的星盘磁场…」尾缀整行退役（主公三图
               实锤截断病灶；灵宠名已在第一行左侧，第二行仅留默契分＋
               昼夜词条，双视口零截断；chatStatus 六语键同批退役）。 */}
-          <div className="ks-chat-status">
+          {/* 🏆 E175：状态行升级为契约小卡触发器（仅加 role/tabIndex/事件与 cursor，
+              零排版改动 ⇒ E173.4 / E173.5 的 7/7/12 间距与移动 12px 可见顶距零回归） */}
+          <div
+            className="ks-chat-status"
+            role="button"
+            tabIndex={0}
+            aria-haspopup="dialog"
+            aria-expanded={bondCardOpen}
+            data-testid="soul-bond-status-trigger"
+            onClick={() => setBondCardOpen((v) => !v)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBondCardOpen((v) => !v); } }}
+          >
             <span className="ks-chat-dot" aria-hidden="true" />
             <span className="ks-chat-bond" data-testid="soul-bond-status">
-              {composeCircadianStatus(bondStatusBarLabel(lang, bondState), circadianClock.hour, circadianClock.minute, lang)}
+              {composeCircadianStatus(bondV2StatusLabel(lang, bondState), circadianClock.hour, circadianClock.minute, lang)}
             </span>
           </div>
         </div>
+        {bondCardOpen && (
+          <SoulBondCard lang={lang} state={bondState} onClose={() => setBondCardOpen(false)} />
+        )}
 
         <div className="ks-chat-flow" ref={flowRef}>
           {msgs.map((m) => (

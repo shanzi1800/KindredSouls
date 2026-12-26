@@ -144,7 +144,39 @@
     "ritual_solar_card_cta": "Unveil Solar Return Gold Card",
     "solar_card_title": "Solar Return · Annual Gold Card",
     "ritual_bond_toast": "+15 Soul Bond",
-    "ritual_replay_aria": "Replay Starlight"
+    "ritual_replay_aria": "Replay Starlight",
+    "bondV2": {
+      "titles": {
+        "lv1": "Starlight Kin",
+        "lv2": "Faint Glimmer",
+        "lv3": "Orbital Sync",
+        "lv4": "Unspoken Bond",
+        "lv5": "Kindred Pulse",
+        "lv6": "Natal Harmony",
+        "lv7": "Soul Symbiosis",
+        "lv8": "Destined Tie",
+        "lv9": "Eternal Pact"
+      },
+      "card": {
+        "title": "Soul Bond Covenant",
+        "level": "Current Bond",
+        "toNext": "to next level",
+        "max": "Eternal Pact · Fulfilled",
+        "streak": "Consecutive Resonance",
+        "streakUnit": "days",
+        "nextMilestone": "Next streak milestone",
+        "milestoneReward": "{{days}} days · +{{xp}}",
+        "milestoneDone": "All milestones illuminated",
+        "today": "Today's Bond Progress",
+        "todayFull": "Today's full — resonate again tomorrow",
+        "shield": "Monthly Orbit Shields",
+        "shieldHint": "Auto-activated on a missed day to keep your streak",
+        "starPoints": "✦ Starlight Points",
+        "future": "2.0 Orbit draws and limited companion looks are coming",
+        "dailyCap": "Daily resonance has a gentle cap",
+        "close": "Close"
+      }
+    }
   },
   "wellness_rx_title": "✦ Seasonal Astral Remedy ✦",
   "rx_functional_food": "Botanical Elixir & Nourishment",
