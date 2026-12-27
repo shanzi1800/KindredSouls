@@ -278,7 +278,7 @@ test('E164-11 端到端管线 Mock：首轮提案（零路书）→ 点第 2 条
 
 test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算）／协议流过滤全路径／done 帧契约／城市持久化走既有字段', () => {
   const epIdx = SERVER.indexOf("app.post('/api/familiar/chat'");
-  const ep = SERVER.slice(epIdx, epIdx + 90000); // 🔴 后继化（E171.10 入编 2026-12-22）：记忆时效封口入路由 ⇒ 88000 ⇒ 90000；🔴 后继化（E171.9 入编 2026-12-22）：云端昵称回读入路由 ⇒ 86000 ⇒ 88000；🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
+  const ep = SERVER.slice(epIdx, epIdx + 92000); // 🔴 后继化（E178 入编 2026-12-27）：合规常驻块＋售后豁免＋SAFETY 兜底入路由 ⇒ 90000 ⇒ 92000；🔴 后继化（E171.10 入编 2026-12-22）：记忆时效封口入路由 ⇒ 88000 ⇒ 90000；🔴 后继化（E171.9 入编 2026-12-22）：云端昵称回读入路由 ⇒ 86000 ⇒ 88000；🔴 后继化（E171.4 入编 2026-12-20）：三层出流过滤链＋换线续接块＋穿搭同源 done 帧入路由 ⇒ 80000 ⇒ 86000；🔴 后继化（E170.8 入编 2026-12-15）：退役旧档对话封口（账本日限＋快通道锁死）入路由 ⇒ 76000 ⇒ 80000
   // 含 done 帧（E164.1 后路由加长；🔴 后继化 E165.3：显式城市＋出行 IP 硬闸门入路由 ⇒ 62000 ⇒ 64000；🔴 后继化 E167：感知并行＋目标日预报＋zh 漏词守卫入路由 ⇒ 68000；🔴 后继化 E169：按需答疑 × 深层共情 × 跨日回声入路由 ⇒ 71000；🔴 后继化 E170.1：快慢双模分流＋观测累加器入路由 ⇒ done 帧实距 71659 ⇒ 76000）
   assert.ok(SERVER.includes("await import('../web/src/lib/e164CompanionIntellect.mjs')"), 'E164 核加载');
   for (const m of ['e164WeatherSense', 'e164CityMemory', 'e164PromptBlocks', 'e164WeatherPrompt']) assert.ok(SERVER.includes(`await import('../web/src/lib/${m}.mjs')`), `${m} 核加载`);
@@ -293,7 +293,7 @@ test('E164-12 服务端接线：核加载／并行气象解析（3000ms 预算�
   assert.equal(count(ep, 'onDelta: emitDelta'), 0, 'emitDelta 不再被流调用直接消费（协议零外泄）');
   assert.ok(ep.includes('const delta = (t) => onDelta(t);'), '续写路径同走过滤器');
   assert.ok(ep.includes('if (_e164Filter) _e164Filter.reset();'), '弃流重试同步清空过滤器');
-  assert.ok(ep.includes('_e164Settle();') && count(ep, '_e164Settle();') === 3, '终文本协议收口（流结束＋done 前二次；E165.1 祝福兜底落地后第三次收口）');   // 🔴 后继化（E165.1 产线实弹急救）：2→3（兜底祝福 emitDelta 后补一次收口）
+  assert.ok(ep.includes('_e164Settle();') && count(ep, '_e164Settle();') === 4, '终文本协议收口（流结束＋done 前二次；E165.1 祝福兜底落地后第三次；E178 SAFETY 兜底后第四次）');   // 🔴 后继化（E165.1 产线实弹急救）：2→3（兜底祝福 emitDelta 后补一次收口）；🔴 后继化 E178（入编 2026-12-27）：3→4（安全阻断温和兜底 emitDelta 后补一次收口）
   assert.ok(ep.includes('...( _e164IntentPre ? { intent: _e164IntentPre } : {})'), '首帧 meta.intent');
   assert.ok(ep.includes('..._e164Done,'), 'done 帧随行 routes/roadbooks/city/intent');
   assert.ok(ep.includes('intent: _e164Intent, routes: _e164Stage.routes, roadbooks: _e164Stage.roadbooks, city: _e164CityOut'), 'done 帧契约字段');
@@ -482,7 +482,10 @@ test('E164.1-20 服务端接线：睿智内核物理置顶／记忆块三真源�
   // 🔴 后继化（E165.1 产线实弹急救，主公军令 2026-12-09）：分支 A 的 stay 态并行解析 IP 仅用于「IP 回常驻城自动解绑」与「跨天差旅核对」——
   //    IP 仍不参与分支 A 的城市裁决（ipGeo 仅分支 B 赋值），代理 IP 压制不破。
   assert.ok(SERVER.includes("if (pre.eff.branch !== 'A') {") && SERVER.includes("ipGeo = await _e1651IpP;") && SERVER.includes("const _e1651IpP = Promise.resolve().then(() => core.weather.e164ResolveGeo(_e143ClientIpOf(req), { cache, lang, timeoutMs: E164_NET_TIMEOUT_MS }));"), '仅分支 B 才以 IP 裁决城市（分支 A 的 stay 态仅并行取 IP 作回城/跨天核对，代理压制不破）');
-  assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];") && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试'); // 🔴 后继化（E167.1）：弃流重试链尾的 zh 英文漏词支路退役（改终帧静默替换）
+  // 🔴 后继化 E178（入编 2026-12-27）：合法被动售后分流豁免（双条件窄判定）⇒ 守卫仍在、仅后置豁免开关
+  assert.ok(SERVER.includes("const _e1641Hits = (_e164 && _e164.wp && !_e178SupportOk) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];")
+    && SERVER.includes("isE178PassiveSupportReply(_e163Acc, _e164LastUserText)")
+    && SERVER.includes("(_e1641Hits.length ? 'e1641-cs' : '')"), '流中客服腔守卫接入弃流重试'); // 🔴 后继化（E167.1）：弃流重试链尾的 zh 英文漏词支路退役（改终帧静默替换）
   assert.ok(SERVER.includes('_e164.wp.e1641StripBanned(_e163Healed.text, lang, '), '终帧客服腔整句剔除');
   assert.ok(ep2.includes('_lp.e1641BackfillProfile(_e1641History, _p0, lang, Date.now())') && ep2.includes('patchWealthPlans(_uid, { companion_profile: _pay })'), '画像蒸馏（含历史回扫）变化才落盘');
   assert.ok(ep2.includes('const _e1641History = (Array.isArray(body.messages) ? body.messages : [])'), '历史回扫窗口取原始入参');

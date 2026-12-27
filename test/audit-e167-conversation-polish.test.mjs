@@ -28,6 +28,8 @@ import { e164FetchDailyForecast, e164WeatherGridKey } from '../web/src/lib/e164W
 import { buildWeatherBlock } from '../web/src/lib/e164WeatherPrompt.mjs';
 import { RX_RITUAL_GUIDES } from '../web/src/lib/astroSeasonalWellnessEngine.mjs';
 import { readServerWithCompanion } from './tools/companion_src.mjs';
+// 🔴 后继化 E178（入编 2026-12-27）：流中守卫新增售后豁免判定 ⇒ VM 抽函数须注入同源纯函数
+import { isE178PassiveSupportReply } from '../companion/e178Compliance.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -476,7 +478,7 @@ test('E167.1-5d 行为级：流中守卫实跑——餐厅英文名/Bistro/K11/R
       g115: null, pronRetried: false, pronViolated: false, pronAcc: '',
       _e118Name: null, _e1421NameRetried: false, _e1421NameQuotaLeft: 1, _e1421NameAcc: '', _e1421NameViolated: false,
       _e163: E163, _e163Acc: '', _e163Violated: false, _e163Kind: '', _e164: { e167: E167, wp: { e1641BannedHits: () => [] } },
-      _e1641IpEn: '', lang: 'zh', mode: 'girlfriend',
+      _e1641IpEn: '', lang: 'zh', mode: 'girlfriend', _e164LastUserText: '', isE178PassiveSupportReply,
       ctrl: { abort: () => { st.aborted += 1; } }, console: { warn: () => {}, log: () => {} },
       res: { write: () => true }, JSON,
       emitDelta: (t) => { st.out += t; },

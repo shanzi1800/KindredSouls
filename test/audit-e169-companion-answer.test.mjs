@@ -21,6 +21,8 @@ import { e1641ReadProfile, e1641Distill, e1641ProfilePayload } from '../web/src/
 import { E162_SKU_PERKS } from '../web/src/lib/e162Sku.mjs';
 import { createSenseMemory } from '../companion/senseMemory.mjs';
 import { createPersonaVoice } from '../companion/personaVoice.mjs';
+// 🔴 后继化 E178（入编 2026-12-27）：售后轮跳过权益块 ⇒ E169 路由段实跑需注入同源售后判定句柄
+import { e178SupportIntent } from '../companion/e178Compliance.mjs';
 import { readServerWithCompanion } from './tools/companion_src.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,7 +150,8 @@ test('E169-③c 克制分频：普通闲聊零命中零注入，检测为纯同�
   // 路由内三类块均在命中条件分支内拼接（未命中 ⇒ 空串零注入）
   const seg = ROUTES.slice(ROUTES.indexOf('// 🆕 E169（主公军令 2026-12-14）：按需答疑块'));
   const iife = seg.slice(seg.indexOf('+ (function () {'), seg.indexOf("})()", seg.indexOf('+ (function () {')) + 4);
-  assert.ok(/if \(_e169It\.entitlement\) \{[\s\S]*?e169BuildEntitlementBlock/.test(iife), '权益块须受意图门控');
+  // 🔴 后继化 E178（入编 2026-12-27）：意图门控条件追加售后豁免（售后求助不让纯档位说明覆盖）
+  assert.ok(/if \(_e169It\.entitlement[^{]*\) \{[\s\S]*?e169BuildEntitlementBlock/.test(iife), '权益块须受意图门控');
   assert.ok(/if \(_e169It\.dualTarot\) \{[\s\S]*?e169BuildDualTarotBlock/.test(iife), '双牌块须受意图门控');
   assert.ok(/if \(_e169Deep\) \{[\s\S]*?buildE169DeepEmpathyBlock/.test(iife), '深层共情块须受泪点门控');
   assert.ok(/return _b\.length \?/.test(iife), '未命中须返回空串（零注入）');
@@ -238,6 +241,7 @@ test('E169-⑤b 真接线：routes 解构并消费；意图判定→回声裁决
     const logs = [];
     const ctx = {
       _e169: E169, _e164LastUserText: userText, lang: o.lang || 'zh', _e165Bless: false, _e165IsProbe: false,
+      e178SupportIntent, // 🔴 后继化 E178：售后轮消费侧条件兜底同源纯函数
       _e123Mood: o.mood || null, _e1421Date: o.today, body: { sessionOpen: !!o.sessionOpen },
       livingContext: o.loop ? { loop: { summary: 'x' } } : null,
       auth: { userId: o.uid || 'u1', plans: {} }, _e149EmotionSignal: null,

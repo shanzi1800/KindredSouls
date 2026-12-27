@@ -195,7 +195,9 @@ test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
-  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
+  // 🔴 后继化 E178（入编 2026-12-27）：E178 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
+  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs&&')
+    || astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
   // 本审计 100% 纯静态/单测：零真实模型调用
   const SELF_SRC = read(SELF);
   // 拼接构造禁用词，避免断言字面量自指误判

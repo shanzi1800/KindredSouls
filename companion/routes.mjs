@@ -10,6 +10,10 @@ import { e171DetectBlocks, e171BuildSpaceLock, e171BuildSeasonPlaceLock, e171Bui
 //    此 import 置于 @companion-body 标记之外 ⇒ 拼合源码视图（test/tools/companion_src.mjs）零漂移；
 //    防火墙在 routes 内 E171 瘦身装配之后焊入 ⇒ 永不被 e171PromptSlim 意图门控裁剪。
 import { e177FirewallBlock, e177WrapMemory } from './e177Firewall.mjs';
+// 🐂 E178（主公军令 2026-12-27）：三条合规底线常驻块 ＋ SAFETY 温和兜底 ＋ 被动售后分流豁免判定纯核。
+//    同置于 @companion-body 标记之外 ⇒ 拼合源码视图零漂移；独立预算 E178_COMPLIANCE_BUDGET=180，
+//    不占 E177 的 200；web/src/ 与 personaVoice.mjs 零改动。
+import { e178ComplianceBlock, e178SafetyFallback, isE178PassiveSupportReply, e178SupportIntent, isE178SafetyFinish } from './e178Compliance.mjs';
 export function createFamiliarRoutes(ctx) {
   const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
@@ -790,7 +794,12 @@ async function familiarChatHandler(req, res) {
     + (function () {
         if (!_e169) return '';
         const _b = [];
-        if (_e169It.entitlement) { console.log(`[E169] entitlement block lang=${lang}`); _b.push(_e169.e169BuildEntitlementBlock(lang)); }
+        // 🐂 E178：售后求助（退款/重复扣款/取消续费/付完没解锁）不得被纯「档位权益说明」覆盖 ⇒
+        //    companion/ 消费侧条件兜底（e169CompanionAnswer.mjs 在 web/src/lib/ 下，本役零改动）。
+        //    其末行客服尾缀黑名单含泰语 โปรดติดต่อ，会压掉售后联系措辞 ⇒ 本轮跳过权益块，
+        //    由 E178 合规常驻块统一给订阅管理 / Stripe Customer Portal / support@ 指引。
+        if (_e169It.entitlement && !e178SupportIntent(_e164LastUserText, lang)) { console.log(`[E169] entitlement block lang=${lang}`); _b.push(_e169.e169BuildEntitlementBlock(lang)); }
+        else if (_e169It.entitlement) { console.log(`[E178] passive support turn lang=${lang} ⇒ skip entitlement block`); }
         if (_e169It.dualTarot) { console.log(`[E169] dual-tarot block lang=${lang}`); _b.push(_e169.e169BuildDualTarotBlock(lang)); }
         if (_e169Deep) { console.log(`[E169] deep empathy block lang=${lang} echo=${_e169EchoDays}`); _b.push(buildE169DeepEmpathyBlock(_e169, lang, (truth.natal && truth.natal.moon && truth.natal.moon.sign) || '', _e169EchoDays)); }
         else if (_e169EchoDays) { _b.push(_e169.e169BuildEchoLine(lang, _e169EchoDays)); } // 非脆弱轮：仅一行轻回访
@@ -867,6 +876,12 @@ async function familiarChatHandler(req, res) {
   try {
     _e165System = `${_e165System}\n\n${e177FirewallBlock(lang)}`;
   } catch (e177fw) { console.warn('[E177] firewall block failed:', e177fw && e177fw.message); }
+  // 🐂 E178 阶段二：三条合规硬底线紧随 E177 防火墙焊入同一 _e165System（同锚点、E171 瘦身装配之后）
+  //    ⇒ 六语 × fast / deep / DeepSeek 兜底 / 仪式祝福 / 违规重试 / 续写 100% 常驻，
+  //    彻底绕过 e171PromptSlim 意图门控；独立预算隔离，E177 块逐字零波动。
+  try {
+    _e165System = `${_e165System}\n\n${e178ComplianceBlock(lang)}`;
+  } catch (e178c) { console.warn('[E178] compliance block failed:', e178c && e178c.message); }
   // 🩹 E165.1：跨天差旅自然核对行（active_stay 跨自然日且 IP 与 stay 城不一致 ⇒ 角色口吻极轻巧带一句核对；先报 stay 城实时气温）
   try {
     if (_e165 && _e165.hot && _e164Sense && _e164Sense.stayCheck && _e164Sense.city) {
@@ -963,7 +978,10 @@ async function familiarChatHandler(req, res) {
       _e163Acc += t;
       if (!_e163Violated && _e163Acc.length >= 24) {
         const _e163Hits = _e163.detectBannedCliche(_e163Acc, lang);
-        const _e1641Hits = (_e164 && _e164.wp) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];
+        // 🐂 E178：合法被动售后分流（售后语境 ∧ 明确 Portal/邮箱指引）豁免客服腔整句剔除，
+        //    杜绝 e1641BannedHits 弃流重试；普通对话的客服套话仍 100% 按原规则命中。
+        const _e178SupportOk = isE178PassiveSupportReply(_e163Acc, _e164LastUserText);
+        const _e1641Hits = (_e164 && _e164.wp && !_e178SupportOk) ? _e164.wp.e1641BannedHits(_e163Acc, lang) : [];
         // 🆕 E164.1：zh 仅 IP 分支——英文 IP 地名不得原样夹进简体回复（须写成简体标准地名）
         if (_e1641IpEn && _e163Acc.includes(_e1641IpEn)) _e1641Hits.push(_e1641IpEn);
         // 🩹 E167.1（主公军令 2026-12-13）：zh 英文漏词「流中弃流守卫」退役——旧守卫对白名单外一切拉丁词弃流重试
@@ -1051,8 +1069,12 @@ async function familiarChatHandler(req, res) {
 
   // 🆕 E170.1：耗时与成本观测累加器（主答/续写/重试/降级各段 token 累加；ttft 取首段首字；仅计数，绝不记录正文）
   let _e1701Stats = null;
+  // 🐂 E178：llmStream.mjs 已通过 onStats 向本层透传 finishReason ⇒ 零改模型与 safetySettings，
+  //    此处仅最小字段捕获（脱敏：只存上游枚举值，零正文零用户标识），供空正文收口判安全阻断。
+  let _e178LastFinishReason = null;
   const _e1701OnStats = (s) => {
     if (!s) return;
+    if (s && s.finishReason) _e178LastFinishReason = String(s.finishReason);
     if (!_e1701Stats) { _e1701Stats = { ...s }; return; }
     const _add = (a, b) => ((a == null || a === 0) && (b == null || b === 0)) ? null : (Number(a) || 0) + (Number(b) || 0);
     _e1701Stats = { ..._e1701Stats, thoughtTokens: _add(_e1701Stats.thoughtTokens, s.thoughtTokens), outputTokens: _add(_e1701Stats.outputTokens, s.outputTokens), inputTokens: _add(_e1701Stats.inputTokens, s.inputTokens) };
@@ -1239,7 +1261,9 @@ async function familiarChatHandler(req, res) {
         const _e163DirName = (truth.fortune && truth.fortune.direction && truth.fortune.direction.name) || null;
         const _e163Healed = _e163.healFinalText(text, { lang, dirName: _e163DirName });
         // 🆕 E164.1：客服腔/导游腔禁词整句剔除（E163 自愈之后；全部命中 ⇒ 原文透传）
-        if (_e164 && _e164.wp) {
+        // 🐂 E178：合法被动售后分流豁免终帧客服腔整句剔除，杜绝 changed ⇒ reset:true 清屏重发
+        //    （双条件窄判定：售后语境 ∧ Portal/邮箱明确指引；普通对话零放水）
+        if (_e164 && _e164.wp && !isE178PassiveSupportReply(_e163Healed.text, _e164LastUserText)) {
           const _e1641Stripped = _e164.wp.e1641StripBanned(_e163Healed.text, lang, _e1641IpEn ? [_e1641IpEn] : []);
           if (_e1641Stripped !== _e163Healed.text) {
             console.log(`[E164.1] final strip customer-service cliches lang=${lang} len=${_e163Healed.text.length}->${_e1641Stripped.length}`);
@@ -1304,6 +1328,21 @@ async function familiarChatHandler(req, res) {
       const _st = _e165.e165MarkRitualSeen(auth.plans, _e165Ritual.cycleKey, Date.now());
       auth.plans = { ...(auth.plans || {}), companion_ritual: _st };
       if (auth.userId) { const _uid = auth.userId; setImmediate(() => { patchWealthPlans(_uid, { companion_ritual: _st }).catch(() => { /* fail-soft */ }); }); }
+    }
+    // 🐂 E178：上游安全策略全阻断（SAFETY / PROHIBITED_CONTENT / BLOCKLIST / SEXUALLY_EXPLICIT）
+    //    且零正文 ⇒ 下发六语温和伴侣人设兜底并正常收流，绝不落 EMPTY_COMPLETION → CHAT_FAILED。
+    //    脱敏结构化告警：只记枚举值 + 语种 + 通道，零正文零用户标识。
+    //    非安全类空回（网络异常/超时/5xx）严格保留原 EMPTY_COMPLETION / 重试 / 报错链路，绝不掩盖真实故障。
+    if ((!text || !text.trim()) && isE178SafetyFinish(_e178LastFinishReason)) {
+      console.warn(`[E178] safety-blocked empty completion reason=${_e178LastFinishReason} lang=${lang} lane=${_e1701Lane.lane}`);
+      try {
+        const _e178Fb = e178SafetyFallback(lang, ip);
+        try { res.write(`data: ${JSON.stringify({ reset: true })}\n\n`); if (typeof res.flush === 'function') res.flush(); } catch { /* noop */ }
+        emitDelta(_e178Fb);
+        text = _e178Fb;
+        model = 'e178-safety-fallback';
+        _e164Settle();
+      } catch (e178fb) { console.warn('[E178] safety fallback failed:', e178fb && e178fb.message); }
     }
     if (!text || !text.trim()) throw new Error('EMPTY_COMPLETION');
     // 🆕 E164 刀一/刀三（主公军令 2026-12-07）：两段式路书状态机裁决 ＋ 意图终值 ＋ 城市记忆随行
