@@ -182,21 +182,34 @@ test('E177-④ 既有分流与熔断守卫零回归：E170.1 / E170.2 / E164.1 /
 });
 
 /* ── ⑤ 文件越界守卫 + 链段接入 ────────────────────────────────────────── */
+
+/* ✦ E179 后继化（2026-12-27）：本役授权 web/src/lib/algos + 坐标卡 9 份纯函数与 WealthReportPage 消费侧微创，
+   并授权前端构建更新 web/dist 产物；旧「web/src/（或 web/）零改动」守卫保留实质，仅排除 E179 白名单。 */
+const E179_ALLOWED_PATHS = new Set([
+  'web/src/lib/algos/types.ts', 'web/src/lib/algos/bazi.ts', 'web/src/lib/algos/zodiac.ts',
+  'web/src/lib/algos/iching.ts', 'web/src/lib/algos/index.ts',
+  'web/src/lib/happinessCardPayload.mjs', 'web/src/lib/happinessCard.mjs',
+  'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
+  'web/src/pages/WealthReportPage.tsx',
+]);
+const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
+  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/'));
+
 test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / web/src/ 零改动；链段仍 134', () => {
   const FORBIDDEN = ['server.js', 'billing/', 'lib/commercial/', 'web/src/'];
   for (const flag of [[], ['--cached']]) {
     const diff = execFileSync('git', ['diff', '--name-only', ...flag, '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
-    assert.equal(diff, '', `越界改动（${flag.join(' ') || 'unstaged'}）：${diff}`);
+    assert.deepEqual(e179Outside(diff), [], `越界改动（E179 白名单外 / ${flag.join(' ') || 'unstaged'}）：${e179Outside(diff).join(',')}`);
   }
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
-  assert.equal(untracked, '', `越界新增文件：${untracked}`);
+  assert.deepEqual(e179Outside(untracked), [], `越界新增文件（E179 白名单外）：${e179Outside(untracked).join(',')}`);
   assert.equal(execFileSync('git', ['diff', '--numstat', '--', 'server.js'], { cwd: ROOT, encoding: 'utf8' }).trim(), '', 'server.js 必须 0 行改动');
   const fast = PKG.scripts['test:fast'], astro = PKG.scripts['test:astro'];
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
   // 🔴 后继化 E178（入编 2026-12-27）：E178 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
-  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs&&')
+  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs&&')
     || astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
   // 本审计 100% 纯静态/单测：零真实模型调用
   const SELF_SRC = read(SELF);

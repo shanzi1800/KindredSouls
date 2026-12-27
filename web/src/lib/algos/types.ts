@@ -22,6 +22,8 @@ export interface EngineResult {
   summary: string;      // 1-2句解读文案
   detail: string;       // 详细解读（结果页展开用）
   meta?: string[];     // 结构化标签（供 AI prompt 注入）
+  /** ✦ E179-刀一：只读真值分量（三引擎 score 公式零改动；供 deriveDimensions 三轨权重矩阵复用） */
+  components?: Record<string, number>;
 }
 
 /** 三引擎 + AI 汇总结果 */

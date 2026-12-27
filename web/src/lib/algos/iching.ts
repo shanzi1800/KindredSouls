@@ -1937,12 +1937,24 @@ export function calcIChing(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
   ].join('\n');
 
   meta.push(`ICHING_SCORE_${score}`);
+  // ✦ E179-刀一：由已有卦象真值确定性派生三项分量（原 score 公式逐字不动）
+  const E179_CATEGORY_WEIGHT: Record<string, number> = { '大吉': 96, '吉': 86, '中': 74, '平': 74, '小凶': 62, '待变': 68 };
+  const _e179Cat = E179_CATEGORY_WEIGHT[hex.category] != null ? E179_CATEGORY_WEIGHT[hex.category] : 74;
+  const _e179Tc = transformedHex && transformedHex.category === '大吉' || transformedHex && transformedHex.category === '吉' ? 4
+    : transformedHex && (transformedHex.category === '小凶' || transformedHex.category === '待变') ? -3 : 0;
+  const components = {
+    rangeMid: (minScore + maxScore) / 2,
+    categoryWeight: _e179Cat,
+    changingWeight: Math.max(40, Math.min(99, 58 + (changingLine != null ? changingLine : 1) * 5 + _e179Tc)),
+  };
   return {
     score,
     title: { zh:'易经智慧', en:'I Ching Wisdom', es:'Sabiduría I Ching', fr:'Sagesse Yi Jing', th:'ภูมิปัญญาอี้จิง', vi:'Trí tuệ Dịch Kinh' }[lang] || 'I Ching Wisdom',
     summary,
     detail,
     meta,
+    // ✦ E179-刀一：只读真值分量（卦序区间 / 卦类 / 动爻趋势）供三轨权重矩阵复用
+    components,
   };
 }
 // ── 单人本命卦（供财富/事业模块复用）──

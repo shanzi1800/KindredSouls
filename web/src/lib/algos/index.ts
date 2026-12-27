@@ -42,33 +42,85 @@ interface DimensionScore {
 }
 
 /**
- * 从三引擎结果推导四维度分数
- * 八字→稳定性+沟通，星座→爱情+性吸引力，易经→整体趋势
+ * ✦ E179-刀一：三轨真值分化。
+ * 旧版只吃 bazi/zodiac/iching 三个 score 标量线性加权 ⇒ 同一对人生日在情爱/商道/挚友下
+ * 四维分值完全雷同（E179-DIAG 实锤穿帮）。现按三种关系对 E179 已暴露的真实引擎分量
+ * （bazi.components / zodiac.components / iching.components）套三套确定性权重矩阵：
+ *   · love       侧重 hehunBonus / phaseScore / elementBonus / rishiScore（金火月日 · 情感引力）
+ *   · business   侧重 wuxingScore / modeBonus / baseScore / 卦象趋势与定力（水土木日 · 事业共振）
+ *   · friendship 侧重 elementBonus / rishiScore / 卦象和谐度 / phaseScore（月水木天 · 松弛长久）
+ * 零伪随机、零 Math.random：分量全部来自本命生辰确定性排盘，同入参恒同出参。
+ * clamp 38–98 整数；页面 DimensionBars 与分享卡 buildSceneCardPayload 共用同一份 dims。
  */
-function deriveDimensions(
+export type E179Track = 'love' | 'business' | 'friendship';
+
+/** 场景戳归一（romance 与 love 同轨；非法 ⇒ love） */
+export function normalizeE179Track(raw: unknown): E179Track {
+  const s = String(raw == null ? '' : raw);
+  if (s === 'business') return 'business';
+  if (s === 'friendship') return 'friendship';
+  return 'love';
+}
+
+/** 三套矩阵：每维 5 个分量权重，和恒为 1（avg＝三引擎均分，保整体不脱锚） */
+const E179_MATRIX: Record<E179Track, Record<keyof DimensionScore, [string, number][]>> = {
+  love: {
+    love:          [['hehun', .28], ['phase', .26], ['element', .18], ['rishi', .18], ['avg', .10]],
+    communication: [['rishi', .26], ['element', .22], ['phase', .18], ['changing', .20], ['avg', .14]],
+    chemistry:     [['phase', .30], ['hehun', .24], ['element', .20], ['rishi', .16], ['avg', .10]],
+    stability:     [['hehun', .26], ['rishi', .24], ['category', .20], ['mode', .18], ['avg', .12]],
+  },
+  business: {
+    love:          [['base', .26], ['wuxing', .22], ['mode', .18], ['category', .20], ['avg', .14]],
+    communication: [['wuxing', .28], ['mode', .22], ['element', .18], ['changing', .18], ['avg', .14]],
+    chemistry:     [['category', .26], ['rangeMid', .22], ['base', .20], ['rishi', .18], ['avg', .14]],
+    stability:     [['rangeMid', .26], ['mode', .24], ['category', .20], ['wuxing', .16], ['avg', .14]],
+  },
+  friendship: {
+    love:          [['element', .28], ['phase', .24], ['rishi', .20], ['changing', .16], ['avg', .12]],
+    communication: [['rishi', .26], ['category', .22], ['element', .20], ['hehun', .18], ['avg', .14]],
+    chemistry:     [['element', .28], ['phase', .22], ['changing', .20], ['mode', .18], ['avg', .12]],
+    stability:     [['category', .26], ['rangeMid', .22], ['rishi', .20], ['phase', .18], ['avg', .14]],
+  },
+};
+
+/** 从三引擎只读分量装配真值池（缺分量 ⇒ 回退该引擎 score，绝不伪造） */
+function e179TruthPool(bazi: EngineResult, zodiac: EngineResult, iching: EngineResult): Record<string, number> {
+  const b = bazi.components || {}, z = zodiac.components || {}, i = iching.components || {};
+  const avg = (bazi.score + zodiac.score + iching.score) / 3;
+  return {
+    hehun: Math.max(40, Math.min(100, 70 + (b.hehunBonus != null ? b.hehunBonus : 0))),
+    rishi: b.rishiScore != null ? b.rishiScore : bazi.score,
+    wuxing: b.wuxingScore != null ? b.wuxingScore : bazi.score,
+    base: z.baseScore != null ? z.baseScore : zodiac.score,
+    phase: z.phaseScore != null ? z.phaseScore : zodiac.score,
+    element: 70 + (z.elementBonus != null ? z.elementBonus : 0),
+    mode: 70 + (z.modeBonus != null ? z.modeBonus : 0),
+    rangeMid: i.rangeMid != null ? i.rangeMid : iching.score,
+    category: i.categoryWeight != null ? i.categoryWeight : iching.score,
+    changing: i.changingWeight != null ? i.changingWeight : iching.score,
+    avg,
+  };
+}
+
+export function deriveDimensions(
   bazi: EngineResult,
   zodiac: EngineResult,
-  iching: EngineResult
+  iching: EngineResult,
+  scene: unknown = 'love'
 ): DimensionScore {
-  const base = (bazi.score + zodiac.score + iching.score) / 3;
-
-  // 爱情维度：星座权重高（60%）+ 易经趋势（25%）+ 八字基础（15%）
-  const love = Math.round(zodiac.score * 0.40 + bazi.score * 0.25 + iching.score * 0.15 + base * 0.20);
-
-  // 沟通维度：八字日主关系（50%）+ 星座元素和谐（30%）+ 基础（20%）
-  const communication = Math.round(bazi.score * 0.45 + zodiac.score * 0.30 + iching.score * 0.10 + base * 0.15);
-
-  // 性吸引力：星座相位（55%）+ 八字合力（25%）+ 基础（20%）
-  const chemistry = Math.round(zodiac.score * 0.45 + bazi.score * 0.30 + iching.score * 0.10 + base * 0.15);
-
-  // 长期稳定：八字核心（55%）+ 易经卦象稳定性（25%）+ 星座模式（20%）
-  const stability = Math.round(bazi.score * 0.50 + iching.score * 0.30 + zodiac.score * 0.15 + base * 0.05);
-
+  const track = normalizeE179Track(scene);
+  const pool = e179TruthPool(bazi, zodiac, iching);
+  const matrix = E179_MATRIX[track];
+  const scoreOf = (weights: [string, number][]) => {
+    const raw = weights.reduce((acc, [k, w]) => acc + (pool[k] != null ? pool[k] : pool.avg) * w, 0);
+    return Math.max(38, Math.min(98, Math.round(raw)));
+  };
   return {
-    love: Math.max(30, Math.min(99, love)),
-    communication: Math.max(30, Math.min(99, communication)),
-    chemistry: Math.max(30, Math.min(99, chemistry)),
-    stability: Math.max(30, Math.min(99, stability)),
+    love: scoreOf(matrix.love),
+    communication: scoreOf(matrix.communication),
+    chemistry: scoreOf(matrix.chemistry),
+    stability: scoreOf(matrix.stability),
   };
 }
 
@@ -283,8 +335,8 @@ export function calculateCompatibility(
     ichingResult.score * 0.20
   );
 
-  // ── 四维度评分 ──
-  const dims = deriveDimensions(baziResult, zodiacResult, ichingResult);
+  // ── 四维度评分（✦ E179-刀一：按当前关系轨套三套确定性真值权重矩阵）──
+  const dims = deriveDimensions(baziResult, zodiacResult, ichingResult, normalizeCompatScene(scene));
 
   // ── AI 情感建议 ──
   const aiInsight = generateAIInsight(overall, dims, baziResult, zodiacResult, ichingResult, algLang, scene);

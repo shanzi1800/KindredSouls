@@ -23,7 +23,7 @@ const D = {
 
     err_generic: ['暂时无法完成，请稍后重试', 'Something went wrong. Please try again later', 'Une erreur est survenue. Réessayez plus tard', 'Algo salió mal. Inténtalo más tarde', 'เกิดข้อผิดพลาด กรุณาลองใหม่ภายหลัง', 'Có lỗi xảy ra. Vui lòng thử lại sau'],
   keywords_label: ['核心契合', 'Core resonance', 'Résonance essentielle', 'Resonancia esencial', 'จุดร่วมแก่น', 'Cộng hưởng cốt lõi'],
-  card_title: ['幸福坐标卡', 'Happiness Coordinate Card', 'Carte des Coordonnées du Bonheur', 'Tarjeta de Coordenadas de la Felicidad', 'บัตรพิกัดความสุข', 'Thẻ Tọa Độ Hạnh Phúc'],
+  card_title: ['星轨坐标卡', 'Astral Coordinate Card', 'Carte de Coordonnées Astrales', 'Carta de Coordenadas Astrales', 'การ์ดพิกัดดวงดาว', 'Thẻ Tọa Độ Tinh Tú'],
   card_save: ['保存坐标卡', 'Save coordinate card', 'Enregistrer la carte', 'Guardar la tarjeta', 'บันทึกบัตรพิกัด', 'Lưu thẻ tọa độ'],
   card_you: ['你', 'You', 'Vous', 'Tú', 'คุณ', 'Bạn'],
   card_partner: ['TA', 'Them', 'L’autre', 'La otra persona', 'เขา', 'Người ấy'],
@@ -78,6 +78,19 @@ const D = {
   scene_switch: ['切换坐标', 'Switch coordinate', 'Changer de coordonnée', 'Cambiar de coordenada', 'สลับพิกัด', 'Đổi tọa độ'],
   /* ✦ E158-刀三：坐标卡唯一保存/分享按钮（/result 坐标卡预览下方黄色重复按钮退役；原「保存命盘金卡」位更名） */
   btn_save_share_card: ['保存 / 分享幸福坐标卡', 'Save / Share Coordinate Card', 'Enregistrer / Partager la Carte', 'Guardar / Compartir Tarjeta', 'บันทึก / แชร์การ์ดพิกัดความสุข', 'Lưu / Chia Sẻ Thẻ Tọa Độ'],
+  /* ── ✦ E179-刀三（主公军令 2026-12-27）：丰盛坐标卡主/副标题分拆、财富磁场矩阵标题、
+        财富 4 维标签（原生玄学六语定稿，严禁机械机翻）；旧 card_wealth_badge 保留兼容既有闸门。 ── */
+  card_wealth_title: ['丰盛坐标', 'Abundance Coordinate', "Coordonnée d'Abondance", 'Coordenada de Abundancia', 'พิกัดความมั่งคั่ง', 'Tọa Độ Thịnh Vượng'],
+  card_wealth_sub: ['财随善流，顺势而聚', 'Wealth flows with grace and alignment', "La richesse suit l'élan du cœur", 'La fortuna fluye con gracia y rumbo', 'ทรัพย์ไหลมาตามกระแสบุญและจังหวะดาว', 'Tài lộc thuận dòng, tụ về tâm sáng'],
+  wealth_matrix_label: ['财富磁场', 'Wealth Magnetism', "Champ d'Abondance", 'Campo de Abundancia', 'สนามพลังแห่งทรัพย์', 'Từ Trường Tài Lộc'],
+  wealth_metric_labels: [
+    ['天赋', '流向', '风控', '财库'],
+    ['Innate Gift', 'Wealth Flow', 'Risk Guard', 'Natal Vault'],
+    ['Don Inné', "Flux d'Abondance", 'Maîtrise', 'Trésor Natal'],
+    ['Don Innato', 'Flujo Próspero', 'Prudencia', 'Bóveda Natal'],
+    ['พรสวรรค์', 'กระแสทรัพย์', 'คุมความเสี่ยง', 'คลังสมบัติ'],
+    ['Thiên Phú', 'Dòng Tài Lộc', 'Kiểm Soát', 'Kho Tài Lộc'],
+  ],
   card_wealth_keywords: [['天赋溢出', '丰盛流向', '松弛风控', '善财圆融'], ['Talent overflow', 'Abundant flow', 'Relaxed risk control', 'Generous wealth'], ['Débordement de talent', 'Flux d’abondance', 'Risques en douceur', 'Richesse généreuse'], ['Talento en abundancia', 'Flujo de abundancia', 'Riesgo sereno', 'Riqueza generosa'], ['พรสวรรค์ล้นเอบ', 'กระแสความมั่งคั่ง', 'ความเสี่ยงแบบสบายใจ', 'ทรัพย์แห่งคุณค่า'], ['Thiên phú tràn đầy', 'Dòng chảy thịnh vượng', 'Kiểm soát rủi ro an nhiên', 'Tài lộc thiện lành']],
   card_preview_title: ['幸福坐标卡预览', 'Happiness Coordinate Card preview', 'Aperçu de la carte du bonheur', 'Vista previa de la tarjeta de felicidad', 'ตัวอย่างบัตรพิกัดความสุข', 'Xem trước thẻ tọa độ hạnh phúc'],
 

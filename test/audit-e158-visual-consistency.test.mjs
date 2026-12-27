@@ -164,7 +164,7 @@ test('E158-4 刀三：Canvas 二维码整体退役＋底栏重排（品牌网址
   }
   assert.ok(HCORE.includes('const footTop = H - 300;'), '底栏压顶发丝线');
   assert.ok(HCORE.includes("ctx.textAlign = 'right';\n  ctx.font = `36px ${SERIF[lang]}`; ctx.fillStyle = CHAMPAGNE;\n  ctx.fillText(String(p.brand || ''), W - 120, footTop + 46);"), '品牌网址右下对齐铭刻');
-  assert.ok(HCORE.includes("{ fontSize: 40, lineHeight: 58, maxLines: 5, maxWidth: safe, minFontSize: 28 }"), '金句块放宽（safe 全宽、至多 5 行）');
+  assert.ok(HCORE.includes("{ fontSize: 40, lineHeight: 58, maxLines: 5, maxWidth: safe, minFontSize: 28, balanceLines: true }"), '金句块放宽（safe 全宽、至多 5 行）＋E179 对称断行'); // ✦ E179 后继化：balanceLines 可选参数
   assert.ok(HCORE.includes('const quoteTop = footTop - 64 - quote.lines.length * quote.lineHeight;'), '金句锚于底栏上方（零碰撞）');
   assert.ok(HCORE.includes("${p.qrUrl || ''}`);"), 'hash 输入不变（qrUrl 留档入 hash）');
   // ② 标题缩字 ＋ ③ 预览放大

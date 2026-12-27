@@ -2909,9 +2909,9 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
     </button>
   );
   // ✦ E162-刀二：财富页三档报告折叠条渲染器（currentLang 之后声明）
-  // 🤝 E156：财富幸福坐标卡入参（memo ⇒ 父级重渲染不重绘 Canvas；个人称呼缺省「我」）
+  // ✦ E179-刀二：财富卡 4 维真值分值由本命生辰确定性派生（零随机）；页面无实填昵称 ⇒ '' 零占位
   const e156WealthCard = React.useMemo(() => buildWealthCardPayload({
-    lang: currentLang, name: '', sunSign: sunSignOfDate(birthDate),
+    lang: currentLang, name: '', sunSign: sunSignOfDate(birthDate), birthday: birthDate,
     origin: typeof window !== 'undefined' ? window.location.origin : '',
   }), [currentLang, birthDate]);
 

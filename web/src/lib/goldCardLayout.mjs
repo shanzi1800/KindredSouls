@@ -124,7 +124,10 @@ function hyphenateWord(word, fontSize, maxWidth, measure, letterSpacing) {
  * @param {(text: string, fontSize: number) => number} measure 宽度测量（注入式）
  * @param {{fontSize?: number, lineHeight?: number, maxLines?: number,
  *          maxWidth?: number, minFontSize?: number, letterSpacing?: number,
- *          segmenter?: object}} [opts] 覆盖默认布局
+ *          segmenter?: object, balanceLines?: boolean}} [opts] 覆盖默认布局
+ *          balanceLines（✦ E179-刀四，缺省 false）：金句专用对称断行——zh 优先语义逗号/顿号
+ *          分行且末行≥5 汉字；外语按像素宽度均衡各行且末行严禁孤词；零省略号硬截断。
+ *          不传时 100% 保持 E105 原函数签名与折行行为（audit-e105 23 组零退化）。
  * @returns {{lines: string[], fontSize: number, lineHeight: number, scaled: boolean}}
  */
 export function wrapCardText(text, locale, measure, opts) {
@@ -137,6 +140,7 @@ export function wrapCardText(text, locale, measure, opts) {
     minFontSize: (opts && opts.minFontSize != null) ? opts.minFontSize : 10,
     letterSpacing: (opts && opts.letterSpacing != null) ? opts.letterSpacing : (cfg.letterSpacing || 0),
     segmenter: opts && opts.segmenter,
+    balanceLines: !!(opts && opts.balanceLines),
   };
   const ls = o.letterSpacing;
   const width = (t, fs) => measure(t, fs) + Math.max(0, t.length - 1) * ls;
@@ -208,17 +212,84 @@ export function wrapCardText(text, locale, measure, opts) {
     return lines.map((l) => l.replace(/\s+$/, ''));
   }
 
+  /**
+   * ✦ E179-刀四：金句对称断行（仅 balanceLines=true 时启用；缺省路径绝不进入）。
+   * zh：优先在语义逗号/顿号/分号/冒号处切成两行，取最接近中点的断点，硬性约束末行≥5 汉字；
+   * 外语：按词元像素宽度均衡分配到各行，末行严禁只剩 1 个孤词。
+   * 任何候选不满足行宽 ⇒ 回退 layoutAt 原结果（由外层字号阶梯继续收敛）。
+   */
+  let balancedFs = null; // ✦ E179：平衡分支内部平滑缩放后的实得字号（回写外层 fontSize）
+  function balancedLayoutAt(fsz) {
+    const s = String(text == null ? '' : text);
+    if (!s) return [];
+    const isZ = locale === 'zh';
+    const isTh = locale === 'th';
+    const tokens = tokenizeForWrap(s, locale, o.segmenter);
+    const joiner = isTh ? '' : ' ';
+    const join = (arr) => arr.join(joiner);
+    for (let f = fsz; f >= o.minFontSize; f--) {
+      if (isZ) {
+        if (width(s, f) <= o.maxWidth) { balancedFs = f; return [s]; }
+        const chars = Array.from(s);
+        const SEP = '，、；：';
+        const cand = [];
+        for (let k = 0; k < chars.length; k++) if (SEP.includes(chars[k])) cand.push(k + 1);
+        const mid = chars.length / 2;
+        const ok = cand
+          .filter((b) => b >= 5 && chars.length - b >= 5)   // 末行≥5 汉字（消灭「方位。」/「在场。」孤字）
+          .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+        for (const b of ok) {
+          const a = chars.slice(0, b).join(''), c = chars.slice(b).join('');
+          if (width(a, f) <= o.maxWidth && width(c, f) <= o.maxWidth) { balancedFs = f; return [a, c]; }
+        }
+        continue;
+      }
+      if (tokens.length <= 1) break;
+      const wOf = (arr) => width(join(arr), f);
+      const total = tokens.reduce((acc, t) => acc + width(t, f), 0) + Math.max(0, tokens.length - 1) * width(joiner || ' ', f);
+      const n = Math.max(2, Math.min(o.maxLines + 2, Math.ceil(total / o.maxWidth)));
+      const rows = [];
+      let cur = [];
+      let acc = 0;
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        const target = (rows.length + 1) * total / n;
+        if (cur.length && rows.length < n - 1 && acc + width(t, f) > target) {
+          rows.push(cur); cur = []; acc = 0;
+        }
+        cur.push(t); acc += width(t, f) + (cur.length > 1 ? width(joiner || ' ', f) : 0);
+      }
+      if (cur.length) rows.push(cur);
+      // 末行严禁只剩 1 个孤词 ⇒ 从前行挪词元过来，直到末行≥2 词或前行仅剩 1 词
+      if (rows.length > 1) {
+        const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+        while (last.length < 2 && prev.length > 1) last.unshift(prev.pop());
+      }
+      const lines = rows.map(join);
+      if (lines.every((l) => width(l, f) <= o.maxWidth)) { balancedFs = f; return lines; }
+    }
+    balancedFs = null;
+    return layoutAt(fsz);
+  }
+
+  const lay = o.balanceLines ? balancedLayoutAt : layoutAt;
+  const settleFs = () => { if (o.balanceLines && balancedFs != null) fontSize = balancedFs; };
   let fontSize = o.fontSize;
   let scaled = false;
-  let lines = layoutAt(fontSize);
-  while (lines.length > o.maxLines && fontSize > o.minFontSize) {
+  let lines = lay(fontSize);
+  settleFs();
+  const effMaxLines = o.balanceLines ? Math.max(o.maxLines, 7) : o.maxLines;
+  while (lines.length > effMaxLines && fontSize > o.minFontSize) {
     fontSize = Math.max(o.minFontSize, fontSize - 1);
     scaled = true;
-    lines = layoutAt(fontSize);
+    lines = lay(fontSize);
+    settleFs();
   }
-  if (lines.length > o.maxLines) {
+  if (lines.length > effMaxLines) {
+    // balanceLines 金句：宁可多一行也绝不省略号硬截断（24 组零 ... 锁）
+    if (o.balanceLines) return { lines, fontSize, lineHeight: o.lineHeight, scaled };
     // 硬夹断（3 行上限强制）＋末行省略号收口
-    lines = lines.slice(0, o.maxLines);
+    lines = lines.slice(0, effMaxLines);
     let last = lines[lines.length - 1];
     while (last.length > 1 && width(last + '\u2026', fontSize) > o.maxWidth) {
       last = last.slice(0, -1);

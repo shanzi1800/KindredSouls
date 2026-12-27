@@ -143,6 +143,149 @@ export function drawWrapped(ctx, lines, x, y, lineHeight, font, color, align) {
   return y + lines.length * lineHeight;
 }
 
+/* ═══ ✦ E179-刀四：藏品级排版基础件（零二维码；零「你 / 我 / TA」角色标签） ═══ */
+const E179_BRAND_MARK = 'KINDRED SOULS';
+const E179_GOLD_BRIGHT = '#F3D27A';
+const E179_IVORY = '#EAE2D3';
+const E179_MATRIX_W = 780, E179_COL_W = 356, E179_COL_GAP = 68;
+
+/** 克制宽字距品牌标（逐字绘制，居中；不依赖 ctx.letterSpacing 兼容性） */
+function drawSpacedText(ctx, text, cx, y, fontSize, color, spacing, font) {
+  ctx.save();
+  ctx.font = `${fontSize}px ${font}`; ctx.fillStyle = color;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const chars = Array.from(String(text));
+  const w = chars.reduce((a, c) => a + ctx.measureText(c).width, 0) + spacing * Math.max(0, chars.length - 1);
+  let x = cx - w / 2;
+  for (const c of chars) { ctx.fillText(c, x, y); x += ctx.measureText(c).width + spacing; }
+  ctx.restore();
+}
+
+/** 44px 衬线 ☉ 星座名（克制发光） */
+function drawGlowText(ctx, text, x, y, fontSize, font, color) {
+  ctx.save();
+  ctx.font = `${fontSize}px ${font}`; ctx.fillStyle = color;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.shadowColor = 'rgba(243,210,122,0.42)'; ctx.shadowBlur = 14;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+/** 六语角色占位词黑名单（payload 已不产生；Canvas 侧再加一道防线） */
+const E179_ROLE_PLACEHOLDERS = new Set([
+  '你', 'You', 'Vous', 'Tú', 'คุณ', 'Bạn',
+  '我', 'Me', 'Moi', 'Yo', 'ฉัน', 'Tôi',
+  'TA', 'Them', 'L’autre', "L'autre", 'La otra persona', 'เขา', 'Người ấy',
+  'Partner', 'Partenaire', 'Pareja',
+]);
+function isRolePlaceholder(name) {
+  return E179_ROLE_PLACEHOLDERS.has(String(name == null ? '' : name).trim());
+}
+/** 实名（空 / 占位词一律视为未填） */
+function realName(x) {
+  const n = x && typeof x.name === 'string' ? x.name.trim() : '';
+  return n && !isRolePlaceholder(n) ? n : '';
+}
+
+/** 逐像素缩字号至 maxWidth 内（保单行零省略号、零与分值撞车） */
+function fitFontSize(ctx, text, lang, base, min, maxWidth) {
+  for (let fs = base; fs >= min; fs--) {
+    ctx.font = `${fs}px ${SERIF[lang] || SERIF.en}`;
+    if (ctx.measureText(String(text)).width <= maxWidth) return fs;
+  }
+  return min;
+}
+
+function pathRoundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, h / 2, w / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y); ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr); ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr); ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+
+/**
+ * 2×2 烫金能量条矩阵：总宽 780（两列各 356／中缝 68），在「星历印记底边 → 金句顶边」
+ * 区间内垂直居中；上排维度名＋右对齐分值，下排 6px 圆角能量条，最高分亮皇金＋微光星点。
+ */
+function drawMetricMatrix(ctx, p, lang, cx, availTop, availBottom) {
+  const metrics = (Array.isArray(p.metrics) ? p.metrics : [])
+    .filter((m) => m && typeof m.label === 'string' && Number.isFinite(Number(m.score)))
+    .slice(0, 4);
+  if (metrics.length < 4) return false;
+  const labelH = 34, ruleH = 18, baseCell = 88, baseGap = 124;
+  const avail = Math.max(120, availBottom - availTop);
+  const base = labelH + ruleH + 2 * baseCell + baseGap;
+  const k = Math.min(1, avail / base);
+  const cellH = Math.max(46, Math.floor(baseCell * k));
+  const rowGap = Math.max(48, Math.floor(baseGap * k));
+  const totalH = labelH + ruleH + 2 * cellH + rowGap;
+  const top = availTop + Math.max(0, (avail - totalH) / 2);
+  const leftX = cx - E179_MATRIX_W / 2;
+  const rightX = leftX + E179_COL_W + E179_COL_GAP;
+  const maxScore = Math.max(...metrics.map((m) => Number(m.score)));
+  // 矩阵标题（核心契合 / 财富磁场）＋极淡星轨隔线
+  if (p.keywordsLabel) {
+    const fs = fitFontSize(ctx, p.keywordsLabel, lang, 24, 20, E179_MATRIX_W);
+    drawWrapped(ctx, [String(p.keywordsLabel)], cx, top, labelH, `${fs}px ${SERIF[lang]}`, MUTED);
+  }
+  const ry = top + labelH + ruleH / 2;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(212,175,55,0.16)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(leftX + 60, ry); ctx.lineTo(cx - 34, ry); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + 34, ry); ctx.lineTo(leftX + E179_MATRIX_W - 60, ry); ctx.stroke();
+  star(ctx, cx, ry, 3, 1.4, 'rgba(212,175,55,0.45)', true);
+  ctx.restore();
+  for (let i = 0; i < 4; i++) {
+    const m = metrics[i];
+    const col = i % 2, row = Math.floor(i / 2);
+    const x = col === 0 ? leftX : rightX;
+    const y = top + labelH + ruleH + row * (cellH + rowGap);
+    const score = Math.max(12, Math.min(100, Number(m.score)));
+    const hot = Number(m.score) === maxScore;
+    const tone = hot ? E179_GOLD_BRIGHT : E179_IVORY;
+    // 分值（34px 衬线等宽数字，右对齐）
+    ctx.save();
+    ctx.font = `34px ${SERIF[lang]}`; ctx.fillStyle = tone;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    if (hot) { ctx.shadowColor = 'rgba(243,210,122,0.55)'; ctx.shadowBlur = 10; }
+    ctx.fillText(String(Math.round(Number(m.score))), x + E179_COL_W, y);
+    ctx.restore();
+    // 维度名（28px 基准 → 最小 20px，单行零省略号、零与分值撞车）
+    ctx.save();
+    ctx.font = `34px ${SERIF[lang]}`;
+    const scoreW = ctx.measureText('98').width;
+    ctx.restore();
+    const fs = fitFontSize(ctx, m.label, lang, 28, 20, E179_COL_W - scoreW - 22);
+    ctx.save();
+    ctx.font = `${fs}px ${SERIF[lang]}`; ctx.fillStyle = tone;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    if (hot) { ctx.shadowColor = 'rgba(243,210,122,0.45)'; ctx.shadowBlur = 8; }
+    ctx.fillText(String(m.label), x, y + 2);
+    ctx.restore();
+    // 6px 圆角烫金能量条
+    const by = y + Math.max(40, cellH - 18);
+    ctx.save();
+    ctx.fillStyle = 'rgba(212,175,55,0.16)';
+    pathRoundRect(ctx, x, by, E179_COL_W, 6, 3); ctx.fill();
+    const fillW = E179_COL_W * score / 100;
+    const grad = ctx.createLinearGradient(x, by, x + E179_COL_W, by);
+    grad.addColorStop(0, '#B88E38'); grad.addColorStop(1, '#F3D27A');
+    ctx.fillStyle = grad;
+    pathRoundRect(ctx, x, by, fillW, 6, 3); ctx.fill();
+    if (hot) {
+      ctx.shadowColor = 'rgba(243,210,122,0.85)'; ctx.shadowBlur = 12;
+      ctx.fillStyle = E179_GOLD_BRIGHT;
+      ctx.beginPath(); ctx.arc(x + fillW - 2, by + 3, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  return true;
+}
+
 function signText(lang, person, t) {
   const sign = person && person.sunSign ? resSign(t, person.sunSign) : '';
   return sign;
@@ -184,63 +327,74 @@ export function drawHappinessCard(canvas, p) {
   const safe = W - 2 * 150;
   const t = { lang };
 
-  // ② 品牌水印（顶部小字）
-  drawWrapped(ctx, [String(p.brand || 'KINDREDSOULS')], cx, 112, 30, `22px ${SERIF[lang]}`, MUTED);
+  // ② 顶部去重品牌标（✦ E179-刀四：KINDRED SOULS 宽字距；域名仅保留在右下角底栏，绝不加二维码）
+  drawSpacedText(ctx, E179_BRAND_MARK, cx, 112, 22, MUTED, 6, SERIF.en);
   ctx.strokeStyle = 'rgba(212,175,55,0.5)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(cx - 120, 150); ctx.lineTo(cx + 120, 150); ctx.stroke();
 
-  // ③ 场景坐标标
+  // ③ 场景坐标标（四卡统一主副标题层级：主标 58px / 副标 30px）
   const title = wrap(ctx, p.sceneTitle, lang, { fontSize: 58, lineHeight: 70, maxLines: 2, maxWidth: safe });
   let y = drawWrapped(ctx, title.lines, cx, 196, title.lineHeight, `${title.fontSize}px ${SERIF[lang]}`, IVORY);
   const sub = wrap(ctx, p.sceneSub, lang, { fontSize: 30, lineHeight: 44, maxLines: 3, maxWidth: safe });
   y = drawWrapped(ctx, sub.lines, cx, y + 14, sub.lineHeight, `${sub.fontSize}px ${SERIF[lang]}`, MUTED);
 
   // ④ 动态主题徽标
-  drawEmblem(ctx, cx, Math.max(y + 110, 560), theme);
+  const emblemCy = Math.max(y + 110, 560);
+  drawEmblem(ctx, cx, emblemCy, theme);
 
-  // ⑤ 星历坐标印记（双人左右对称；单人居中）
-  const ey = Math.max(y + 110, 560) + 78 + 92;
+  // ⑤ 星历坐标印记（✦ E179-刀四：彻底去除「你 / 我 / TA」角色与占位标签）
+  const ey = emblemCy + 78 + 92;
   const self = p.self || {};
   const partner = p.partner || null;
-  const nameOf = (x) => (x && x.name) ? x.name : '';
   if (partner) {
-    for (const [side, person, label] of [[-1, self, p.selfLabel], [1, partner, p.partnerLabel]]) {
+    for (const [side, person] of [[-1, self], [1, partner]]) {
       const x = cx + side * 250;
-      drawWrapped(ctx, [String(person.label || label || '')], x, ey, 32, `24px ${SERIF[lang]}`, MUTED);
-      const nm = wrap(ctx, nameOf(person), lang, { fontSize: 40, lineHeight: 50, maxLines: 2, maxWidth: 380 });
-      let ny = drawWrapped(ctx, nm.lines, x, ey + 40, nm.lineHeight, `${nm.fontSize}px ${SERIF[lang]}`, IVORY);
+      const nm = realName(person);
       const sg = signText(lang, person, t);
-      if (sg) ny = drawWrapped(ctx, [`☉ ${sg}`], x, ny + 6, 44, `34px ${SERIF[lang]}`, CHAMPAGNE);
-      if (p.degraded) drawWrapped(ctx, [String(p.degradedBadge || '')], x, ny + 4, 28, `20px ${SERIF[lang]}`, MUTED);
+      if (nm) {
+        const w = wrap(ctx, nm, lang, { fontSize: 40, lineHeight: 50, maxLines: 2, maxWidth: 380 });
+        const ny = drawWrapped(ctx, w.lines, x, ey, w.lineHeight, `${w.fontSize}px ${SERIF[lang]}`, IVORY);
+        if (sg) drawWrapped(ctx, [`☉ ${sg}`], x, ny + 6, 44, `34px ${SERIF[lang]}`, CHAMPAGNE);
+      } else if (sg) {
+        // 未填实名 ⇒ 该侧直接居中放大展示 ☉ 星座名（克制发光）
+        drawGlowText(ctx, `☉ ${sg}`, x, ey + 10, 44, SERIF[lang], CHAMPAGNE);
+      }
     }
-    star(ctx, cx, ey + 90, 14, 6, GOLD, true);
+    // 中间保留金色星标 ★
+    drawWrapped(ctx, ['★'], cx, ey + 34, 44, `34px ${SERIF[lang]}`, GOLD);
   } else {
-    drawWrapped(ctx, [String(self.label || p.selfLabel || '')], cx, ey, 32, `24px ${SERIF[lang]}`, MUTED);
-    const nm = wrap(ctx, nameOf(self), lang, { fontSize: 44, lineHeight: 56, maxLines: 2, maxWidth: 700 });
-    let ny = drawWrapped(ctx, nm.lines, cx, ey + 40, nm.lineHeight, `${nm.fontSize}px ${SERIF[lang]}`, IVORY);
+    const nm = realName(self);
     const sg = signText(lang, self, t);
-    if (sg) ny = drawWrapped(ctx, [`☉ ${sg}`], cx, ny + 6, 48, `38px ${SERIF[lang]}`, CHAMPAGNE);
+    if (nm) {
+      const w = wrap(ctx, nm, lang, { fontSize: 44, lineHeight: 56, maxLines: 2, maxWidth: 700 });
+      const ny = drawWrapped(ctx, w.lines, cx, ey, w.lineHeight, `${w.fontSize}px ${SERIF[lang]}`, IVORY);
+      if (sg) drawWrapped(ctx, [`☉ ${sg}`], cx, ny + 6, 48, `38px ${SERIF[lang]}`, CHAMPAGNE);
+    } else if (sg) {
+      drawGlowText(ctx, `☉ ${sg}`, cx, ey + 6, 44, SERIF[lang], CHAMPAGNE);
+    }
   }
 
-  // ⑥ 底栏（✦ E158-刀三：二维码退役 ⇒ 左列卡片名＋防伪哈希、右列品牌网址；发丝金线压顶）
+  // ⑥ 底栏发丝金线（✦ E158-刀三：二维码退役 ⇒ 左列卡片名＋防伪哈希、右列品牌网址）
   const footTop = H - 300;
   ctx.strokeStyle = 'rgba(212,175,55,0.35)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, footTop); ctx.lineTo(W - 120, footTop); ctx.stroke();
 
-  // ⑦ 底部印刻金句（自底栏上沿 -64 向上；safe 全宽、至多 5 行 ⇒ 下半部呼吸留白）
-  const quote = wrap(ctx, p.quote, lang, { fontSize: 40, lineHeight: 58, maxLines: 5, maxWidth: safe, minFontSize: 28 });
+  // ⑦ 底部印刻金句（✦ E179-刀四：balanceLines 对称断行 ⇒ 零「方位。」/「在场。」孤字、零 ... 截断）
+  const quote = wrap(ctx, p.quote, lang, { fontSize: 40, lineHeight: 58, maxLines: 5, maxWidth: safe, minFontSize: 28, balanceLines: true });
   const quoteTop = footTop - 64 - quote.lines.length * quote.lineHeight;
   drawWrapped(ctx, quote.lines, cx, quoteTop, quote.lineHeight, `${quote.fontSize}px ${SERIF[lang]}`, IVORY);
 
-  // ⑧ 核心关键词（金句上方；至多 3 行）
-  const kws = Array.isArray(p.keywords) ? p.keywords.filter((k) => typeof k === 'string' && k.trim()).slice(0, 6) : [];
-  let ky = quoteTop - 60;
-  if (kws.length > 0) {
-    const kw = wrap(ctx, kws.join('  ·  '), lang, { fontSize: 34, lineHeight: 50, maxLines: 3, maxWidth: safe, minFontSize: 26 });
-    // 紧随星历印记之下（ey+250）居中带；若金句块上沿更低则贴其上方 ⇒ 永不碰撞
-    ky = Math.min(quoteTop - 44 - kw.lines.length * kw.lineHeight, ey + 250);
-    drawWrapped(ctx, kw.lines, cx, ky, kw.lineHeight, `${kw.fontSize}px ${SERIF[lang]}`, CHAMPAGNE);
-    if (p.keywordsLabel) drawWrapped(ctx, [String(p.keywordsLabel)], cx, ky - 46, 34, `22px ${SERIF[lang]}`, MUTED);
+  // ⑧ 2×2 烫金能量条矩阵（填平中下部留白；星历印记底边 → 金句顶边垂直居中）
+  const matrixDrawn = drawMetricMatrix(ctx, p, lang, cx, ey + 210, quoteTop - 24);
+  if (!matrixDrawn) {
+    // 旧版 payload 兜底（无 metrics 时沿用单行 · 拼接，绝不崩）
+    const kws = Array.isArray(p.keywords) ? p.keywords.filter((k) => typeof k === 'string' && k.trim()).slice(0, 6) : [];
+    if (kws.length > 0) {
+      const kw = wrap(ctx, kws.join('  ·  '), lang, { fontSize: 34, lineHeight: 50, maxLines: 3, maxWidth: safe, minFontSize: 26 });
+      const ky = Math.min(quoteTop - 44 - kw.lines.length * kw.lineHeight, ey + 250);
+      drawWrapped(ctx, kw.lines, cx, ky, kw.lineHeight, `${kw.fontSize}px ${SERIF[lang]}`, CHAMPAGNE);
+      if (p.keywordsLabel) drawWrapped(ctx, [String(p.keywordsLabel)], cx, ky - 46, 34, `22px ${SERIF[lang]}`, MUTED);
+    }
   }
 
   // ⑨ 底栏（qrUrl 不再入画——品牌网址取 p.brand，右下对齐）

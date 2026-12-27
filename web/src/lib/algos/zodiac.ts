@@ -614,5 +614,7 @@ export function calcZodiac(p1: BirthInfo, p2: BirthInfo, lang: AlgLang = 'zh', s
     summary,
     detail,
     meta,
+    // ✦ E179-刀一：原 score 公式逐字不动，仅把已有局部真值挂为只读扩展分量
+    components: { baseScore, phaseScore, elementBonus, modeBonus },
   };
 }

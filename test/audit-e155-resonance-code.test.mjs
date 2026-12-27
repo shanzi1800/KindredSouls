@@ -226,7 +226,7 @@ test('E156-7 /result 黄金漏斗零破坏＋三处场景换词＋解锁后原�
 
 test('E156-8 PaywallCard：情爱六语词条与价格逐字不变；商道/挚友仅换 4 条卖点＋月报年报按钮场景名（E158-刀五：月/年报命名三场景走字典）', () => {
   // 🔴 后继化 E162-刀一：付费墙旧 $2.99/$29.99 月年报按钮退役 ⇒ 三档（三场景包/月卡/VIP）走 e162Tiers.map
-  for (const keep of ["'🌑 灵魂共鸣深度分析'", "'🔥 情感能量流动图谱'", "'🌟 未来6个月关系走向'", "'💫 专属提升建议（3条）'", "['fr', 'es'].includes(lang) ? '$4,99' : '$4.99'", "onPurchase('compatibility_once')", 'e162Tiers.map((tier) => {', 'onPurchase(tier.plan)', "bonusDesc: '额外解锁【实时塔罗牌阵】'"]) {
+  for (const keep of ["'🌑 灵魂共鸣深度分析'", "'🔥 情感能量流动图谱'", "'🌟 未来6个月关系走向'", "'💫 专属提升建议（3条）'", "['fr', 'es'].includes(lang) ? '$4,99' : '$4.99'", "onPurchase('compatibility_once')", 'e162Tiers.map((tier) => {', 'onPurchase(tier.plan)', "bonusDesc: '包含首日塔罗 1 次'"]) {
     assert.ok(PAYWALL.includes(keep), `付费墙既有词条/价格缺失：${keep}`);
   }
   assert.ok(PAYWALL.includes('scene?: string;'), 'scene 可选 prop');
@@ -298,7 +298,7 @@ test('E156-9 六语字典：军令钦定键逐字在内联单源；语种列齐�
 });
 
 /* ═══════ 七 · 幸福坐标卡 ═══════ */
-test('E156-10 幸福坐标卡载荷：三场景双人卡（称呼兜底 我/TA、四维关键词、二维码恒指首页）＋财富卡 wealth_abundance；称谓清洗前后端同规则', () => {
+test('E156-10 幸福坐标卡载荷：三场景双人卡（E179 零角色占位、四维关键词、二维码恒指首页）＋财富卡 wealth_abundance；称谓清洗前后端同规则', () => {
   assert.equal(PAYLOAD.normalizeCardScene('business'), 'business');
   assert.equal(PAYLOAD.normalizeCardScene('x'), 'romance');
   assert.equal(PAYLOAD.sunSignOfDate('1992-08-21'), 'Leo');
@@ -307,7 +307,7 @@ test('E156-10 幸福坐标卡载荷：三场景双人卡（称呼兜底 我/TA�
   assert.equal(PAYLOAD.sanitizeCardName('  小明\n<script>x</script>'), PR.sanitizeDisplayName('  小明\n<script>x</script>'), '前后端同规则');
   const c = PAYLOAD.buildSceneCardPayload({ lang: 'zh', scene: 'business', nameA: '', nameB: '老北', birthA: '1992-08-21', birthB: '1994-02-09', dims: { love: 80, communication: 70, chemistry: 90, stability: 60 }, overall: 76, origin: 'https://kindredsouls.online/' });
   assert.equal(c.theme, 'business');
-  assert.equal(c.self.name, '我', '空称呼兜底「我」');
+  assert.equal(c.self.name, '', 'E179：空称呼零占位（杜绝 你/我/TA 角色标签）'); // ✦ E179 后继化
   assert.equal(c.partner.name, '老北');
   assert.equal(c.partner.sunSign, 'Aquarius');
   assert.equal(c.qrUrl, 'https://kindredsouls.online/', '二维码恒指首页（零令牌零隐私）');

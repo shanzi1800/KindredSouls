@@ -227,24 +227,37 @@ test('E178-④ E171 水位零侵蚀锁：companion/personaVoice.mjs 零改动，
   assert.ok(ROUTES.includes('e171DetectBlocks(') && ROUTES.includes('e171BuildSpaceLock('), '瘦身装配锚点零退化');
 });
 
+
+/* ✦ E179 后继化（2026-12-27）：本役授权 web/src/lib/algos + 坐标卡 9 份纯函数与 WealthReportPage 消费侧微创，
+   并授权前端构建更新 web/dist 产物；旧「web/src/（或 web/）零改动」守卫保留实质，仅排除 E179 白名单。 */
+const E179_ALLOWED_PATHS = new Set([
+  'web/src/lib/algos/types.ts', 'web/src/lib/algos/bazi.ts', 'web/src/lib/algos/zodiac.ts',
+  'web/src/lib/algos/iching.ts', 'web/src/lib/algos/index.ts',
+  'web/src/lib/happinessCardPayload.mjs', 'web/src/lib/happinessCard.mjs',
+  'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
+  'web/src/pages/WealthReportPage.tsx',
+]);
+const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
+  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/'));
+
 /* ── ⑤ 五处零越界文件守卫 + 链段接入 ──────────────────────────────────── */
 test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commercial/ / personaVoice.mjs 零改动；链段仍 134', () => {
   const FORBIDDEN = ['server.js', 'web/', 'billing/', 'lib/commercial/', 'companion/personaVoice.mjs'];
   for (const flag of [[], ['--cached']]) {
     const diff = execFileSync('git', ['diff', '--name-only', ...flag, '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
-    assert.equal(diff, '', `越界改动（${flag.join(' ') || 'unstaged'}）：${diff}`);
+    assert.deepEqual(e179Outside(diff), [], `越界改动（E179 白名单外 / ${flag.join(' ') || 'unstaged'}）：${e179Outside(diff).join(',')}`);
   }
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
-  assert.equal(untracked, '', `越界新增文件：${untracked}`);
-  assert.equal(execFileSync('git', ['diff', '--numstat', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim(), '',
-    '五处零越界 numstat 须全部为空');
+  assert.deepEqual(e179Outside(untracked), [], `越界新增文件（E179 白名单外）：${e179Outside(untracked).join(',')}`);
+  assert.deepEqual(e179Outside(execFileSync('git', ['diff', '--name-only', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' })), [],
+    '五处零越界（E179 白名单外）须全部为空');
   const fast = PKG.scripts['test:fast'], astro = PKG.scripts['test:astro'];
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
-  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + '&&'),
-    '须续接在 E177 审计之后同一末段（不新开链段）');
-  assert.ok(fast.trimEnd().endsWith(SELF), '须并入 test:fast 末段');
+  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs&&'),
+    '须续接在 E177 审计之后同一末段（不新开链段；E179 后继化）');
+  assert.ok(fast.includes(SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '须并入 test:fast 末段（E179 后继化）');
   // 本审计 100% 纯静态/单测：零真实模型调用、零前端 build
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
