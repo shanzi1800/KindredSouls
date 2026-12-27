@@ -457,19 +457,24 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
   onNavigateToWealth: () => void
 }) {
   const { t, i18n } = useTranslation();
-  const [mode, setMode] = useState<'landing' | 'compatibility' | 'wealth'>('landing');
-  const [d1, setD1] = useState('');
-  const [d2, setD2] = useState('');
+  // ✦ E182：结果页顶部「返回」一次性回传的双人表单现场（消费即清；页尾「重新测算」不写此键 ⇒ 恒回首页）
+  const [_e182Snapshot] = React.useState<any>(() => {
+    try { return JSON.parse(sessionStorage.getItem('ks_e182_compat_form') || '{}') || {}; } catch { return {}; }
+  });
+  React.useEffect(() => { try { sessionStorage.removeItem('ks_e182_compat_form'); } catch { /* noop */ } }, []);
+  const [mode, setMode] = useState<'landing' | 'compatibility' | 'wealth'>(_e182Snapshot?.back === true ? 'compatibility' : 'landing');
+  const [d1, setD1] = useState(String(_e182Snapshot?.d1 || ''));
+  const [d2, setD2] = useState(String(_e182Snapshot?.d2 || ''));
   // 🌌 E40+：双方出生时间 / 出生城市（可选；有则服务端走真实双盘 timed，无则日期级降级）
-  const [t1, setT1] = useState('');
-  const [c1, setC1] = useState<CityRecord | null>(null);
-  const [t2, setT2] = useState('');
-  const [c2, setC2] = useState<CityRecord | null>(null);
+  const [t1, setT1] = useState(String(_e182Snapshot?.t1 || ''));
+  const [c1, setC1] = useState<CityRecord | null>((_e182Snapshot?.c1 || null) as CityRecord | null);
+  const [t2, setT2] = useState(String(_e182Snapshot?.t2 || ''));
+  const [c2, setC2] = useState<CityRecord | null>((_e182Snapshot?.c2 || null) as CityRecord | null);
   // 🤝 E156（主公军令 2026-11-25）：双方称呼（选填）＋关系坐标场景（情爱默认）——
   //    三场景长在本输入页与现有 /result 黄金漏斗上；独立 /resonance、/invite 页已退役。
-  const [name1, setName1] = useState('');
-  const [name2, setName2] = useState('');
-  const [scene, setScene] = useState<string>('romance');
+  const [name1, setName1] = useState(String(_e182Snapshot?.name1 || ''));
+  const [name2, setName2] = useState(String(_e182Snapshot?.name2 || ''));
+  const [scene, setScene] = useState<string>(String(_e182Snapshot?.scene || 'romance'));
   const lang = ((i18n.language || 'en').split('-')[0] || 'en') as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
   const L_PILL = ({
     zh: '关系坐标', en: 'Relationship coordinate', fr: 'Coordonnée du lien',
@@ -2799,7 +2804,7 @@ function e161ReadOnce(key: string): { t: string; l: string } | null {
 }
 
 /* ── Result Page ── */
-function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPendingInsightTrigger, pendingReportTrigger = null, setPendingReportTrigger, onLogout }: { result: CompatibilityResult; onBack: () => void; lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'; pendingInsightTrigger?: boolean; setPendingInsightTrigger?: (v: boolean) => void; pendingReportTrigger?: 'monthly' | 'yearly' | null; setPendingReportTrigger?: (v: 'monthly' | 'yearly' | null) => void; onLogout?: () => void }) {
+function ResultPage({ result, onBack, onBackToInput, lang, pendingInsightTrigger = false, setPendingInsightTrigger, pendingReportTrigger = null, setPendingReportTrigger, onLogout }: { result: CompatibilityResult; onBack: () => void; onBackToInput: () => void; lang: 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'; pendingInsightTrigger?: boolean; setPendingInsightTrigger?: (v: boolean) => void; pendingReportTrigger?: 'monthly' | 'yearly' | null; setPendingReportTrigger?: (v: 'monthly' | 'yearly' | null) => void; onLogout?: () => void }) {
   const { t } = useTranslation();
   // 🌌 E172.4（主公军令 2026-12-23）：缘分报告页登记桌面端静音星空 —— 与输入页 / 解码加载页共用根层同一实例（同一 video / canvas，零闪黑、零二次下载）；
   //    报告页内付费解锁后的深度解读生成加载态同样在本页内 ⇒ 全程连续；卸载（返回首页 / 重新测算）即注销。移动端 AmbientBackdrop 返回 null（零 DOM / 零媒体请求）。
@@ -2875,7 +2880,7 @@ function ResultPage({ result, onBack, lang, pendingInsightTrigger = false, setPe
 
   return (
     <div className="page result-page">
-      <button className="back-btn" onClick={onBack}>← {t('result.back')}</button>
+      <button className="back-btn" onClick={onBackToInput}>← {t('result.backTop')}</button>
 
       <ScoreRing score={overall} />
       <p className="score-label">{t('result.overall')}</p>
@@ -3335,6 +3340,22 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
     window.history.pushState({}, '', '/wealth');
   };
 
+  // ✦ E182（军令 2026-12-27）：顶部「返回」独立回上一级缘分密码双人信息输入页——
+  //   一次性会话快照带回落库双人坐标/称呼/场景，InputPage 挂载即恢复可编辑表单并消费该键；
+  //   绝不复用页尾 onBack（其清 ks_result 并回首页伴侣主视图），亦不清任何既有存档。
+  const handleBackToInput = () => {
+    try {
+      const r182 = (result || {}) as CompatibilityResult & { _scene?: string; _nameA?: string; _nameB?: string };
+      sessionStorage.setItem('ks_e182_compat_form', JSON.stringify({
+        back: true, d1: r182._d1 || '', d2: r182._d2 || '',
+        t1: r182._t1 || '', c1: r182._c1 || null, t2: r182._t2 || '', c2: r182._c2 || null,
+        name1: r182._nameA || '', name2: r182._nameB || '', scene: r182._scene || 'romance',
+      }));
+    } catch { /* 无痕模式：仍回输入页 */ }
+    _setPage('input');
+    window.history.pushState({}, '', '/');
+  };
+
   return (
     <div className="app">
       {/* 🌌 E172.2 / E172.3：桌面端静音氛围背景（单实例）——置于 .app 首个子节点，fixed · z-index 0 · pointer-events none，永居底层；
@@ -3377,7 +3398,7 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
       {((!wealthPath && _page === 'result' && !!result) || String(wealthPath || '').startsWith('/wealth/report')) && <E1637LoginPill lang={currentLang} />}
       {!wealthPath && _page === 'input' && <InputPage onSubmit={handleCalculate} onNavigateToWealth={handleNavigateToWealth} />}
       {!wealthPath && _page === 'loading' && <LoadingPage />}
-      {!wealthPath && _page === 'result' && result && <ResultPage result={result} onBack={() => { localStorage.removeItem('ks_return_to_result'); localStorage.removeItem('ks_result'); setResult(null); _setPage('input'); window.history.pushState({}, '', '/'); }} lang={currentLang} pendingInsightTrigger={pendingInsightTrigger} setPendingInsightTrigger={setPendingInsightTrigger} pendingReportTrigger={pendingReportTrigger} setPendingReportTrigger={setPendingReportTrigger} onLogout={handleLogout} />}
+      {!wealthPath && _page === 'result' && result && <ResultPage result={result} onBack={() => { localStorage.removeItem('ks_return_to_result'); localStorage.removeItem('ks_result'); setResult(null); _setPage('input'); window.history.pushState({}, '', '/'); }} lang={currentLang} pendingInsightTrigger={pendingInsightTrigger} setPendingInsightTrigger={setPendingInsightTrigger} pendingReportTrigger={pendingReportTrigger} setPendingReportTrigger={setPendingReportTrigger} onLogout={handleLogout} onBackToInput={handleBackToInput} />}
       {!wealthPath && err && <p className="error-msg">{err}</p>}
       {policyPage && (
         <PolicyPage

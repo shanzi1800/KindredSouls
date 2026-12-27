@@ -344,9 +344,11 @@ test('E142.1-锁A3 复原分支源码锚：吃档模式禁跌 plain 兜底＋存
     '复原分支须吃档模式（严禁 setHelloMode(\'plain\') 兜底退场）');
   // ② 存档随行 helloMode（deps 三件套）
   // 🆕 E143 后继化：存档增第 6 参 badgeLog（星光微标会话去重随档——E142.1 同形制）
-  assert.ok(/saveDailyChatSession\(store, sessionSigRef\.current, sessionDateRef\.current, msgs, helloMode(, badgeLogRef\.current)?\)/.test(SHEET),
+  // ✦ E171.7 后继化：落档经节流闸门 pack 转发（store 参数改浏览器 localStorage），六参语义原样守恒
+  assert.ok(/saveDailyChatSession\([\s\S]{0,240}?(pack\.helloMode|e1717LatestRef\.current\.helloMode)[\s\S]{0,120}?(pack\.badgeLog|badgeLogRef\.current)\)/.test(SHEET),
     '存档调用须随行 helloMode（E142.1-刀一）＋badgeLog（E143-刀三）');
-  assert.ok(SHEET.includes('}, [msgs, open, helloMode]);'), '落档 effect 须监听 helloMode');
+  // ✦ E171.7 后继化：闸门 note() 增 streaming 入参，deps 尾增 streaming；helloMode 监听不变
+  assert.ok(SHEET.includes('}, [msgs, open, helloMode, streaming]);'), '落档 effect 须监听 helloMode');
   // ③ 单 hello 档重写效应须按 helloMode 重生（关窗重开同文本）
   assert.ok(/id === 'hello'/.test(SHEET) || /'hello'/.test(SHEET), 'hello 首条重写效应须在场');
   // ④ onClose 严禁重置消息流（军令：禁丢弃历史）
@@ -386,7 +388,8 @@ test('E142.1-锁C2 配额记账 roundtrip：bump 累计＋跨日重置＋sync �
 test('E142.1-锁C3 服务端三重熔断锚：IDENTITY 唤名铁律＋deltaGuard 流中守卫＋done 帧权威回传', () => {
   // ① IDENTITY 块唤名铁律（平时禁喊＋仅极值情绪 1 次＋配额行）
   assert.ok(SERVER.includes('唤名铁律（E142.1 军令，违反即失败）'), 'IDENTITY 须含唤名铁律显令');
-  assert.ok(SERVER.includes('本条及今日后续回复严禁出现'), '配额满 ⇒ 严禁出现显令');
+  // ✦ E171 后继化：五条压为两条，显令缩为「今日后续回复严禁出现【名字】。」
+  assert.ok(SERVER.includes('今日后续回复严禁出现'), '配额满 ⇒ 严禁出现显令');
   assert.ok(SERVER.includes('全程自然以此名称呼主人') === false, '旧「全程称呼」过度服从中性令须退役');
   // ② deltaGuard 流中唤名守卫（单条 ≤1 次；配额尽 ⇒ 0 次）
   assert.ok(SERVER.includes('const _e1421Allowed = _e1421QuotaLeft > 0 ? 1 : 0;'), '流中守卫须按配额定上限');

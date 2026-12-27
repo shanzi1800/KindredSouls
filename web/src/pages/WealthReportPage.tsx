@@ -1095,7 +1095,7 @@ export const deriveWealthBirthParams = (
 
 // ── 🛍️ E24⑥ 前端按钮门控（与后端 server.js::wealthEntitledByType **同源同档**）──
 //   分档规则（= 产品付费阶梯，军师裁决 2026-10-07 · 圣经 V2.0 §2.1）：
-//     once（$4.99 先天报告）→ wealth_once / 全通年卡        ← 🔴 月卡**不覆盖**（once 是永久落库资产）
+//     once（$4.99 先天报告）→ wealth_once / 有效月卡 / VIP 年卡（✦ E182：会员按盘名单免验，见 e182MemberActive）
 //     monthly（$2.99 月报） → wealth_monthly_report / 月卡配额 / 全通年卡
 //     yearly（$29.99 年报） → wealth_yearly_report / 月卡配额 / 全通年卡
 //   绿色通道（free_access=1，测试期）→ 全放行。
@@ -1124,6 +1124,14 @@ export const wealthEntitledFor = (
   if (type === 'once') return tier === 'pass_monthly' || p.wealth_once === true;
   if (type === 'monthly') return tier === 'pass_monthly' || p.wealth_monthly_report === true;
   return p.wealth_yearly_report === true;
+};
+
+// ✦ E182（主公军令 2026-12-27）：有效会员判定——复用 e162TierOf 内含的
+//   kindred_*_expires_at 过期强校验；月卡 / 年卡不写 wealth_once_charts 与 all_pass_*，
+//   故按盘第二闸与 $4.99 防重扣守卫都必须显式认这两档，过期即按免费用户回付费墙。
+export const e182MemberActive = (plans: any): boolean => {
+  const _t = e162TierOf(plans || {}, new Date());
+  return _t === 'pass_monthly' || _t === 'vip_annual';
 };
 
 // ✦ E162.5-刀二（主公军令 2026-12-03）：非本人档案生日温和提示（六语自容单源；零价格字眼、克制轻奢语系）
@@ -1665,7 +1673,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       setProfileBirthDate(typeof profiles?.[0]?.birth_date === 'string' ? profiles[0].birth_date : null);
 
       // 🔴 E59（主公雷霆军令 2026-10-16）【商业阶梯漏斗门禁 · 权益严格按 SKU 解耦】
-      //   本页**整页门**（isUnlocked）从此**只认 $4.99 先天档**：`wealth_once` 或全通年卡。
+      //   本页**整页门**（isUnlocked）认 $4.99 先天档 wealth_once、有效全通，及 ✦ E182 有效月卡 / VIP 年卡。
       //
       //   历史真凶（军令原文「严禁一次付费全盘通放」）：
       //     旧实现 `isWealthPaid` 宽判*任一*财富档 —— `wealth_monthly_report` / `wealth_yearly_report`
@@ -1674,7 +1682,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       //     ② 反之单买 $2.99/$29.99 也会误开整页，与 SKU 语义不符。
       //
       //   治法：改用**同源同档**纯函数 `wealthEntitledFor('once')` —— 与后端
-      //     server.js::wealthEntitledByType('once') 逐档一致（月卡**不覆盖** once）。
+      //     后端 e162ReportAccess 会员档直通逐档一致（✦ E182：月卡 / VIP 不覆盖 wealth_once 名单，但免按盘第二闸）。
       //   ⚠️ 月报/年报的独立门禁在下方「财富年鉴」区块以 wealthEntitledFor('monthly'|'yearly')
       //     单判，且内容渲染处**二次闸门** —— 三处必须同批改，否则出现「按钮可见但服务端 402」。
       const _upgradeGreen = isGreenChannelRef.current
@@ -1686,8 +1694,10 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       //   wealth_once 位时，必须叠加「盘签名已付讫名单 ∪ 有效全通」第二闸；
       //   hasClaimedFamiliar / 姻缘模块权益与本门无涉（E59 阶梯语义原样保持）。
       const _e131Sig = wealthChartSigFromSearch(window.location.search);
+      // ✦ E182：有效月卡 / VIP 年卡命中 ⇒ 免按盘名单校验（后端 e162ReportAccess 同口径），过期会员不在此列
+      const _e182MemberActive = e182MemberActive(rawPlans);
       const isWealthPaid = wealthEntitledFor('once', rawPlans, _upgradeGreen)
-        && (_upgradeGreen || wealthOnceChartListed(rawPlans, _e131Sig) || wealthAllPassActive(rawPlans));
+        && (_upgradeGreen || _e182MemberActive || wealthOnceChartListed(rawPlans, _e131Sig) || wealthAllPassActive(rawPlans));
       if (isWealthPaid) onceChartUnlockedRef.current = true;
 
       setPaidPlans(rawPlans);
@@ -1699,7 +1709,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
       const _e138TesterGate = testerPaywallGate('wealth');
       // ✦ E162.5-刀二（主公军令 2026-12-03）：财富 $4.99 深报**按盘永久持久化** —— 该盘签名已在账号 wealth_once_charts 名单
       //   ⇒ 跨标签页 / 跨浏览器 / 重新登录恒解锁（tester 会话闸门不再拦「已按盘付讫」；仅拦会员位派生解锁 ⇒ E138 演练语义保留）。
-      const _e1625Persisted = !_upgradeGreen && wealthOnceChartListed(rawPlans, _e131Sig);
+      const _e1625Persisted = !_upgradeGreen && (_e182MemberActive || wealthOnceChartListed(rawPlans, _e131Sig)); // ✦ E182：会员档同样免 tester 会话闸
       if (isWealthPaid && (!_e138TesterGate || _e1625Persisted)) {
         setIsUnlocked(true);
         setShowPaywall(false);
@@ -2160,6 +2170,13 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
         loadWealthData(birthDate, lang, token ?? undefined);
       }
     };
+
+    // ✦ E182 防重扣硬保险：有效月卡 / VIP 年卡用户点 $4.99 一律就地解锁收墙，
+    //   绝不发 /api/create-checkout、绝不跳 Stripe（后端本已放行会员，重购纯属误扣）。
+    if (plan === 'wealth_once' && e182MemberActive(paidPlans || {})) {
+      applyWealthGrant();
+      return;
+    }
 
     try {
       const res = await fetch('/api/create-checkout', {
@@ -3360,7 +3377,7 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
               marginBottom: 0,
             }}
           >
-            ← {currentLang === 'zh' ? '返回' : 'Back'}
+            ← {t('result.backTop')}
           </button>
           {/* 🧪 E47（主公亲令 2026-10-14）: 沙箱态「测试重置 / 重新推演」—— 清周期锁 + 日计数后强制 MISS 重推。
               铁律：仅 `PAYMENT_MODE=sandbox` 探测到才渲染 ⇒ live 生产零观感变化。 */}

@@ -23,6 +23,7 @@
     "overall": "综合匹配度",
     "loading": "正在解读星象...",
     "back": "重新测算",
+    "backTop": "返回",
     "luckyAspects": "有利方面",
     "challengingAspects": "注意方面",
     "engines": {

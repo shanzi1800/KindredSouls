@@ -128,15 +128,21 @@ test('E181-⑤ 四处零改动守卫：web/ api/ companion/ db/ 零改动；serv
   for (const flag of flags) {
     const raw = execFileSync('git', ['diff', '--numstat', ...flag, '--', 'server.js', 'web/', 'api/', 'companion/', 'db/'], { cwd: ROOT, encoding: 'utf8' });
     const rs = rows(raw);
-    assert.deepEqual(rs.filter((r) => !/server\.js$/.test(r[2] || '')), [], `四处零字节改动（${flag.join(' ') || 'unstaged'}）`);
-    lines += rs.reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
+    // ✦ E182 后继化：本役为纯前端军令，前端产物/源码白名单内放行；后端 api/ companion/ db/ 仍严格零改动
+    const E182_ALLOWED = (f) => /^web\/dist\//.test(f) || [
+      'web/src/App.tsx', 'web/src/pages/WealthReportPage.tsx',
+      ...['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => `web/src/i18n/locales/${l}.json`),
+    ].includes(f);
+    assert.deepEqual(rs.filter((r) => !/server\.js$/.test(r[2] || '') && !E182_ALLOWED(r[2] || '')), [],
+      `E181 四处零字节改动（E182 白名单外 / ${flag.join(' ') || 'unstaged'}）`);
+    lines += rs.filter((r) => /server\.js$/.test(r[2] || '')).reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
   }
   assert.ok(lines <= 25, `server.js 极窄外科须 ≤25 行（实为 ${lines}）`);
   const astro = PKG.scripts['test:astro'], fast = PKG.scripts['test:fast'];
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   assert.equal((fast.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + '&&'), '须续接 E180 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + ' test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs&&'), '须续接 E180 之后同一末段（不新开链段）');
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => SELF_SRC.includes(t)), '专项审计严禁任何真实模型调用');

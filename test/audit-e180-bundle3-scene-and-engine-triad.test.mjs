@@ -178,7 +178,10 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   const outside = rows(diff).concat(rows(cached)).filter((r) => !/server\.js$/.test(r[2] || ''));
   assert.deepEqual(outside, [], 'api/ 与 companion/ 须零字节改动');
   const lines = rows(diff).concat(rows(cached)).reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
-  assert.ok(lines > 0 && lines <= 35, `server.js 外科增删须 ≤35 行（实为 ${lines}）`);
+  // ✦ E182 后继化：E180 已封箱入库，干净工作树 lines=0 属正常；改以源码内容锚保住防线（不依赖脏树）
+  assert.ok(lines <= 35, `server.js 外科增删须 ≤35 行（实为 ${lines}）`);
+  assert.ok(SERVER.includes('[E180] once quota deny scene=') && SERVER.includes('reason=${_e162OnceQ.reason'),
+    'E180 双锚点真 SKU 探针源码须在场');
   // 全部新增代码行须落在 _e156Overlay 场景报告配额预检段（两个锚点之间）
   const from = SERVER.indexOf('const _e181Sku = _e162OnceQ.sku'); // ✦ E181 后继化
   const to = SERVER.lastIndexOf('[E180] once quota deny scene=');
@@ -193,7 +196,7 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   const SELF = 'test/audit-e180-bundle3-scene-and-engine-triad.test.mjs';
   assert.ok(fast.includes(SELF), '专项审计须并入 test:fast 末段');
-  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
   // 既有契约保护
   assert.ok(read('web/src/App.css').includes('/* ═══ 🌌 E172'), 'audit-e1725 App.css 切片锚点未触碰');
   assert.ok(!read('web/src/App.tsx').includes("reportType: 'once'"), '严禁给 /api/ai-advisor 强行注入 reportType:once');
