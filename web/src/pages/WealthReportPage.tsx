@@ -2628,6 +2628,8 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                     console.warn('[V368] [DONE] _final.length=0 → 跳过挂载空框架，等待 fallback 补内容');
                   }
                 }
+                // ✦ E184：[DONE] 而终稿为空（once 通道看 wealthReportRef）⇒ 显式失败态（提示＋重试键），杜绝骨架屏闪退后静默
+                if (type === 'once' ? !(wealthReportRef.current || '').trim() : !_final.trim()) setE161WealthFailed(type);
                 if (genDone) {
                   genDone.done = true;
                   genDone.partial = _final;
@@ -2678,6 +2680,17 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                   // ✦ E162-刀六：跨年窗自动滚入新财年 ⇒ 财富横幅 wealth_fy_rollover_badge
                   if (type === 'yearly') setE162FyRollover(!!(parsed.meta && parsed.meta.e162_rollover));
                   // 🛠️ V368-fix: 废除 meta 即挂载空框架——改为首个真实 text chunk 到达时才挂载(见下方 parsed.text 分支)，避免空金属框架闪现
+                } else if (typeof parsed.report === 'string' && parsed.report.trim().length > 0) {
+                  // ✦ E184（主公军令 2026-12-27）：periodLock 周期锁「read-through」透读帧 { cached:true, report:'<全量终稿>' }
+                  //   （server.js:18346，once / monthly / yearly 三档通用）——旧解析只认 text/sanitized ⇒ 整篇正文被丢弃、骨架屏闪退。
+                  if (parsed.highLatitudeNotice && parsed.highLatitudeNotice.notice) setHlNotice(String(parsed.highLatitudeNotice.notice)); // 高纬告知同帧兼容
+                  if (type === 'yearly' || type === 'monthly') {
+                    _fullMap.set(_memKey, parsed.report); // 全量终稿直接落稿（不与流式增量拼接），紧随的 [DONE] 走既有成稿收尾流
+                    _flushStream();
+                  } else {
+                    wealthReportRef.current = parsed.report;
+                    setWealthReportText(parsed.report);
+                  }
                 } else if (parsed.text) {
                   // 🔍 军师调试日志:看数据到底长啥样
                   const _prevLen = (_fullMap.get(_memKey)||'').length;
