@@ -159,7 +159,7 @@ test('E182-⑤ 后端六处零改动守卫：server.js / api/ / billing/ / lib/c
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   assert.equal((fast.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e181-bundle3-priority-and-cap3.test.mjs ' + SELF + ' test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e181-bundle3-priority-and-cap3.test.mjs ' + SELF + ' test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs&&'),
     '须续接 E181 之后同一末段（不新开链段）');
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];

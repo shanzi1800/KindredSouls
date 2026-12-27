@@ -180,7 +180,7 @@ test('E162.5-5 刀二 · 前端：basic 预载先落四卡 / $4.99 按盘持久�
   assert.ok(fn.includes('..._bp, birthDate: birth'), 'basic 请求体须用 ..._bp 展开（r11u 契约：birthTime: _bp.birthTime 恰 4 处）');
   assert.equal(count(stripComments(WEALTH_PAGE), 'birthTime: _bp.birthTime'), 4, '请求体 _bp 直读须恰 4 处（r11u 钉死；E162.5 后继化零污染）');
   // 按盘持久化闸：$4.99 once 名单按签名命中 ⇒ 新会话仍解锁（不再只认会话态）
-  assert.ok(WEALTH_PAGE.includes('const _e1625Persisted = !_upgradeGreen && wealthOnceChartListed(rawPlans, _e131Sig);'), '按盘持久化闸字面量须在位');
+  assert.ok(WEALTH_PAGE.includes('const _e1625Persisted = !_upgradeGreen && (_e182MemberActive || wealthOnceChartListed(rawPlans, _e131Sig));'), '按盘持久化闸字面量须在位'); // ✦ E186：对齐 E182（会员档同样免 tester 会话闸；按盘名单与绿道互斥语义不变）
   assert.ok(WEALTH_PAGE.includes('if (isWealthPaid && (!_e138TesterGate || _e1625Persisted))'), '已付且名单命中 ⇒ 放行（跨标签 / 浏览器 / 重登保持）');
   assert.ok(/import \{[^}]*wealthOnceChartListed[^}]*\} from/.test(WEALTH_PAGE), '须导入 wealthOnceChartListed');
   // 生日提示条：六语字典＋testid＋档案生日来源

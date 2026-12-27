@@ -51,6 +51,9 @@
     "birthTip": "补充具体出生时间和城市，测算精度可提升 40%（可选）。若不清楚具体时间，默认中午 12:00 测算同样极具参考价值"
   },
   "wealthReport": {
+    "tabOnce": "先天财库",
+    "tabMonthly": "财富月报",
+    "tabYearly": "财富年报",
     "reportTitle": "财富解码报告",
     "monthlyReport": "📅 生成财富月报",
     "yearlyReport": "📆 生成财富年报",

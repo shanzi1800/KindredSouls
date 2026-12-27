@@ -215,7 +215,7 @@ test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
   // 🔴 后继化 E178（入编 2026-12-27）：E178 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
-  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&')
+  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs&&')
     || astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
   // 本审计 100% 纯静态/单测：零真实模型调用
   const SELF_SRC = read(SELF);

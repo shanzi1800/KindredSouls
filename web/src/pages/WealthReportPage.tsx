@@ -1299,6 +1299,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
   const canvasOwnerRef = useRef<'' | 'monthly' | 'yearly' | 'once'>('');
   const [_stableMemKey, _setStableMemKey] = useState<string>(''); // V247: SacredYearlyReportBox 稳定 key(双通道打字机核心)
   const textContainerRef = useRef<HTMLDivElement>(null); // 🛠️ V40: 追光滚动ref
+  const wealthReportAnchorRef = useRef<HTMLDivElement | null>(null); // ✦ E186：顶部三档切换条兼报告锚点（平滑滚顶落点）
 
   // 🛠️ 军师的流式硬切黑魔法:实时提取 headline、weeks 和 expense_trap 数据(无需等待 JSON 闭合)
   // 🛠️ 军师黑魔法:手功从原始 JSON 里提取字段值(支持未闭合字符串)
@@ -2933,12 +2934,20 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
 
   const currentLang = (lang || 'en').split('-')[0] as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
   const e162ReopenParts = React.useMemo(() => splitReopenLabel(currentLang), [currentLang]);
-  const e162WealthBar = (kind: 'once' | 'monthly' | 'yearly') => (
+  const e162WealthBar = (kind: 'once' | 'monthly' | 'yearly') => _e186SwitcherOn ? null : ( // ✦ E186：顶部切换条在场 ⇒ 长卷下方不再叠出孤立折叠条
     <button type="button" className="ks-e158-bar ks-e162-copy" lang={currentLang} data-testid={`e162-wealth-bar-${kind}`} onClick={() => setE162WealthFold(kind)} aria-expanded="false">
       <span className="ks-e158-bar-title">✦ {e162WealthTitle(kind, currentLang)} · <span className="ks-e158-bar-unlocked">{e162ReopenParts[0]}</span></span>
       <span className="ks-e158-bar-reopen">{e162ReopenParts[1]}</span>
     </button>
   );
+  // ✦ E186（主公军令 2026-12-28）：三档切换——先天深报已有正文 ⇒ 纯折叠切换；月报/年报共用单张 sacredText 画布，
+  //   须走 generateWealthReport（不带 force）的内存命中路径换回画布（已生成 ⇒ 零重发请求；未生成 ⇒ 才真实请求）；随后平滑滚至锚点
+  const e186Switch = (kind: 'once' | 'monthly' | 'yearly') => {
+    setE162WealthFold(kind);
+    const _onceReady = kind === 'once' && !!wealthReportText && wealthReportText.length > 100;
+    if (!_onceReady && reportLoading !== `wealth_${kind}`) generateWealthReport(kind);
+    wealthReportAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   // ✦ E162-刀二：财富页三档报告折叠条渲染器（currentLang 之后声明）
   // ✦ E179-刀二：财富卡 4 维真值分值由本命生辰确定性派生（零随机）；页面无实填昵称 ⇒ '' 零占位
   const e156WealthCard = React.useMemo(() => buildWealthCardPayload({
@@ -3131,6 +3140,8 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
   const _upgradeEnt = (type: 'once' | 'monthly' | 'yearly') => wealthEntitledFor(type, paidPlans, _renderGreen);
   const _entMonthly = _upgradeEnt('monthly');
   const _entYearly = _upgradeEnt('yearly');
+  // ✦ E186：已解锁且任一档已加载 / 加载中 ⇒ 顶部三档切换条接管折叠导航（先天深报不再被长卷顶到页尾而无切回入口）
+  const _e186SwitcherOn = isUnlocked && (reportLoading !== '' || (!!wealthReportText && wealthReportText.length > 100) || monthlyCardsReady || yearlyCardsReady);
 
   const baziField = reportData?.data?.bazi
     ? (() => {
@@ -3708,6 +3719,23 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
           >
             {(L_SANDBOX_TESTER_RESET_ALL as Record<string, string>)[currentLang] || L_SANDBOX_TESTER_RESET_ALL.en}
           </button>
+        )}
+
+        {/* ✦ E186：报告锚点 + 顶部固定三档切换条（弹性折行 + overflow-wrap:anywhere，六语不裁切；月卡非 VIP 不出年报档，沿用年鉴区 VIP 升级引导） */}
+        {_e186SwitcherOn && (
+          <div ref={wealthReportAnchorRef} data-testid="e186-wealth-tabs" role="tablist" lang={currentLang}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '14px 0 16px', scrollMarginTop: '72px' }}>
+            {([['once', t('wealthReport.tabOnce'), true], ['monthly', t('wealthReport.tabMonthly'), _entMonthly || monthlyCardsReady || reportLoading === 'wealth_monthly'], ['yearly', t('wealthReport.tabYearly'), _entYearly || yearlyCardsReady || reportLoading === 'wealth_yearly']] as const)
+              .filter(([, , show]) => show)
+              .map(([kind, label]) => { const _on = (e162WealthFold || 'once') === kind; return (
+                <button key={kind} type="button" role="tab" aria-selected={_on} data-testid={`e186-wealth-tab-${kind}`} onClick={() => e186Switch(kind)}
+                  style={{ flex: '1 1 120px', minWidth: 0, padding: '9px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: 600, lineHeight: 1.35, overflowWrap: 'anywhere', cursor: 'pointer',
+                    border: `1px solid ${_on ? '#D4AF37' : 'rgba(212,175,55,0.35)'}`, background: _on ? 'rgba(212,175,55,0.18)' : 'rgba(13,13,26,0.55)',
+                    color: _on ? '#F3E5B3' : '#CBB98A', boxShadow: _on ? 'inset 0 0 0 1px rgba(212,175,55,0.25)' : 'none' }}>
+                  {_on ? '✦ ' : ''}{label}
+                </button>
+              ); })}
+          </div>
         )}
 
         {/* 🔮 V120: 月报流式打字机(markdown格式) - V240-fix: [DONE]后保持渲染直到有内容 */}

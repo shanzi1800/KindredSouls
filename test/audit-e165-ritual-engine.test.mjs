@@ -389,7 +389,8 @@ test('E165-14 去按钮纯净度：零「回赠祝福/封存心愿」按钮胶�
   assert.equal(RI.checkI18nKeys().ok, true, '代码引用键六语齐备（零 key 字面量上屏）');
   // 🔴 后继化 E175（入编 2026-12-26）：familiar.bondV2 新增 9 级称号 + 17 条小卡文案（26 键）与 1 个段键 ⇒ 146→172 / 62→63
   // ✦ 后继化 E182：新增 result.backTop 六语「返回」词条 ⇒ 172→173（familiar 段键数不变）
-  assert.equal(RI.checkKeySetParity().total, 173, 'i18n 基准 173（E182 顶部六语「返回」入列）');   // 🔴 后继化：入编新键须同步 audit-i18n-keys ⑤ 与 familiar 段键数锚窗
+  // ✦ 后继化 E186：新增 wealthReport.tabOnce / tabMonthly / tabYearly 六语三档切换词条 ⇒ 173→176（familiar 段键数不变）
+  assert.equal(RI.checkKeySetParity().total, 176, 'i18n 基准 176（E186 财富页三档切换词条入列）');   // 🔴 后继化：入编新键须同步 audit-i18n-keys ⑤ 与 familiar 段键数锚窗
   assert.equal(Object.keys(LOCALES.zh.familiar).length, 63, 'familiar 段 63 键（E175 bondV2 入列）');   // 🔴 后继化：同上
 });
 function SHELL_OK(s) {

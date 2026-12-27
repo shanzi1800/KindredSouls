@@ -51,6 +51,9 @@
     "birthTip": "Añade la hora y ciudad de nacimiento para aumentar la precisión un 40% (Opcional). Si no la sabes, el cálculo predeterminado de las 12:00 PM sigue siendo altamente preciso."
   },
   "wealthReport": {
+    "tabOnce": "Tesoro Natal",
+    "tabMonthly": "Flujo Mensual",
+    "tabYearly": "Mapa Anual",
     "reportTitle": "Informe del Oráculo de Riqueza",
     "monthlyReport": "📅 Informe Mensual de Riqueza",
     "yearlyReport": "📆 Informe Anual de Riqueza",

@@ -51,6 +51,9 @@
     "birthTip": "Ajoutez votre heure et ville de naissance pour augmenter la précision de l'analyse de 40% (Optionnel). Si vous l'ignorez, le calcul par défaut à 12h00 reste extrêmement fiable et pertinent."
   },
   "wealthReport": {
+    "tabOnce": "Trésor Natal",
+    "tabMonthly": "Flux Mensuel",
+    "tabYearly": "Bilan Annuel",
     "reportTitle": "Rapport de l'Oracle Fortune",
     "monthlyReport": "📅 Rapport Mensuel de Fortune",
     "yearlyReport": "📆 Rapport Annuel de Fortune",

@@ -51,6 +51,9 @@
     "birthTip": "Bổ sung giờ sinh và thành phố cụ thể giúp tăng độ chính xác lên 40% (Không bắt buộc). Nếu không rõ, kết quả tính theo mặc định 12:00 trưa vẫn cực kỳ chính xác và có giá trị tham khảo."
   },
   "wealthReport": {
+    "tabOnce": "Tài Khố Tiên Thiên",
+    "tabMonthly": "Tài Vận Tháng",
+    "tabYearly": "Tài Vận Năm",
     "reportTitle": "Báo cáo Sách Tiên Tri Tài Lộc",
     "monthlyReport": "📅 Báo cáo Tài Lộc Tháng",
     "yearlyReport": "📆 Báo cáo Tài Lộc Năm",

@@ -162,7 +162,7 @@ test('E183-⑤ 后端六处零改动守卫：WealthReportPage.tsx ≤15 行；te
   const re = new RegExp(SELF.replace(/[.]/g, '\\.'), 'g');
   assert.equal((fast.match(re) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(re) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs ' + SELF + ' test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs ' + SELF + ' test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs&&'),
     '须续接 E182 之后同一末段（不新开链段）');
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => read(SELF).includes(t)), '专项审计严禁任何真实模型调用');

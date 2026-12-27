@@ -51,6 +51,9 @@
     "birthTip": "Add birth time & city to boost chart accuracy by 40% (Optional). If unsure, the default 12:00 PM calculation remains highly accurate and insightful."
   },
   "wealthReport": {
+    "tabOnce": "Natal Wealth",
+    "tabMonthly": "Monthly Flow",
+    "tabYearly": "Annual Blueprint",
     "reportTitle": "Wealth Oracle Report",
     "monthlyReport": "📅 Monthly Wealth Report",
     "yearlyReport": "📆 Yearly Wealth Report",

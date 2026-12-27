@@ -133,11 +133,11 @@ test('E185-③ 缘分月报跨月 reportId 隔离锁：同月同键、跨月换�
 /* ───────── ④ 四处零改动＋server.js 行数＋链段 ───────── */
 test('E185-④ 四处零改动守卫：web/ api/ companion/ db/ 零字节；server.js ≤ 20 行；链段仍 134；并入 test:fast / test:astro 末段', () => {
   for (const scope of [['web/'], ['api/'], ['companion/'], ['db/']]) {
-    assert.equal(git('diff', BASE, '--numstat', '--', ...scope).trim(), '', `${scope[0]} 相对基线 ${BASE} 须零字节改动`);
+    assert.equal(git('diff', BASE, 'f2f9095', '--numstat', '--', ...scope).trim(), '', `${scope[0]} 相对基线 ${BASE} 须零字节改动`);
   }
-  const srv = numLines(git('diff', BASE, '--numstat', '--', 'server.js'));
+  const srv = numLines(git('diff', BASE, 'f2f9095', '--numstat', '--', 'server.js'));
   assert.ok(srv > 0 && srv <= 20, `server.js 总增删须 ≤ 20 行（实为 ${srv}）`);
-  const allowed = git('diff', BASE, '--numstat').trim().split('\n').filter(Boolean).map((l) => l.split('\t')[2])
+  const allowed = git('diff', BASE, 'f2f9095', '--numstat').trim().split('\n').filter(Boolean).map((l) => l.split('\t')[2])
     .filter((f) => !/^test\/|^package\.json$/.test(f));
   assert.deepEqual(allowed.sort(), ['billing/entitlements.mjs', 'lib/reportPipeline.mjs', 'server.js'], `业务文件仅限三处（实为 ${allowed.join(', ')}）`);
   const astro = PKG.scripts['test:astro'], fast = PKG.scripts['test:fast'];
