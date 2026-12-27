@@ -96,7 +96,7 @@ test('E1706-② 一次性档位跨自然月保持封顶；新订单标识分配�
 
 /* ═════════════════ 三 · 轻量档锁死快通道 ═════════════════ */
 
-test('E1706-③ chat_lite 降档轮 100% 快通道（gemini-3.5-flash 关思考），绝不调度 gemini-4-hydrogen', () => {
+test('E1706-③ chat_lite 降档轮 100% 快通道（gemini-3.5-flash 微思考 128 · E177 后继化），绝不调度 gemini-4-hydrogen', () => {
   const inputs = [
     { text: '我今天真的很委屈，感觉所有事情都压在我身上，没有人懂我', lang: 'zh' },               // 长句 + 情绪脆弱
     { text: '帮我看看我的本命星盘和上升，还有这周的运势和决策怎么拆', lang: 'zh' },                  // 星盘 / 运势
@@ -112,8 +112,10 @@ test('E1706-③ chat_lite 降档轮 100% 快通道（gemini-3.5-flash 关思考�
     assert.equal(E1701_FAST_MODEL, 'gemini-3.5-flash');
     assert.doesNotMatch(String(lite.model), /hydrogen/, '降档轮不得调度 gemini-4-hydrogen');
   }
-  // 快通道生成配置：thinkingBudget 0
-  assert.ok(STREAM.includes("const FAMILIAR_CHAT_GEN_CONFIG_FAST = {") && /FAMILIAR_CHAT_GEN_CONFIG_FAST = \{[^\n]*thinkingConfig: \{ thinkingBudget: 0 \}/.test(STREAM), '快通道须 thinkingBudget: 0');
+  // 🔴 后继化 E177（入编 2026-12-27）：快通道从 thinkingBudget:0 升级为微思考 128，
+  //    由 E177_FAST_THINKING_BUDGET 常量驱动且可经 FAST_CHAT_THINKING_BUDGET 覆盖；降档轮绝不调度 Hydrogen 的实质红线不变。
+  assert.ok(STREAM.includes("const FAMILIAR_CHAT_GEN_CONFIG_FAST = {") && /FAMILIAR_CHAT_GEN_CONFIG_FAST = \{[^\n]*thinkingConfig: \{ thinkingBudget: E177_FAST_THINKING_BUDGET \}/.test(STREAM), '快通道须微思考预算常量驱动');
+  assert.ok(STREAM.includes('? Math.floor(n) : 128') && STREAM.includes('process.env.FAST_CHAT_THINKING_BUDGET'), '缺省 128 可环境变量覆盖');
   // 接线：降档标识传入裁决；轻量缺省模型回落 flash 而非旗舰
   assert.ok(ROUTES.includes("forceFastLane: _e162Route.model === 'lite'"), '路由须把 chat_lite 降档标识传入分流核');
   assert.ok(ROUTES.includes("String(process.env.LITE_CHAT_MODEL || 'gemini-3.5-flash').trim()"), 'LITE 未配须回落 gemini-3.5-flash');

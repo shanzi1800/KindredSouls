@@ -24,7 +24,17 @@ const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutput
 //    · 容器探针实测：Hydrogen 最低只支持 thinkingLevel:'low'（minimal ⇒ 400），low 档首字 4.5s / 730 思考 token
 //      ⇒ 日常短寒暄走 gemini-3.5-flash＋thinkingBudget:0（探针首字 0.76s / 0 思考 token），深思轮仍走 Hydrogen low。
 //    · 仅由 routes 按分流裁决显式传入 genConfig；缺省仍为 Hydrogen low（零行为变更）。
-const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } };
+// 🐂 E177（主公军令 2026-12-27 · E176-DIAG 分支 B）：快通道「微思考」升级 —— 消除
+//    「白等 1.5s 掐断 Hydrogen 再掉回 thinkingBudget:0 裸奔 Flash」的负优化。
+//    · 阶段一实证：gemini-4-hydrogen thinkingLevel:'minimal' 物理 400（API 明示 "Thinking level MINIMAL
+//      is not supported for this model"），low 档容器探针首字 4.5s / 730 思考 token ⇒ 深思通道缺省逐字不动，
+//      不破坏 E170.1 / E170.2 既有审计；Railway 侧 DEEP_LANE_TTFT_TIMEOUT_MS 交由主公单独裁决。
+//    · 产线近期真实聊天全为 lane=fast / CASUAL / gemini-3.5-flash / thinkingLevel=off / thoughtTokens=0
+//      ⇒ 给快通道 128 微思考预算，吐第一颗字前具备事实与代词自检，ttft 仍守 1–2s 级。
+//    · FAST_CHAT_THINKING_BUDGET 可覆盖（设 0 ⇒ 一键回到裸奔档）；遇 400 自动剥离 thinkingConfig 的
+//      FAMILIAR_CHAT_GEN_CONFIG_PLAIN 重试护栏 100% 保留 ⇒ 未来模型不接受该字段也零 API 报错风险。
+const E177_FAST_THINKING_BUDGET = (() => { const n = Number(process.env.FAST_CHAT_THINKING_BUDGET); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 128; })();
+const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: E177_FAST_THINKING_BUDGET } };
 // 🆕 E170.2（主公军令 2026-12-15）：深思通道「首字超时熔断」。
 //    · 产线实证（Railway 441a6936）：权益答疑轮被裁进 Hydrogen low ⇒ 单次调用 totalMs=47674（感知段 ≤455ms、零重试零降级）⇒ 用户干等近 30 秒。
 //    · DEEP_LANE_TTFT_TIMEOUT_MS（缺省 6000）：自「发出请求」起算（旧 ttftMs 计时起点在响应头之后 ⇒ 四轮实测恒为 0/1，无法反映真实首字），

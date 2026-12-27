@@ -6,7 +6,7 @@
  *  ① 分流裁决边界（纯核 e1701ChatRouting）：日常短寒暄 ⇒ 快通道 gemini-3.5-flash（思考关闭）；
  *     情绪脆弱 / 权益·双塔罗答疑 / 星盘·合盘·运势·决策 / 长句（zh>28 字 · en>18 词）⇒ 深思通道（Hydrogen low）；
  *     核缺席 / CHAT_DUAL_LANE=0 / 异常 ⇒ 深思（宁慢勿降智）。
- *  ② 通道行为（本地回环 mock，零外网零大模型）：快通道请求打到 gemini-3.5-flash 且 thinkingBudget:0；缺省仍 Hydrogen low；
+ *  ② 通道行为（本地回环 mock，零外网零大模型）：快通道请求打到 gemini-3.5-flash 且微思考预算 128（E177 后继化）；缺省仍 Hydrogen low；
  *     观测回传 ttftMs / thoughtTokens / outputTokens / inputTokens（仅计数，零正文）。
  *  ③ 真接线（E165.1 血训「纯核绿 ≠ 已接线」）：routes 真解构 FAMILIAR_CHAT_GEN_CONFIG_FAST、真消费分流裁决、全模型调用点随分流模型；完成日志字段齐备且不含聊天正文。
  *  ④ 深层共情去打卡化：脆弱轮关闭「具体时间点打卡任务」；禁「剩下的交给时间」句号式收尾；结构＝接住 → 点破 → 留白/轻问句；六语零中文串台。
@@ -124,7 +124,7 @@ const sse = (res, frames) => {
 };
 const part = (o) => ({ candidates: [{ content: { parts: [o] }, index: 0 }] });
 
-test('E170.1-②a 快通道：请求打到 gemini-3.5-flash ＋ thinkingBudget:0；观测回传 ttftMs / token 计数（零正文）', async () => {
+test('E170.1-②a 快通道：请求打到 gemini-3.5-flash ＋ 微思考预算 128（E177 后继化）；观测回传 ttftMs / token 计数（零正文）', async () => {
   await withMock((req, res) => {
     sse(res, [
       part({ text: '主人，' }),
@@ -139,7 +139,7 @@ test('E170.1-②a 快通道：请求打到 gemini-3.5-flash ＋ thinkingBudget:0
     });
     assert.equal(out, '主人，早上好。');
     assert.ok(seen[0].url.startsWith('/v1beta/models/gemini-3.5-flash:streamGenerateContent'), seen[0].url);
-    assert.deepEqual(seen[0].body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.deepEqual(seen[0].body.generationConfig.thinkingConfig, { thinkingBudget: 128 }); // 🔴 后继化 E177：快通道微思考 128（可由 FAST_CHAT_THINKING_BUDGET 覆盖）
     assert.equal(seen[0].body.generationConfig.maxOutputTokens, 800);
     assert.equal(stats.length, 1, '观测恰好回传一次');
     assert.equal(stats[0].ttftMs !== null && stats[0].ttftMs >= 0, true, 'ttftMs 为服务端首字毫秒数');
@@ -177,7 +177,7 @@ test('E170.1-②c 非流式兜底与 DeepSeek 降级同样回传观测；onStats
     const stats = [];
     const out = await L.fetchFamiliarChatGeminiOnce({ systemText: 'S', messages: [{ role: 'user', content: 'hi' }], onDelta: () => {}, genConfig: L.FAMILIAR_CHAT_GEN_CONFIG_FAST, onStats: (s) => stats.push(s) });
     assert.equal(out, '好。');
-    assert.deepEqual(seen[0].body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.deepEqual(seen[0].body.generationConfig.thinkingConfig, { thinkingBudget: 128 }); // 🔴 后继化 E177：快通道微思考 128（可由 FAST_CHAT_THINKING_BUDGET 覆盖）
     assert.equal(stats.length, 1);
     assert.equal(stats[0].ttftMs !== null, true, '非流式以整包耗时记 ttftMs');
     assert.equal(stats[0].outputTokens, 3);
@@ -204,7 +204,7 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
     // 🔁 后继化 E170.6：裁决段新增 forceFastLane: _e162Route.model === 'lite'（轻量档强制快通道）⇒ 沙盒注入 _e162Route
     const names = ['_e1701RoutingCore', '_e164LastUserText', 'lang', '_e169It', '_e123Mood', '_e164IntentPre', '_e165Bless', 'process', '_e162Mdl', 'FAMILIAR_CHAT_GEN_CONFIG_FAST', 'console', '_e162Route'];
     const vals = [async () => (o && o.noCore ? null : ROUTE), text, lang, (o && o.intents) || {}, (o && o.mood) || null, null, false,
-      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 0 }, { log: (...a) => logs.push(a.join(' ')) }, { model: (o && o.lite) ? 'lite' : 'pro' }];
+      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 128 }, { log: (...a) => logs.push(a.join(' ')) }, { model: (o && o.lite) ? 'lite' : 'pro' }];
     const fn = new Function(...names, `return (async () => { ${src}\n return { lane: _e1701Lane, mdl: _e1701Mdl, gen: _e1701Gen }; })();`);
     const r = await fn(...vals);
     return { ...r, logs };
@@ -212,7 +212,7 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   const fast = await run('今天天气怎么样', 'zh');
   assert.equal(fast.lane.lane, 'fast');
   assert.equal(fast.mdl, 'gemini-3.5-flash');
-  assert.deepEqual(fast.gen, { thinkingBudget: 0 });
+  assert.deepEqual(fast.gen, { thinkingBudget: 128 }); // 🔴 后继化 E177：快通道微思考 128 桩值
   assert.ok(fast.logs[0].startsWith('[E170.1] lane=fast reason=CASUAL model=gemini-3.5-flash lang=zh'), fast.logs[0]);
   const deep = await run('今天好委屈', 'zh', { intents: { deepEmotion: true } });
   assert.equal(deep.lane.lane, 'deep');

@@ -6,6 +6,10 @@
 // ════════════════════════════════════════════════════════════════════
 // 🩺 E171（主公军令 2026-12-15）：提示词瘦身纯核（按意图门控 ＋ 感知锁四合一；零网络零模型）
 import { e171DetectBlocks, e171BuildSpaceLock, e171BuildSeasonPlaceLock, e171BuildWeatherLine, e171BuildVoiceCard } from './e171PromptSlim.mjs';
+// 🐂 E177（主公军令 2026-12-27）：零脑补事实防火墙 ＋ 活体记忆隔离边界纯核。
+//    此 import 置于 @companion-body 标记之外 ⇒ 拼合源码视图（test/tools/companion_src.mjs）零漂移；
+//    防火墙在 routes 内 E171 瘦身装配之后焊入 ⇒ 永不被 e171PromptSlim 意图门控裁剪。
+import { e177FirewallBlock, e177WrapMemory } from './e177Firewall.mjs';
 export function createFamiliarRoutes(ctx) {
   const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
@@ -798,11 +802,14 @@ async function familiarChatHandler(req, res) {
     try {
       const _w = _e164.wp;
       // 🩺 E171：E164.1「睿智内核」长头（≈500 Token）已并入常驻总纲；角色四维声纹卡经 voiceCard 注入 personaVoice ⇒ 此处只保留活体记忆块
-      return _w.buildMemoryBlock(lang, {
+      // 🐂 E177 阶段三：活体记忆注入隔离边界——仅给记忆段加清晰头标，零改 web/src 表结构、零增 Supabase 查询。
+      //    头标明示「过往历史记忆背景 ≠ 本轮在场人物/正在发生之事」，带时间标签的旧事按过去理解，杜绝无主语串戏。
+      const _e177MemRaw = _w.buildMemoryBlock(lang, {
         geo: _e1641GeoNow, eff: _e1641Eff, profile: _e1641Profile, now: Date.now(),
         ipRaw: _e164Sense ? _e164Sense.ipRaw : '',
         toneBand: _e164.lp.e1641ToneBand(_e1641Profile && _e1641Profile.tone),
       });
+      return e177WrapMemory(_e177MemRaw, lang);
     } catch (e1641) {
       console.warn('[E164.1] head block failed:', e1641 && e1641.message);
       return '';
@@ -821,7 +828,7 @@ async function familiarChatHandler(req, res) {
       const _e1715Daypart = _e1715 ? _e1715.e1715DaypartOfLocalISO(_e142Time && _e142Time.localISO, undefined) : 'day';
       const _e1715Home = _e1641GeoNow && typeof _e1641GeoNow.home_city === 'string' ? _e1641GeoNow.home_city : '';
       const _e1715OpenerBlock = _e1715 ? _e1715.e1715BuildOpenerBlock(lang, { daypart: _e1715Daypart, mood: _e123Mood, freshEvents: _e1715Fresh, ritualName: _e165Ritual.name, homeCity: _e1715Home }) : '';
-      const _e1715OpenerHead = (_e164 && _e1715 && _e1641Profile) ? (function () {
+      const _e1715OpenerHead = e177WrapMemory((_e164 && _e1715 && _e1641Profile) ? (function () {
         try {
           const _w = _e164.wp;
           return _w.buildMemoryBlock(lang, {
@@ -830,7 +837,7 @@ async function familiarChatHandler(req, res) {
             toneBand: _e164.lp.e1641ToneBand(_e1641Profile && _e1641Profile.tone),
           });
         } catch (e1715) { return _e1641Head; }
-      })() : _e1641Head;
+      })() : _e1641Head, lang);
       let _e1715Base = systemText; // 精简总纲：祝福轮不需要运势/牌面/报告/处方/节律等对话块（构建失败 ⇒ 回退完整总纲，零破坏）
       if (_e1715) {
         try {
@@ -854,6 +861,12 @@ async function familiarChatHandler(req, res) {
       if (_e165Extra) _e165System = `${systemTextOut}\n\n${_e165Extra}`;
     }
   } catch (e165s) { _e165System = systemTextOut; }
+  // 🐂 E177 阶段二：焊死「零脑补事实防火墙」——置于 E171 瘦身装配之后、E170.1 分流裁决之前，
+  //    _e165System 是 fast / deep / DeepSeek 兜底 / 仪式祝福 / 违规重试 / 续写共用的唯一 systemText
+  //    ⇒ 六语 × 快慢双通道 × 首轮与多轮 100% 常驻，且不经 e171PromptSlim 意图门控，永不裁剪。
+  try {
+    _e165System = `${_e165System}\n\n${e177FirewallBlock(lang)}`;
+  } catch (e177fw) { console.warn('[E177] firewall block failed:', e177fw && e177fw.message); }
   // 🩹 E165.1：跨天差旅自然核对行（active_stay 跨自然日且 IP 与 stay 城不一致 ⇒ 角色口吻极轻巧带一句核对；先报 stay 城实时气温）
   try {
     if (_e165 && _e165.hot && _e164Sense && _e164Sense.stayCheck && _e164Sense.city) {

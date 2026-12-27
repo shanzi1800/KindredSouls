@@ -188,7 +188,9 @@ test('E176-⑥ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
   assert.ok(fast.trimEnd().endsWith(SELF) || fast.includes(' ' + SELF + '&&') || fast.includes(' ' + SELF),
     '须并入 test:fast 末段（不新开链段）');
-  assert.ok(astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + '&&'), '须续接在 E175 审计之后同一末段');
+  // 🔴 后继化 E177（入编 2026-12-27）：E177 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
+  assert.ok(astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + '&&')
+    || astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + ' test/audit-e177-chat-anti-assumption-thinking.test.mjs&&'), '须续接在 E175 审计之后同一末段');
 
   // E176 第 3 项核查结论：sense 已在 :217 先行并行发起，:226/:227 只是串行消费 ⇒ 耗时本就重叠；
   // 改 Promise.all 无收益且会触碰 audit-e164 的 `await resolveFamiliarChatTruth(` 锚点顺序 / 改变预算计时语义 ⇒ 如实保留原顺序。
@@ -197,6 +199,15 @@ test('E176-⑥ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
     '感知解析须先于星历真值并行发起（E167 既有并行化）');
   assert.ok(ROUTES.indexOf('await resolveFamiliarChatTruth(') < ROUTES.indexOf('await Promise.race([_e164SenseP'),
     '真值与感知为串行消费，但两个 Promise 已并行在途');
-  assert.equal(execFileSync('git', ['diff', '--name-only', '--', 'companion/routes.mjs'], { cwd: ROOT, encoding: 'utf8' }).trim(), '',
-    '本役不强改 routes.mjs：已天然并行，避免破坏审计锚点顺序与预算计时语义');
+  // 🔴 后继化 E177（入编 2026-12-27）：E177 军令授权 companion/routes.mjs 微创（焊防火墙 ＋ 记忆隔离边界），
+  //    但 E176 第 3 项「已天然并行、不强改」的实质结论不弱化：感知仍先于真值并行发起、串行消费顺序零改、零 Promise.all 改写。
+  const routesDiff = execFileSync('git', ['diff', '--name-only', '--', 'companion/routes.mjs'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (routesDiff) {
+    assert.ok(ROUTES.includes('e177FirewallBlock(lang)') && ROUTES.includes('e177WrapMemory('),
+      'routes.mjs 改动须严格限定为 E177 防火墙/记忆隔离微创');
+    assert.equal(count(ROUTES, 'e177FirewallBlock(lang)'), 1, '防火墙仅一处收口焊入');
+    assert.equal(count(ROUTES, 'e177WrapMemory('), 2, '两处记忆注入点各包装一次');
+    assert.ok(!/Promise\.all\(\[/.test(ROUTES.slice(ROUTES.indexOf('const _e164SenseP ='), ROUTES.indexOf('// ④ SSE 建流'))),
+      'E176 并行条件结论不得被 Promise.all 改写');
+  }
 });
