@@ -479,7 +479,7 @@ import { buildCompatPrompt, buildCompatTimeContext, computeCompatScores } from '
 import { SYNASTRY_I18N } from './api/ai-advisor.js';  // 🛡️ Gate 40: 合盘报告六语真值表（Payload 装配注入；独立成行，不污染 E39 封仓引渡契约行）
 import { renderSynastryBlock } from './api/ai-advisor.js';  // 🔴 E88-②: 年报五章 prompt 复用同一双盘真值块渲染器（独立成行，不污染既有引渡契约行）
 import { buildReportPayload, createReportPipeline, REPORT_PAYLOAD_SCHEMA } from './lib/reportPipeline.mjs';  // 🛡️ Gate 40: 合盘报告生成管线（状态机 + 标准化 Payload 契约，纯逻辑核）
-import { deriveCompatReportId, deserializePersistedPayload, planPersistRow } from './lib/reportPipeline.mjs';  // 🛡️ Gate 41: 实名持久化三件套（Report ID 派生 + 行构造 + 反序列化守卫；独立成行，不污染既有引渡契约行）
+import { deriveCompatReportId, deserializePersistedPayload, planPersistRow, compatMonthlySalt } from './lib/reportPipeline.mjs';  // 🛡️ Gate 41: 实名持久化三件套（Report ID 派生 + 行构造 + 反序列化守卫；独立成行，不污染既有引渡契约行）
 import { buildStageFrame, buildReadyFrame, buildErrorFrame, sseData, SSE_DONE, SSE_HEARTBEAT, SSE_CONTENT_TYPE } from './lib/stageFrames.mjs';  // 🛡️ Gate 43: SSE 推演进度帧纯逻辑核（六语真值取词自字典；独立成行，不污染既有引渡契约行）
 import {
   PAYMENT_MODE_SANDBOX, SANDBOX_DISABLED_STATUS,
@@ -16540,7 +16540,8 @@ app.post('/api/wealth-oracle', async (req, res) => {
           const _rtMeta = await _attachWealthInsights(buildWealthMetaFull(birthDate, lang), birthDate, lang, _rtMatrix && _rtMatrix.meta ? _rtMatrix.meta : null);
           return res.json({ ..._rtMeta.result, cached: true, report: _rt.insight, highLatitudeNotice: buildHighLatitudeMeta(_rtMatrix, lang) });
         }
-        if (!isSandboxPaymentMode(process.env)) {
+        if (_lock.locked && !_rl.limited && reportType === 'monthly') console.log(`[E185] monthly periodLock without current-month cache => regenerate user=${String(_guardUserId).slice(0, 8)}`);
+        if (!isSandboxPaymentMode(process.env) && !(_lock.locked && !_rl.limited && reportType === 'monthly')) { // ✦ E185：月报「周期锁已置位但当月无缓存行」⇒ 不锁死，回落生成本月新稿
           if (_lock.locked) {
             const _code = reportType === 'monthly' ? 'MONTHLY_WEALTH_REPORT_QUOTA_EXHAUSTED' : 'YEARLY_WEALTH_REPORT_QUOTA_EXHAUSTED';
             console.log(`[E24⑥②] period LOCKED code=${_code} next=${_lock.nextAvailable} user=${String(_guardUserId).slice(0, 8)}`);
@@ -16914,6 +16915,7 @@ app.post('/api/wealth-oracle', async (req, res) => {
         // ═══ 写入缓存(非流式端点)═══
         if (SB_URL && SB_KEY && _finalText && _finalText.length > 100 && !skipCache) {
           try {
+            if (reportType === 'monthly') await safeFetch(`${SB_URL}/rest/v1/ai_insights_cache?cache_key=eq.${encodeURIComponent(cacheKey)}`, { method: 'DELETE', headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` } }); // ✦ E185：月报先删旧行再写，确保 created_at 刷新为当月（与流式 V98k 同源）
             const _wRes = await safeFetch(`${SB_URL}/rest/v1/ai_insights_cache`, {
               method: 'POST',
               headers: {
@@ -17035,7 +17037,7 @@ app.use('/api/ai-advisor', async (req, res) => {
           ? 'e95_bazi_lock'
           : (reportType === 'yearly'
             ? `e141_forward_${buildCompatTimeContext('yearly', new Date(), _cEnt.userBirthDate || null, lang).windowStart.slice(0, 7)}` // ✦ E162-刀五：盐前缀沿 E141 不变（旧含「太阳返照盘」年报缓存由键后缀 |e162seal 作废，不重复换盐）
-            : null),
+            : compatMonthlySalt()), // ✦ E185：缘分月报掺 UTC 自然月盐——同月复读同键、跨月自动换键（once / yearly 盐逐字不变）
         bazi: req.body.bazi || null,
         zodiac: req.body.zodiac || null,
         iching: req.body.iching || null,
@@ -18350,7 +18352,8 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
         } catch (e) { try { clearInterval(_hb); } catch (_) {} try { res.end(); } catch (_) {} }
         return;
       }
-      if (!isSandboxPaymentMode(process.env)) {
+      if (_lockG.locked && !_rlG.limited && reportType === 'monthly') console.log(`[E185] (stream) monthly periodLock without current-month cache => regenerate user=${String(_streamGuardUserId).slice(0, 8)}`);
+      if (!isSandboxPaymentMode(process.env) && !(_lockG.locked && !_rlG.limited && reportType === 'monthly')) { // ✦ E185：与非流式同源
         if (_lockG.locked) {
           const _codeG = reportType === 'monthly' ? 'MONTHLY_WEALTH_REPORT_QUOTA_EXHAUSTED' : 'YEARLY_WEALTH_REPORT_QUOTA_EXHAUSTED';
           console.log(`[E24⑥②] (stream) period LOCKED code=${_codeG} next=${_lockG.nextAvailable} user=${String(_streamGuardUserId).slice(0, 8)}`);

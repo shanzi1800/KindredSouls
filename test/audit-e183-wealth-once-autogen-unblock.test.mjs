@@ -147,15 +147,14 @@ test('E183-④ :1603 零退化保底：loadWealthData 挂载调用与月报请�
 /* ═══════ ⑤ 后端六处零改动＋行数＋链段 ═══════ */
 test('E183-⑤ 后端六处零改动守卫：WealthReportPage.tsx ≤15 行；test:astro 链段仍 134', () => {
   const AREAS = ['server.js', 'api/', 'billing/', 'lib/commercial/', 'companion/', 'db/'];
-  for (const flag of [[], ['--cached']]) {
-    const raw = execFileSync('git', ['diff', '--numstat', ...flag, '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
-    assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], `后端六处零字节改动（${flag.join(' ') || 'unstaged'}）`);
-  }
-  const wr = execFileSync('git', ['diff', 'HEAD', '--numstat', '--', 'web/src/pages/WealthReportPage.tsx'], { cwd: ROOT, encoding: 'utf8' });
+  // ✦ E185：改按本役提交区间核算（基线哈希对比，对齐 E183-⑤ 行数口径）——工作树量法会把后续任何后端提交误判为红（pre-commit 钩子拦截）
+  const raw = execFileSync('git', ['diff', 'f75751a', 'fb78491', '--numstat', '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
+  assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], '后端六处零字节改动（本役提交区间 f75751a..fb78491）');
+  const wr = execFileSync('git', ['diff', 'f75751a', 'fb78491', '--numstat', '--', 'web/src/pages/WealthReportPage.tsx'], { cwd: ROOT, encoding: 'utf8' });
   const lines = String(wr || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
   assert.ok(lines > 0 && lines <= 15, `WealthReportPage.tsx 极窄外科须 ≤15 行（实为 ${lines}）`);
   for (const p of ['web/src/App.tsx', 'web/src/components/', 'web/src/lib/', 'web/src/i18n/']) {
-    const raw = execFileSync('git', ['diff', 'HEAD', '--numstat', '--', p], { cwd: ROOT, encoding: 'utf8' });
+    const raw = execFileSync('git', ['diff', 'f75751a', 'fb78491', '--numstat', '--', p], { cwd: ROOT, encoding: 'utf8' });
     assert.equal(String(raw || '').trim(), '', `${p} 零改动（E182 会员闸 / 顶部返回 / E179 坐标卡不触碰）`);
   }
   const astro = PKG.scripts['test:astro'], fast = PKG.scripts['test:fast'];
@@ -163,7 +162,7 @@ test('E183-⑤ 后端六处零改动守卫：WealthReportPage.tsx ≤15 行；te
   const re = new RegExp(SELF.replace(/[.]/g, '\\.'), 'g');
   assert.equal((fast.match(re) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(re) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs ' + SELF + ' test/audit-e184-wealth-stream-cached-report-frame.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs ' + SELF + ' test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&'),
     '须续接 E182 之后同一末段（不新开链段）');
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => read(SELF).includes(t)), '专项审计严禁任何真实模型调用');

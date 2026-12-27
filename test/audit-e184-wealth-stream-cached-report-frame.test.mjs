@@ -137,10 +137,9 @@ test('E184-④ E183 零退化保底：E131-B 依赖数组与防重扣守卫完�
 /* ═══════ ⑤ 后端六处零改动＋行数＋链段 ═══════ */
 test('E184-⑤ 后端六处零改动守卫：WealthReportPage.tsx ≤15 行；链段仍 134；并入 test:fast / test:astro 末段', () => {
   const AREAS = ['server.js', 'api/', 'billing/', 'lib/commercial/', 'companion/', 'db/'];
-  for (const flag of [[], ['--cached']]) {
-    const raw = execFileSync('git', ['diff', '--numstat', ...flag, '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
-    assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], `后端六处零字节改动（${flag.join(' ') || 'unstaged'}）`);
-  }
+  // ✦ E185：改按本役提交区间核算（基线哈希对比，对齐 E183-⑤ 行数口径）——工作树量法会把后续任何后端提交误判为红（pre-commit 钩子拦截）
+  const raw = execFileSync('git', ['diff', 'fb78491', '4e2e042', '--numstat', '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
+  assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], '后端六处零字节改动（本役提交区间 fb78491..4e2e042）');
   const wr = execFileSync('git', ['diff', E184_BASE, '--numstat', '--', 'web/src/pages/WealthReportPage.tsx'], { cwd: ROOT, encoding: 'utf8' });
   const lines = String(wr || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
   assert.ok(lines > 0 && lines <= 15, `WealthReportPage.tsx 极窄外科须 ≤15 行（实为 ${lines}）`);
@@ -153,7 +152,7 @@ test('E184-⑤ 后端六处零改动守卫：WealthReportPage.tsx ≤15 行；�
   const re = new RegExp(SELF.replace(/[.]/g, '\\.'), 'g');
   assert.equal((fast.match(re) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(re) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e183-wealth-once-autogen-unblock.test.mjs ' + SELF + '&&'), '须续接 E183 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e183-wealth-once-autogen-unblock.test.mjs ' + SELF + ' test/audit-e185-monthly-cross-month-isolation.test.mjs&&'), '须续接 E183 之后同一末段（不新开链段）');
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => read(SELF).includes(t)), '专项审计严禁任何真实模型调用');
 });

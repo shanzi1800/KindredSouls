@@ -259,7 +259,7 @@ test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commerc
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
-  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&'),
     '须续接在 E177 审计之后同一末段（不新开链段；E179 / ✦ E180 后继化）');
   assert.ok(fast.includes(SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '须并入 test:fast 末段（E179 后继化）');
   // 本审计 100% 纯静态/单测：零真实模型调用、零前端 build

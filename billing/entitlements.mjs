@@ -600,8 +600,11 @@ async function readThroughWealthReport(SB_URL, SB_KEY, p) {
   if (!SB_URL || !SB_KEY || !p || !p.birthDate) return null;
   // ⚠️ PostgREST 的 like 通配符是 `*`（映射为 SQL `%`）：版本号段用 `*` 通配，其余段逐字锚定。
   const pat = `wealth:*:${p.birthDate}:${p.time}:${p.lat}:${p.lon}:${p.tz}:${p.lang}:${p.reportType}`;
+  // ✦ E185：月报回捞只认 UTC 当月缓存行（created_at ≥ 本月 1 日）——周期锁命中而当月无缓存行 ⇒ 返回 null，绝不再吐上月旧稿
+  const since = p.reportType === 'monthly' ? wealthPeriodCacheSince('monthly', null, p.now || new Date()) : null;
   try {
     const url = `${SB_URL}/rest/v1/ai_insights_cache?cache_key=like.${encodeURIComponent(pat)}`
+      + (since ? `&created_at=gte.${encodeURIComponent(since)}` : '')
       + '&select=insight,cache_key,created_at&order=created_at.desc&limit=5';
     const r = await safeFetch(url, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
     if (!r.ok) return null;

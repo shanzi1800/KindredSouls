@@ -152,15 +152,14 @@ test('E182-④ 顶部六语「返回」回输入页 × 页尾「重新测算」�
 /* ═══════ ⑤ 后端六处零改动守卫 ═══════ */
 test('E182-⑤ 后端六处零改动守卫：server.js / api/ / billing/ / lib/commercial/ / companion/ / db/ 全 0 字节；链段仍 134', () => {
   const AREAS = ['server.js', 'api/', 'billing/', 'lib/commercial/', 'companion/', 'db/'];
-  for (const flag of [[], ['--cached']]) {
-    const raw = execFileSync('git', ['diff', '--numstat', ...flag, '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
-    assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], `后端六处零字节改动（${flag.join(' ') || 'unstaged'}）`);
-  }
+  // ✦ E185：改按本役提交区间核算（基线哈希对比，对齐 E183-⑤ 行数口径）——工作树量法会把后续任何后端提交误判为红（pre-commit 钩子拦截）
+  const raw = execFileSync('git', ['diff', 'f4aa7b7', 'f75751a', '--numstat', '--', ...AREAS], { cwd: ROOT, encoding: 'utf8' });
+  assert.deepEqual(String(raw || '').trim().split('\n').filter(Boolean), [], '后端六处零字节改动（本役提交区间 f4aa7b7..f75751a）');
   const astro = PKG.scripts['test:astro'], fast = PKG.scripts['test:fast'];
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   assert.equal((fast.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e181-bundle3-priority-and-cap3.test.mjs ' + SELF + ' test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e181-bundle3-priority-and-cap3.test.mjs ' + SELF + ' test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs&&'),
     '须续接 E181 之后同一末段（不新开链段）');
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
