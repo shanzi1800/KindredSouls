@@ -1531,10 +1531,11 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
     if (isGreenChannelRef.current) return;            // 绿道走原路径，行为零变
     if (onceAutoGenRef.current) return;               // 一次性闩：每挂载至多自动一发
     if (wealthReportText && wealthReportText.length > 100) return; // once 正文已在场（终稿/回放）
-    if (reportLoading || loadingRef.current) return;  // 生成中/物理锁占用中
+    if (e161WealthFailed) return; // ✦ E183：失败态停在重试键，不随依赖重跑而无限循环
+    if (reportLoading || loadingRef.current) return;  // 生成中/物理锁占用中（✦ E183：挂载月报占锁只延后、不再永久失火）
     onceAutoGenRef.current = true;
     generateWealthReport('once');
-  }, [isUnlocked, authChecking]);
+  }, [isUnlocked, authChecking, loading, reportLoading]); // ✦ E183：月报收尾释放 loadingRef ⇒ 本闩立即重跑接力 once
 
   const checkAuthAndLoad = async (birth: string, lang: string, forceRecheck = false, pendingPlan?: string) => {
     try { loadWealthBasicPreview(birth, lang); } catch (_) { /* 快通道失败不断链 */ }
@@ -2156,7 +2157,7 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
           return Object.assign({}, base, plan === 'kindred_vip_annual' ? { kindred_vip_annual: true } : { kindred_pass_monthly: true });
         });
         setTimeout(() => { checkPaidStatus(); }, 800);
-        if (reportData && !reportData.insight) loadWealthData(birthDate, lang, token ?? undefined);
+        if (reportData && !reportData.insight) loadWealthData(birthDate, lang, token ?? undefined); // ✦ E183：先天深报交由 E131-B 闩接力（月报收尾即出稿；onceAutoGenRef 单闩防双发，不在此并发直发）
       } else if (plan === 'all_pass_monthly') {
         // ⚖️ E130（主公军令 2026-11-09）：全通月订付讫——乐观合并权益快照＋800ms
         //    权威回读（全通是权益卡非单报告，不自动生成；整页门
