@@ -181,9 +181,10 @@ const E179_ALLOWED_PATHS = new Set([
   'web/src/lib/happinessCardPayload.mjs', 'web/src/lib/happinessCard.mjs',
   'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
   'web/src/pages/WealthReportPage.tsx',
+  'web/src/App.tsx', 'web/src/lib/algos/index.ts', // ✦ E180 后继化：前端错误分流 + 三引擎矩阵
 ]);
 const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
-  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/'));
+  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/') && p !== 'server.js'); // ✦ E180 军令特批 server.js 极窄外科（独立 ≤35 行守卫）
 
 /* ── ⑥ 零越界文件守卫 + 链段接入 + 并行条件核查 ──────────────────────── */
 test('E176-⑥ 零越界文件守卫：server.js / billing/ / lib/commercial/ / web/src/ 零改动；链段仍 134；routes.mjs 并行条件如实固化', () => {
@@ -192,8 +193,9 @@ test('E176-⑥ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   assert.deepEqual(e179Outside(diff), [], `越界改动（E179 白名单外）：${e179Outside(diff).join(',')}`);
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
   assert.deepEqual(e179Outside(untracked), [], `越界新增文件（E179 白名单外）：${e179Outside(untracked).join(',')}`);
-  assert.equal(execFileSync('git', ['diff', '--numstat', '--', 'server.js'], { cwd: ROOT, encoding: 'utf8' }).trim(), '',
-    'server.js 必须 0 行改动（numstat 为空）');
+  const _e180Num = execFileSync('git', ['diff', '--numstat', '--', 'server.js'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const _e180Lines = _e180Num ? _e180Num.split('\n').reduce((a, l) => { const q = l.split('\t'); return a + Number(q[0]) + Number(q[1]); }, 0) : 0;
+  assert.ok(_e180Lines <= 35, `✦ E180 军令特批：server.js 极窄外科须 ≤35 行（实为 ${_e180Lines}）`);
 
   const fast = PKG.scripts['test:fast'], astro = PKG.scripts['test:astro'];
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
@@ -205,7 +207,7 @@ test('E176-⑥ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   assert.ok(astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + '&&')
     || astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + ' test/audit-e177-chat-anti-assumption-thinking.test.mjs&&')
     // 🔴 后继化 E178（入编 2026-12-27）：E178 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
-    || astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + ' test/audit-e177-chat-anti-assumption-thinking.test.mjs test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs&&'), '须续接在 E175 审计之后同一末段');
+    || astro.includes('test/audit-e175-soul-bond-v2.test.mjs ' + SELF + ' test/audit-e177-chat-anti-assumption-thinking.test.mjs test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs&&'), '须续接在 E175 审计之后同一末段');
 
   // E176 第 3 项核查结论：sense 已在 :217 先行并行发起，:226/:227 只是串行消费 ⇒ 耗时本就重叠；
   // 改 Promise.all 无收益且会触碰 audit-e164 的 `await resolveFamiliarChatTruth(` 锚点顺序 / 改变预算计时语义 ⇒ 如实保留原顺序。

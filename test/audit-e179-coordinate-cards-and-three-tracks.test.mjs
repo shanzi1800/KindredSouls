@@ -94,7 +94,7 @@ async function libs() {
 test('E179-① 三轨真值分化锁：同一对生日 love/business/friendship 三组 4 维向量两两不全等、100% 可复现、页面与分享卡逐项同源', async () => {
   const { ALGOS, PAYLOAD } = await libs();
   assert.ok(ALGOS_SRC.includes('E179_MATRIX') && ALGOS_SRC.includes('e179TruthPool'), '三套确定性权重矩阵＋真值池在场');
-  assert.ok(ALGOS_SRC.includes('deriveDimensions(baziResult, zodiacResult, ichingResult, normalizeCompatScene(scene))'), '主入口按场景戳套矩阵');
+  assert.ok(ALGOS_SRC.includes('deriveDimensions(baziResult, zodiacResult, ichingResult, _e180Track)'), '✦ E180 后继化：主入口按 E180 关系轨套矩阵');
   assert.equal(ALGOS.normalizeE179Track('romance'), 'love');
   assert.equal(ALGOS.normalizeE179Track('business'), 'business');
   assert.equal(ALGOS.normalizeE179Track('friendship'), 'friendship');
@@ -252,14 +252,20 @@ test('E179-④ 24 组零孤字与零溢出锁：中文金句无 ≤4 字孤行�
 test('E179-⑤ 后端五处零改动锁：server.js / api/ / companion/ / billing/ / lib/commercial/ 零改动；链段仍 134', () => {
   const diff = execSync('git diff --numstat -- server.js api/ companion/ billing/ lib/commercial/', { cwd: REPO, encoding: 'utf8' }).trim();
   const cached = execSync('git diff --cached --numstat -- server.js api/ companion/ billing/ lib/commercial/', { cwd: REPO, encoding: 'utf8' }).trim();
-  assert.equal(diff, '', '工作区后端五处零改动');
-  assert.equal(cached, '', '暂存区后端五处零改动');
+  // ✦ E180 后继化：军令特批 server.js 极窄外科（≤35 行，仅 _e156Overlay 配额预检段）；其余后端四处仍严格零改动
+  const e180Outside = (raw) => String(raw || '').trim().split('\n').filter(Boolean).filter((l) => !/server\.js$/.test(l));
+  const e180Lines = (raw) => String(raw || '').trim().split('\n').filter(Boolean)
+    .reduce((a, l) => { const q = l.split('\t'); return a + Number(q[0]) + Number(q[1]); }, 0);
+  assert.deepEqual(e180Outside(diff), [], '工作区 api/ companion/ billing/ lib/commercial/ 零改动');
+  assert.deepEqual(e180Outside(cached), [], '暂存区 api/ companion/ billing/ lib/commercial/ 零改动');
+  assert.ok(e180Lines(diff) + e180Lines(cached) <= 35, 'server.js 极窄外科增删须 ≤35 行');
+  assert.ok(read('server.js').includes('[E180] once quota deny scene='), 'E180 脱敏结构化日志在场');
   const astro = PKG.scripts['test:astro'];
   const fast = PKG.scripts['test:fast'];
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   assert.ok(fast.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '专项审计并入 test:fast 末段');
   assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '专项审计并入 test:astro 末段');
-  assert.ok(astro.includes('test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs&&'), '不新开链段（同一末段链位）');
+  assert.ok(astro.includes('test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs&&'), '✦ E180 后继化：不新开链段（同一末段链位）');
   // 既有契约保护
   assert.ok(read('web/src/App.css').includes('/* ═══ 🌌 E172'), 'audit-e1725 App.css 切片锚点未触碰');
 });

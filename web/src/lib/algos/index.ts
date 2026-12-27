@@ -124,6 +124,59 @@ export function deriveDimensions(
   };
 }
 
+/* ═════════════════════════════════════════════════════════════════════════
+   ✦ E180-刀三：三引擎与「综合匹配度」三轨真值分化
+   病根（E180-DIAG）：三引擎虽收 scene 但只换文案、score 恒定 ⇒ 八字/星座/易经
+   三项分数与顶环 overall 在情爱/商道/挚友下完全雷同；E179 已让四维分化，
+   出现「四维 80+、顶环锁死 72」的数值脱锚。
+   治法：复用 E179 已暴露的 10 个确定性真实分量（零伪随机、零 Math.random），
+   按关系轨对三引擎 score 施加差异化权重（易经严格保持先天本卦不变＝同卦不同用神），
+   并把 detail 中的 /100 分数标记同步为调制后分值，令后端 extractScore 首尾咬合。
+   ═════════════════════════════════════════════════════════════════════════ */
+export type E180Track = 'love' | 'business' | 'friendship';
+
+export function e180TrackOf(scene: unknown): E180Track {
+  const s = normalizeCompatScene(scene);
+  return s === 'business' ? 'business' : s === 'friendship' ? 'friendship' : 'love';
+}
+
+/** 每引擎 3 个分量、权重和恒 1；self＝该引擎原 score（保真值不脱锚），其余取真值池分量 */
+export const E180_ENGINE_MATRIX: Record<E180Track, { bazi: [string, number][]; zodiac: [string, number][]; iching: [string, number][] }> = {
+  love: {
+    bazi:   [['self', .40], ['hehun', .34], ['rishi', .26]],          // 合婚与日主（金火月日 · 情感引力）
+    zodiac: [['self', .38], ['phase', .34], ['element', .28]],        // 相位与元素吸引
+    iching: [['self', .42], ['category', .30], ['changing', .28]],    // 卦类 + 动爻
+  },
+  business: {
+    bazi:   [['self', .38], ['wuxing', .36], ['rishi', .26]],         // 五行生克互补与日主承载
+    zodiac: [['self', .36], ['mode', .34], ['base', .30]],            // 模式协同与基础结构
+    iching: [['self', .40], ['rangeMid', .32], ['category', .28]],    // 卦象趋势与定力
+  },
+  friendship: {
+    bazi:   [['self', .40], ['rishi', .34], ['wuxing', .26]],         // 日主同频与五行调和
+    zodiac: [['self', .38], ['element', .34], ['phase', .28]],        // 元素共振与相位松弛
+    iching: [['self', .42], ['changing', .30], ['rangeMid', .28]],    // 动爻和谐度
+  },
+};
+
+/** 三引擎 score 确定性调制（clamp 38–98 整数）；必须在改写 score 前调用以保 avg 真值 */
+export function e180ModulateEngines(track: E180Track, bazi: EngineResult, zodiac: EngineResult, iching: EngineResult) {
+  const pool: Record<string, number> = Object.assign(e179TruthPool(bazi, zodiac, iching), {
+    selfB: bazi.score, selfZ: zodiac.score, selfI: iching.score,
+  });
+  const of = (weights: [string, number][], selfKey: string) => {
+    const raw = weights.reduce((acc, [k, w]) => acc + (k === 'self' ? pool[selfKey] : (pool[k] != null ? pool[k] : pool.avg)) * w, 0);
+    return Math.max(38, Math.min(98, Math.round(raw)));
+  };
+  const M = E180_ENGINE_MATRIX[track];
+  return { bazi: of(M.bazi, 'selfB'), zodiac: of(M.zodiac, 'selfZ'), iching: of(M.iching, 'selfI') };
+}
+
+/** detail 文本里的 /100 分数标记同步为调制后分值（六语标签各异但 /100 通用） */
+export function e180SyncDetail(detail: string, score: number): string {
+  return String(detail == null ? '' : detail).replace(/\d{1,3}\s*\/100/g, `${score}/100`);
+}
+
 // ── AI 情感建议生成 ──
 
 function generateAIInsight(
@@ -328,15 +381,23 @@ export function calculateCompatibility(
   const zodiacResult = calcZodiac(p1, p2, algLang, scene);
   const ichingResult = calcIChing(p1, p2, algLang, scene);
 
-  // ── 加权总分（八字40% + 星座40% + 易经20%）──
-  const overall = Math.round(
-    baziResult.score * 0.40 +
-    zodiacResult.score * 0.40 +
-    ichingResult.score * 0.20
-  );
+  // ── 四维度评分（✦ E179-刀一：按当前关系轨套三套确定性真值权重矩阵；基于原始三引擎结果，E179 分值零波动）──
+  const _e180Track = e180TrackOf(scene);
+  const dims = deriveDimensions(baziResult, zodiacResult, ichingResult, _e180Track);
 
-  // ── 四维度评分（✦ E179-刀一：按当前关系轨套三套确定性真值权重矩阵）──
-  const dims = deriveDimensions(baziResult, zodiacResult, ichingResult, normalizeCompatScene(scene));
+  // ✦ E180-刀三：三引擎按关系轨确定性调制（同卦不同用神，本卦/meta 逐字不变）＋ detail 分数标记同步
+  const _e180Scores = e180ModulateEngines(_e180Track, baziResult, zodiacResult, ichingResult);
+  for (const [eng, sc] of [[baziResult, _e180Scores.bazi], [zodiacResult, _e180Scores.zodiac], [ichingResult, _e180Scores.iching]] as const) {
+    eng.score = sc;
+    eng.detail = e180SyncDetail(eng.detail, sc);
+  }
+
+  // ── 综合匹配度：调制后三引擎加权（八字40% + 星座40% + 易经20%）＋当轨四维均值确定性校准 ──
+  const _e180EngineOverall = Math.round(
+    baziResult.score * 0.40 + zodiacResult.score * 0.40 + ichingResult.score * 0.20
+  );
+  const _e180DimMean = (dims.love + dims.communication + dims.chemistry + dims.stability) / 4;
+  const overall = Math.max(38, Math.min(98, Math.round(_e180EngineOverall * 0.65 + _e180DimMean * 0.35)));
 
   // ── AI 情感建议 ──
   const aiInsight = generateAIInsight(overall, dims, baziResult, zodiacResult, ichingResult, algLang, scene);

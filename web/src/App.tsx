@@ -1060,6 +1060,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   const [tarotLine, setTarotLine] = useState<string | null>(null);
   const [tarotCard, setTarotCard] = useState<{id:number,name:string,emoji:string,isReversed:boolean,orientation:string} | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // ✦ E180：仅 5xx / 超时 / 网络波动等可重试瞬时故障才显示「已确认付费权益有效」＋重试键；403/400 权限配额拒绝直接展示后端可读提示
+  const [e180Transient, setE180Transient] = useState(true);
   const [loading, setLoading] = useState(false);
   const [showAuthWall, setShowAuthWall] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -1955,8 +1957,15 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
         await supabase.auth.signOut();
         sessionStorage.removeItem('ks_access_token');
       }
-      else setError(data.error || 'Unable to generate insight');
+      else {
+        // ✦ E180-刀二：403/400/带业务错误码 ⇒ 非瞬断（绝不误导「已确认付费权益有效」）；5xx/瞬断保留可重试文案
+        const _e180Hard = res.status === 400 || res.status === 403
+          || !!(data && /ENTITLEMENT|QUOTA|CAP|INVALID|MISSING|PAYMENT_REQUIRED/.test(String(data.code || '')));
+        setE180Transient(!_e180Hard);
+        setError(data.error || data.message || 'Unable to generate insight');
+      }
     } catch {
+      setE180Transient(true);
       setError('Network error — please check your connection');
     } finally {
       setLoading(false);
@@ -2380,12 +2389,12 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           （重试重置单飞锁）。已付费未成稿的正常流由上方 E159 效应零点击自动生成，不再出现阻塞的「生成 AI 洞察」前置按钮。 */}
       {sessionUnlocked && !insight && !loading && error && (
         <div data-testid="e161-autogen-failed" role="status" lang={lang} style={{ padding: '14px 16px', borderRadius: '14px', border: '1px solid rgba(212,175,55,.35)', background: 'rgba(13,13,26,.55)', textAlign: 'center' }}>
-          <p style={{ margin: 0, color: '#E9D8A6', fontSize: '13px', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{autoGenT(lang, 'auto_gen_error_hint')}</p>
+          {e180Transient && <p style={{ margin: 0, color: '#E9D8A6', fontSize: '13px', lineHeight: 1.55, overflowWrap: 'anywhere' }}>{autoGenT(lang, 'auto_gen_error_hint')}</p>}
           <p data-testid="e161-autogen-error-detail" style={{ margin: '6px 0 0', color: '#ff6b6b', fontSize: '12px', opacity: .85, overflowWrap: 'anywhere' }}>{error}</p>
         </div>
       )}
       {sessionUnlocked && !insight && !loading && error && (
-        <button
+        e180Transient && <button
           data-testid="e161-autogen-retry"
           onClick={() => { insightLockRef.current = false; e161InflightRef.current = ''; triggerInsight(); }}
           style={{

@@ -191,9 +191,10 @@ const E179_ALLOWED_PATHS = new Set([
   'web/src/lib/happinessCardPayload.mjs', 'web/src/lib/happinessCard.mjs',
   'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
   'web/src/pages/WealthReportPage.tsx',
+  'web/src/App.tsx', 'web/src/lib/algos/index.ts', // ✦ E180 后继化：前端错误分流 + 三引擎矩阵
 ]);
 const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
-  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/'));
+  .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/') && p !== 'server.js'); // ✦ E180 军令特批 server.js 极窄外科（独立 ≤35 行守卫）
 
 test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / web/src/ 零改动；链段仍 134', () => {
   const FORBIDDEN = ['server.js', 'billing/', 'lib/commercial/', 'web/src/'];
@@ -203,13 +204,15 @@ test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   }
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
   assert.deepEqual(e179Outside(untracked), [], `越界新增文件（E179 白名单外）：${e179Outside(untracked).join(',')}`);
-  assert.equal(execFileSync('git', ['diff', '--numstat', '--', 'server.js'], { cwd: ROOT, encoding: 'utf8' }).trim(), '', 'server.js 必须 0 行改动');
+  const _e180Num = execFileSync('git', ['diff', '--numstat', '--', 'server.js'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const _e180Lines = _e180Num ? _e180Num.split('\n').reduce((a, l) => { const q = l.split('\t'); return a + Number(q[0]) + Number(q[1]); }, 0) : 0;
+  assert.ok(_e180Lines <= 35, `✦ E180 军令特批：server.js 极窄外科须 ≤35 行（实为 ${_e180Lines}）`);
   const fast = PKG.scripts['test:fast'], astro = PKG.scripts['test:astro'];
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
   // 🔴 后继化 E178（入编 2026-12-27）：E178 专项审计续接同一末段 ⇒ 仅顺延链位，不改业务逻辑
-  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs&&')
+  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs&&')
     || astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
   // 本审计 100% 纯静态/单测：零真实模型调用
   const SELF_SRC = read(SELF);

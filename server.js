@@ -17457,11 +17457,15 @@ app.use('/api/ai-advisor', async (req, res) => {
         `Now write the report in ${_e156LangName}, following the SCENE OVERRIDE contract exactly.`,
       ].join('\n');
       // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
+      // ✦ E180：按 e162ReportAccess 同口径解析真实 SKU（bundle3 ⇒ once:bundle3 深报桶 3 份，覆盖情爱/商道/挚友）
+      const _e180Ent = await resolveReportEntitlement(req, 'compatibility', 'once');
+      const _e180Sku = (_e180Ent && _e180Ent.method && _e180Ent.method !== 'green_channel' && _e180Ent.method !== 'no_supabase_configured') ? _e180Ent.method : 'single_report';
       const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: _e156Scene, comboSig: _e148ResolveComboSig(req.body || {}) });
       if (!_e162OnceQ.ok) {
+        console.log(`[E180] once quota deny scene=${_e156Scene} sku=${_e180Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403}`);
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
-        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
-        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg('single_report', _e156Lang) });
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e180Sku });
+        return res.status(403).json({ success: false, error: e162CapMsg(_e180Sku, _e156Lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e180Sku, _e156Lang) });
       }
       let _e156Text = '';
       try {
@@ -17598,11 +17602,15 @@ app.use('/api/ai-advisor', async (req, res) => {
       const _e1615System = `${LEGAL_COMPLIANCE_GUARDRAILS}\n\n${buildRomanceOnceOverlay(_e1615Lang, { nameA: _e1615RN.nameA, nameB: _e1615RN.nameB, named: _e1615Typed })}`;
       let _e1615Text = '';
       // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
+      // ✦ E180：同口径真实 SKU（bundle3 三场景共用 once:bundle3，深报上限 3）
+      const _e180Ent = await resolveReportEntitlement(req, 'compatibility', 'once');
+      const _e180Sku = (_e180Ent && _e180Ent.method && _e180Ent.method !== 'green_channel' && _e180Ent.method !== 'no_supabase_configured') ? _e180Ent.method : 'single_report';
       const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: 'romance', comboSig: _e148ResolveComboSig(req.body || {}) });
       if (!_e162OnceQ.ok) {
+        console.log(`[E180] once quota deny scene=romance sku=${_e180Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403}`);
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
-        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: 'single_report' });
-        return res.status(403).json({ success: false, code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg('single_report', lang) });
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e180Sku });
+        return res.status(403).json({ success: false, error: e162CapMsg(_e180Sku, lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e180Sku, lang) });
       }
       try {
         _e1615Text = String(await callAI(_e1615System, _e1615User, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();

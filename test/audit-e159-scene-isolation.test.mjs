@@ -303,7 +303,10 @@ test('E159-9 情爱路径逐字节不变；商道/挚友解读确与情爱分流
     for (const scene of ['business', 'friendship']) {
       const r = ALGOS.calculateCompatibility('1990-08-05', '1992-03-14', lang, scene);
       assert.notEqual(JSON.stringify(r), JSON.stringify(base), `${lang}/${scene} 未与情爱分流`);
-      assert.equal(r.overall, base.overall, `${lang}/${scene} 分数不得随场景漂移（场景只换文案）`);
+      // ✦ E180 后继化：三引擎与综合匹配度按关系轨确定性分化（原「分数不得随场景漂移」契约由 E180 军令废止）
+      assert.notEqual(r.overall, base.overall, `${lang}/${scene} 综合匹配度须按关系轨分化`);
+      const _e180DimMean = (r.dimensions.love + r.dimensions.communication + r.dimensions.chemistry + r.dimensions.stability) / 4;
+      assert.ok(Math.abs(r.overall - _e180DimMean) <= 6, `${lang}/${scene} 顶环须与当轨四维均值自洽`);
     }
   }
   const zh = (scene) => ALGOS.calculateCompatibility('1990-08-05', '1992-03-14', 'zh', scene).engines.iching.detail;
