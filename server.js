@@ -17458,14 +17458,13 @@ app.use('/api/ai-advisor', async (req, res) => {
       ].join('\n');
       // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
       // ✦ E180：按 e162ReportAccess 同口径解析真实 SKU（bundle3 ⇒ once:bundle3 深报桶 3 份，覆盖情爱/商道/挚友）
-      const _e180Ent = await resolveReportEntitlement(req, 'compatibility', 'once');
-      const _e180Sku = (_e180Ent && _e180Ent.method && _e180Ent.method !== 'green_channel' && _e180Ent.method !== 'no_supabase_configured') ? _e180Ent.method : 'single_report';
       const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: _e156Scene, comboSig: _e148ResolveComboSig(req.body || {}) });
+      const _e181Sku = _e162OnceQ.sku || 'single_report';
       if (!_e162OnceQ.ok) {
-        console.log(`[E180] once quota deny scene=${_e156Scene} sku=${_e180Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403}`);
+        console.log(`[E180] once quota deny scene=${_e156Scene} sku=${_e181Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403} reason=${_e162OnceQ.reason || ''} used=${_e162OnceQ.used ?? '?'} cap=${_e162OnceQ.cap ?? '?'}`);
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
-        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e180Sku });
-        return res.status(403).json({ success: false, error: e162CapMsg(_e180Sku, _e156Lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e180Sku, _e156Lang) });
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e181Sku });
+        return res.status(403).json({ success: false, error: e162CapMsg(_e181Sku, _e156Lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e181Sku, _e156Lang) });
       }
       let _e156Text = '';
       try {
@@ -17510,7 +17509,7 @@ app.use('/api/ai-advisor', async (req, res) => {
             headers: { 'apikey': SB_KEY_E156, 'Authorization': `Bearer ${SB_KEY_E156}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
             body: JSON.stringify({ cache_key: cacheKey, insight: _e156Text, prompt_version: `v1.0.0-e156_${_e156Scene}-${lang}`, created_at: new Date().toISOString() }),
           });
-        } catch (e) { console.warn('[E156] cache write skipped:', e.message); }
+        } catch (e) { console.warn('[E181] ai_insights_cache write failed:', e.message); if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } } // ✦ E181 零误扣
       }
       _e161Flight.done(_e156Text); // 🤝 E161-刀三：成稿已落库 ⇒ 广播等待方逐字复用
       return res.json({ insight: _e156Text, cached: false });
@@ -17603,14 +17602,13 @@ app.use('/api/ai-advisor', async (req, res) => {
       let _e1615Text = '';
       // 🛡️ E162-刀三：生成前配额闸（缓存/单飞等待命中已在上方 return ⇒ 此处必为真实新生成）
       // ✦ E180：同口径真实 SKU（bundle3 三场景共用 once:bundle3，深报上限 3）
-      const _e180Ent = await resolveReportEntitlement(req, 'compatibility', 'once');
-      const _e180Sku = (_e180Ent && _e180Ent.method && _e180Ent.method !== 'green_channel' && _e180Ent.method !== 'no_supabase_configured') ? _e180Ent.method : 'single_report';
       const _e162OnceQ = await e162OnceQuotaGuard(req, { scene: 'romance', comboSig: _e148ResolveComboSig(req.body || {}) });
+      const _e181Sku = _e162OnceQ.sku || 'single_report';
       if (!_e162OnceQ.ok) {
-        console.log(`[E180] once quota deny scene=romance sku=${_e180Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403}`);
+        console.log(`[E180] once quota deny scene=romance sku=${_e181Sku} code=${_e162OnceQ.code || 'E162_QUOTA_SOFT_CAP'} http=${_e162OnceQ.hard ? 402 : 403} reason=${_e162OnceQ.reason || ''} used=${_e162OnceQ.used ?? '?'} cap=${_e162OnceQ.cap ?? '?'}`);
         _e161Flight.fail(new Error('E162 ' + (_e162OnceQ.code || 'QUOTA_SOFT_CAP')));
-        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e180Sku });
-        return res.status(403).json({ success: false, error: e162CapMsg(_e180Sku, lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e180Sku, lang) });
+        if (_e162OnceQ.hard) return res.status(402).json({ success: false, error: 'Payment required', code: 'ENTITLEMENT_REQUIRED', requiredSku: _e181Sku });
+        return res.status(403).json({ success: false, error: e162CapMsg(_e181Sku, lang), code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg(_e181Sku, lang) });
       }
       try {
         _e1615Text = String(await callAI(_e1615System, _e1615User, process.env, { maxTokens: 4000, reportType: 'once' }) || '').trim();
@@ -17654,7 +17652,7 @@ app.use('/api/ai-advisor', async (req, res) => {
             headers: { 'apikey': SB_KEY_E1615, 'Authorization': `Bearer ${SB_KEY_E1615}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
             body: JSON.stringify({ cache_key: cacheKey, insight: _e1615Text, prompt_version: `v2.0.0-e1615_romance-${_e1615Lang}`, created_at: new Date().toISOString() }),
           });
-        } catch (e) { console.warn('[E161.5] cache write skipped:', e.message); }
+        } catch (e) { console.warn('[E181] ai_insights_cache write failed:', e.message); if (_e162OnceQ.release) { try { await _e162OnceQ.release(); } catch { /* noop */ } } } // ✦ E181 零误扣
       }
       _e161Flight.done(_e1615Text); // 🤝 E161-刀三：成稿已落库 ⇒ 广播等待方逐字复用
       return res.json({ insight: _e1615Text, cached: false });

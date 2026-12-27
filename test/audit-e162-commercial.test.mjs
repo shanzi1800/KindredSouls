@@ -182,7 +182,7 @@ test('E162-3 刀三 · 配额原子扣减 × 零误扣 × 硬限额矩阵 × SQL
     { s: { deep_reports: 1, annual_reports: 0, tarot_draws: 1, chat_pro_turns: 10 }, b: { deep_reports: 3, annual_reports: 0, tarot_draws: 3, chat_pro_turns: 20 } },
   );
   assert.equal(Q.E162_QUOTA_MATRIX.kindred_pass_monthly.annual_reports, 0, '月卡严禁年报');
-  assert.equal(Q.E162_QUOTA_MATRIX.kindred_vip_annual.annual_reports_yearly, 6);
+  assert.equal(Q.E162_QUOTA_MATRIX.kindred_vip_annual.annual_reports_yearly, 1, '✦ E170.8/E181 后继化：财富年报收紧为 1 份/自然年');
   assert.equal(Q.E162_QUOTA_MATRIX.kindred_vip_annual.compat_annual_yearly, 5);
   const store = Q.createMemoryLedgerStore();
   const now = new Date('2026-12-05T10:00:00Z');

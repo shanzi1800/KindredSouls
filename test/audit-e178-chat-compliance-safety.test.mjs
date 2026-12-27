@@ -237,6 +237,7 @@ const E179_ALLOWED_PATHS = new Set([
   'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
   'web/src/pages/WealthReportPage.tsx',
   'web/src/App.tsx', 'web/src/lib/algos/index.ts', // ✦ E180 后继化：前端错误分流 + 三引擎矩阵
+  'lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs', // ✦ E181 后继化：判权优先级 / 重置键 / 真 SKU 透传
 ]);
 const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
   .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/') && p !== 'server.js'); // ✦ E180 军令特批 server.js 极窄外科（独立 ≤35 行守卫）
@@ -256,7 +257,7 @@ test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commerc
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
-  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs&&'),
     '须续接在 E177 审计之后同一末段（不新开链段；E179 / ✦ E180 后继化）');
   assert.ok(fast.includes(SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '须并入 test:fast 末段（E179 后继化）');
   // 本审计 100% 纯静态/单测：零真实模型调用、零前端 build

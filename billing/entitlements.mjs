@@ -902,7 +902,9 @@ async function e162OnceQuotaGuard(req, { scene, comboSig }) {
       return { ok: true, reason: 'SANDBOX_PATH' };
     }
     // 🛠️ E170.8：姻缘域一次性档位走独立终身键 once:compat（与财富 $4.99 的 once:wealth 互不抢占）
-    return await e162QuotaGuard({ userId, sku: acc.method, bucket: 'deep', now: new Date(), hitCache: false, domain: 'compat' });
+    // ✦ E181：真 SKU 与诊断字段直接回传，调用层无需再借老口径 resolveReportEntitlement 猜 SKU
+    const _e181Q = await e162QuotaGuard({ userId, sku: acc.method, bucket: 'deep', now: new Date(), hitCache: false, domain: 'compat' });
+    return Object.assign({ sku: acc.method, reason: _e181Q.reason || '', used: _e181Q.used ?? null, cap: _e181Q.cap ?? null }, _e181Q);
   } catch (e) {
     return { ok: true, reason: 'CHECK_ERROR_FAIL_OPEN' };
   }

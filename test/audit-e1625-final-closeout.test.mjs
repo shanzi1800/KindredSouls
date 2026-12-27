@@ -64,12 +64,13 @@ test('E162.5-1 刀一 · bundle 权益片段：三把「签名[#场景]」once �
   assert.deepEqual(m2.plans.resonance_bundle_pairs, ['P|Q']);
 });
 
-test('E162.5-2 刀一 · 判权：三场景 once 全放行 method=single_report；月报 / 年报 / 财富域一律 ENTITLEMENT_REQUIRED', () => {
+test('E162.5-2 刀一 · 判权（✦ E181 后继化）：三场景 once 全放行 method=resonance_bundle_3；月报 / 年报 / 财富域一律 ENTITLEMENT_REQUIRED', () => {
   const plans = K.e162MergeGrant({}, 'resonance_bundle_3', { comboSig: 'P|Q' }).plans;
   for (const scene of SCENES) {
     const r = K.e162ReportAccess({ module: 'compat', kind: 'once', comboSig: 'P|Q', scene, plans, now: '2026-12-03T00:00:00Z' });
     assert.equal(r.ok, true, `scene=${scene} once 须放行`);
-    assert.equal(r.method, 'single_report', `scene=${scene} 须走 single_report（三场景包＝三份 single_report）`);
+    // ✦ E181 后继化：判权优先级反转 ⇒ bundle3 名单先命中，落 once:bundle3(cap=3) 而非 once:compat(cap=1)
+    assert.equal(r.method, 'resonance_bundle_3', `scene=${scene} 须走 resonance_bundle_3（三场景包＝一份 cap=3 深报桶）`);
     for (const kind of ['monthly', 'yearly']) {
       const d = K.e162ReportAccess({ module: 'compat', kind, comboSig: 'P|Q', scene, plans, now: '2026-12-03T00:00:00Z' });
       assert.equal(d.ok, false, `scene=${scene} ${kind} 严禁被三场景包放行`);

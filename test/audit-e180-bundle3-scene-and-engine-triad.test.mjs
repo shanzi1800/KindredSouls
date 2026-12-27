@@ -58,17 +58,18 @@ const dimMean = (r) => (r.dimensions.love + r.dimensions.communication + r.dimen
 
 /* ═══════ ① P0 resonance_bundle_3 三场景通车锁 ═══════ */
 test('E180-① P0 三场景通车锁：专链真实 SKU 取代 single_report 硬编码，bundle3 三场景全通过且未付费仍拦死', () => {
-  // 后端外科：两处锚点均解析真实 method，拒绝分支用真实 SKU 且 403 回体补可读 error
-  assert.equal((SERVER.match(/const _e180Ent = await resolveReportEntitlement\(req, 'compatibility', 'once'\)/g) || []).length, 2,
-    '两处配额预检锚点均须解析真实付费权益');
-  assert.equal((SERVER.match(/const _e180Sku = /g) || []).length, 2, '两处均须解析真实 SKU');
-  assert.equal((SERVER.match(/requiredSku: _e180Sku/g) || []).length, 2, '402 回体 requiredSku 须为真实 SKU');
-  assert.equal((SERVER.match(/e162CapMsg\(_e180Sku/g) || []).length, 4, '403 回体 message/error 与文案均须按真实 SKU');
+  // ✦ E181 后继化：老口径 resolveReportEntitlement 退役 ⇒ 真 SKU 由 e162OnceQuotaGuard 直接透传
+  // 后端外科：两处锚点均消费真 SKU，拒绝分支与 403 回体补可读 error
+  assert.equal((SERVER.match(/const _e181Sku = _e162OnceQ\.sku \|\| 'single_report';/g) || []).length, 2,
+    '两处配额预检锚点均须消费透传真 SKU');
+  assert.ok(!SERVER.includes('const _e180Ent = await resolveReportEntitlement'), '老口径权益推断须移除');
+  assert.equal((SERVER.match(/requiredSku: _e181Sku/g) || []).length, 2, '402 回体 requiredSku 须为真实 SKU');
+  assert.equal((SERVER.match(/e162CapMsg\(_e181Sku/g) || []).length, 4, '403 回体 message/error 与文案均须按真实 SKU');
   assert.equal((SERVER.match(/\[E180\] once quota deny scene=/g) || []).length, 2, '两处脱敏结构化日志在场');
-  assert.ok(/\[E180\] once quota deny scene=\$\{_e156Scene\} sku=\$\{_e180Sku\} code=\$\{_e162OnceQ\.code \|\| 'E162_QUOTA_SOFT_CAP'\} http=/.test(SERVER),
+  assert.ok(/\[E180\] once quota deny scene=\$\{_e156Scene\} sku=\$\{_e181Sku\} code=\$\{_e162OnceQ\.code \|\| 'E162_QUOTA_SOFT_CAP'\} http=/.test(SERVER),
     '日志须含 scene / sku / code / httpStatus 且脱敏（零邮箱字段）');
   assert.ok(!/quota deny[^\n]*email|quota deny[^\n]*@/.test(SERVER), '日志严禁打印明文邮箱');
-  assert.equal((SERVER.match(/code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg\(_e180Sku/g) || []).length, 2,
+  assert.equal((SERVER.match(/code: 'E162_QUOTA_SOFT_CAP', softCap: 'quota_report_soft_cap', message: e162CapMsg\(_e181Sku/g) || []).length, 2,
     '403 回体须带 error 字段，杜绝前端兜底成 Unable to generate insight');
 
   // 纯函数实跑：bundle3 权益在三场景下 method 恒为 resonance_bundle_3
@@ -179,20 +180,20 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   const lines = rows(diff).concat(rows(cached)).reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
   assert.ok(lines > 0 && lines <= 35, `server.js 外科增删须 ≤35 行（实为 ${lines}）`);
   // 全部新增代码行须落在 _e156Overlay 场景报告配额预检段（两个锚点之间）
-  const from = SERVER.indexOf('const _e180Ent = await resolveReportEntitlement');
+  const from = SERVER.indexOf('const _e181Sku = _e162OnceQ.sku'); // ✦ E181 后继化
   const to = SERVER.lastIndexOf('[E180] once quota deny scene=');
   const routeStart = SERVER.indexOf("app.use('/api/ai-advisor'");
   const routeEnd = SERVER.indexOf('// ── Serve static frontend (dist/)');
   assert.ok(routeStart > 0 && routeEnd > routeStart && from > routeStart && to < routeEnd,
     'E180 改动须全部落在 /api/ai-advisor 场景报告专链内（不触碰其他路由）');
-  assert.equal((SERVER.match(/_e180(Sku|Ent|Code)/g) || []).length >= 8, true, 'E180 局部符号须集中，不扩散到其他路由');
+  assert.equal((SERVER.match(/_e181Sku/g) || []).length >= 8, true, '✦ E181 后继化：真 SKU 局部符号须集中，不扩散到其他路由');
   // 链段与入编
   const astro = PKG.scripts['test:astro'];
   const fast = PKG.scripts['test:fast'];
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   const SELF = 'test/audit-e180-bundle3-scene-and-engine-triad.test.mjs';
   assert.ok(fast.includes(SELF), '专项审计须并入 test:fast 末段');
-  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + '&&'), '须续接 E179 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
   // 既有契约保护
   assert.ok(read('web/src/App.css').includes('/* ═══ 🌌 E172'), 'audit-e1725 App.css 切片锚点未触碰');
   assert.ok(!read('web/src/App.tsx').includes("reportType: 'once'"), '严禁给 /api/ai-advisor 强行注入 reportType:once');

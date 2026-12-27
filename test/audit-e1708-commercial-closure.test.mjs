@@ -89,7 +89,7 @@ test('E1708-① 姻缘 once:compat 与财富 once:wealth 独立不互抢；付�
   assert.equal(e162CycleKeys('resonance_bundle_3', NOW, null).monthKey, 'once:bundle3');
   assert.equal(e162OnceKey('single_report'), 'once:compat', '缺省域＝姻缘');
   assert.deepEqual(e162OnceResetKeys('single_report', 'wealth'), ['once:wealth', 'once:single']);
-  assert.deepEqual(e162OnceResetKeys('resonance_bundle_3', 'compat'), ['once:bundle3']);
+  assert.deepEqual(e162OnceResetKeys('resonance_bundle_3', 'compat'), ['once:bundle3', 'once:compat']); // ✦ E181 后继化：复购清历史错位残留
   assert.equal(e162IsOnceSku('kindred_pass_monthly'), false);
 
   // 姻缘 $4.99 深报：第 1 份 ok，第 2 份 MONTH_CAP

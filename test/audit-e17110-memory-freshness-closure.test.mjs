@@ -268,7 +268,9 @@ test('E171.10-⑥ 红线守卫：E171_BUDGET 零回弹 · E171.9 昵称闭环继
     const g = spawnSync('git', ['diff', '--name-only', '8fde763'], { cwd: ROOT, encoding: 'utf8' });
     if (g.status === 0) changed = g.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
   } catch { changed = []; }
-  assert.ok(!changed.some((f) => /^(billing|lib\/commercial)\//.test(f)), `billing / lib/commercial 零触碰：${changed.join(',')}`);
+  // ✦ E181 后继化（主公军令 2026-12-27）：军令特批判权纯核／重置键／真 SKU 透传三处极窄外科
+  const E181_ALLOWED = new Set(['lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs']);
+  assert.ok(!changed.some((f) => /^(billing|lib\/commercial)\//.test(f) && !E181_ALLOWED.has(f)), `billing / lib/commercial 零触碰（E181 白名单外）：${changed.join(',')}`);
   assert.ok(!changed.some((f) => /^db\/.*\.sql$/.test(f)), '零 DDL：无新增/改动迁移脚本');
   let payMode = process.env.PAYMENT_MODE || '';
   try { payMode = (/^PAYMENT_MODE=(.*)$/m.exec(read('.env')) || [])[1] || payMode; } catch { /* 无 .env ⇒ 以进程环境为准 */ }
