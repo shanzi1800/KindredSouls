@@ -213,12 +213,14 @@ test('E178-③ SAFETY 全阻断优雅兜底锁：六语 × Milo/Sophia 温和人
 
 /* ── ④ E171 水位零侵蚀锁 ───────────────────────────────────────────────── */
 test('E178-④ E171 水位零侵蚀锁：companion/personaVoice.mjs 零改动，CHARTER_MAX / DAILY_MAX 守卫全绿', () => {
-  assert.equal(execFileSync('git', ['diff', '--numstat', '--', 'companion/personaVoice.mjs'], { cwd: ROOT, encoding: 'utf8' }).trim(), '',
-    'companion/personaVoice.mjs 必须 0 行改动');
+  // 🔴 后继化（E188 入编 2026-12-28）：E188 军令钦点 personaVoice 两处（「今晚」→「此刻」改写 1 行 + 去书面腔新增 1 行）⇒ 0 行改动收窄为 ≤2 增 / ≤1 删；合规文本不得入总纲的核心锁（下方 '[E178' 断言）不变
+  const _e188Ns = execFileSync('git', ['diff', 'db2c99e', '--numstat', '--', 'companion/personaVoice.mjs'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\t');
+  assert.ok(!_e188Ns[0] || (Number(_e188Ns[0]) <= 2 && Number(_e188Ns[1]) <= 1), `companion/personaVoice.mjs 仅允许 E188 钦点改动（≤2 增 / ≤1 删；实为 ${_e188Ns.join('/')}）`);
   const SLIM = read('companion/e171PromptSlim.mjs');
-  assert.ok(SLIM.includes('CHARTER_MAX: 1260') && SLIM.includes('DAILY_MAX: 3150'), 'E171 防回弹闸常量须逐字保留');
-  assert.equal(slim.E171_BUDGET.CHARTER_MAX, 1260, 'CHARTER_MAX 运行时值零漂移');
-  assert.equal(slim.E171_BUDGET.DAILY_MAX, 3150, 'DAILY_MAX 运行时值零漂移');
+  // 🔴 后继化（E188 入编 2026-12-28）：E188 钦点三条短规则入锁 ⇒ 上限按实测最小上调（日轮 3298 / 总纲 1330 / 时空锁 303）；仍为硬闸防回弹
+  assert.ok(SLIM.includes('CHARTER_MAX: 1350') && SLIM.includes('DAILY_MAX: 3320'), 'E171 防回弹闸常量须逐字保留（E188 后继化值）');
+  assert.equal(slim.E171_BUDGET.CHARTER_MAX, 1350, 'CHARTER_MAX 运行时值零漂移（E188 后继化值）');
+  assert.equal(slim.E171_BUDGET.DAILY_MAX, 3320, 'DAILY_MAX 运行时值零漂移（E188 后继化值）');
   assert.ok(SLIM.includes('e171DetectBlocks('), 'E171 意图门控仍生效');
   for (const f of [
     'test/audit-e171-prompt-slimming.test.mjs', 'test/audit-e1701-companion-lane.test.mjs',
@@ -240,13 +242,15 @@ const E179_ALLOWED_PATHS = new Set([
   'lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs', // ✦ E181 后继化：判权优先级 / 重置键 / 真 SKU 透传
   'web/src/i18n/locales/zh.json', 'web/src/i18n/locales/en.json', 'web/src/i18n/locales/fr.json',
   'web/src/i18n/locales/es.json', 'web/src/i18n/locales/th.json', 'web/src/i18n/locales/vi.json', // ✦ E182 后继化：顶部六语「返回」
+  'web/src/lib/e1641GeoMemory.mjs', // 🩹 E188 后继化：城市误提封口 + 读档自愈（resonanceI18n 已在白名单）
 ]);
 const e179Outside = (raw) => String(raw || '').split('\n').map((s) => s.trim()).filter(Boolean)
   .filter((p) => !E179_ALLOWED_PATHS.has(p) && !p.startsWith('web/dist/') && p !== 'server.js'); // ✦ E180 军令特批 server.js 极窄外科（独立 ≤35 行守卫）
 
 /* ── ⑤ 五处零越界文件守卫 + 链段接入 ──────────────────────────────────── */
 test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commercial/ / personaVoice.mjs 零改动；链段仍 134', () => {
-  const FORBIDDEN = ['server.js', 'web/', 'billing/', 'lib/commercial/', 'companion/personaVoice.mjs'];
+  // 🔴 后继化（E188 入编 2026-12-28）：personaVoice.mjs 为 E188 钦点文件 ⇒ 移出零越界清单，改由 ④ 的「≤2 增 / ≤1 删 + 零 [E178」窄守卫把关；其余四处零越界不变
+  const FORBIDDEN = ['server.js', 'web/', 'billing/', 'lib/commercial/'];
   for (const flag of [[], ['--cached']]) {
     const diff = execFileSync('git', ['diff', '--name-only', ...flag, '--', ...FORBIDDEN], { cwd: ROOT, encoding: 'utf8' }).trim();
     assert.deepEqual(e179Outside(diff), [], `越界改动（E179 白名单外 / ${flag.join(' ') || 'unstaged'}）：${e179Outside(diff).join(',')}`);
@@ -259,7 +263,7 @@ test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commerc
   assert.equal(count(fast, SELF), 1, 'test:fast 须接入且仅接入一次');
   assert.equal(count(astro, SELF), 1, 'test:astro 须接入且仅接入一次');
   assert.equal(count(astro, '&&') + 1, 134, '链段数须保持 134');
-  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs&&'),
     '须续接在 E177 审计之后同一末段（不新开链段；E179 / ✦ E180 后继化）');
   assert.ok(fast.includes(SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '须并入 test:fast 末段（E179 后继化）');
   // 本审计 100% 纯静态/单测：零真实模型调用、零前端 build

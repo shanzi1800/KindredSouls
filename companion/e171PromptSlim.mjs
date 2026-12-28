@@ -13,6 +13,7 @@ import { E163_L } from '../web/src/lib/e163ChatIntellect.mjs';
 import { e164WeatherSummary } from '../web/src/lib/e164WeatherPrompt.mjs';
 // 🐾 E171.4（主公军令 2026-12-20）：穿搭严格门控（穿搭名词 ∧ 询问信号同现）—— KS_STYLE 同源协议仅此类意图轮按需注入
 import { e1714StyleAsk } from '../web/src/lib/e1714CompanionPolish.mjs';
+import { isValidGeoCity } from '../web/src/lib/e1641GeoMemory.mjs'; // 🩹 E188：「当前城市」注入前过地名合法性闸（与读档同源）
 
 export const E171_LANGS = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
 const L = (lang) => (E171_LANGS.includes(String(lang || '').toLowerCase().slice(0, 2)) ? String(lang).toLowerCase().slice(0, 2) : 'zh');
@@ -23,8 +24,8 @@ const L = (lang) => (E171_LANGS.includes(String(lang || '').toLowerCase().slice(
 //   差距在 E171 战报如实呈报；本闸只防回弹，不虚报达标。
 export const E171_BUDGET = Object.freeze({
   DAILY_TARGET: 3000, DAILY_MIN: 2500, ANON_TARGET: 1800, CHARTER_TARGET: 1200,
-  DAILY_MAX: 3150, ANON_MAX: 2400, CHARTER_MAX: 1260,
-  EMOTION_CORE_MAX: 120, SPACE_LOCK_MAX: 220, ONDEMAND_DAILY_MAX: 150,
+  DAILY_MAX: 3320, ANON_MAX: 2400, CHARTER_MAX: 1350, // 🩹 E188：时态核对 / 本命星盘 / 去书面腔三条短规则入锁后按实测最小上调（日轮 3298 · 总纲 1330 · 时空锁 303）；匿名上限不变
+  EMOTION_CORE_MAX: 120, SPACE_LOCK_MAX: 315, ONDEMAND_DAILY_MAX: 150,
 });
 
 export function e171TokenEstimate(s) {
@@ -180,6 +181,11 @@ export function e171TrimAnchor(anchor) {
   return a;
 }
 
+/** 🩹 E188：时态核对（六语；紧随「时间只向前」）——已完成事件按既成事实接话，严禁错祝出行或当成正在发生 */
+const E188_TENSE = { zh: '- 时态核对：主人说的「昨天 / 刚才 / 已经去过」是既成事实，自然接话；严禁对已完成的行程再做出行叮嘱，或当成正在发生。', en: '- Tense check: when the owner mentions something already done (yesterday / last week / just now / already went), reply to it as a settled fact; never send them off again as if still on the way, nor treat it as still happening.', fr: '- Concordance des temps : quand le maître évoque un fait déjà accompli (hier / la semaine dernière / à l’instant / déjà fait), répondez-y comme à un fait établi ; ne le raccompagnez pas une nouvelle fois comme s’il partait encore, ni ne le traitez comme en cours.', es: '- Concordancia temporal: cuando el amo menciona algo ya hecho (ayer / la semana pasada / recién / ya fui), respóndelo como hecho consumado; no lo despidas otra vez como si aún fuera a salir, ni lo trates como algo en curso.', th: '- ตรวจกาลเวลา: เมื่อเจ้านายพูดถึงเรื่องที่เกิดขึ้นแล้ว (เมื่อวาน / สัปดาห์ที่แล้ว / เมื่อกี้ / ไปมาแล้ว) ให้รับคำอย่างเป็นเรื่องที่เกิดไปแล้ว ห้ามกล่าวคำอวยพระหว่างเดินทางอีกครั้ง หรือเข้าใจว่ากำลังเกิดขึ้น', vi: '- Kiểm tra thì: khi chủ nhân nhắc đến việc đã hoàn tất (hôm qua / tuần trước / vừa rồi / đã đi rồi), hãy đáp như một sự việc đã xong; tuyệt đối không chúc "đi đường cẩn thận" hay coi là đang diễn ra.' };
+/** 🩹 E188：本命星盘表述（六语）——本命太阳/月亮/宫位特质直说特质本身，严禁加易混为流日行运的时间前缀 */
+const E188_NATAL = { zh: '- 本命星盘：说本命太阳 / 月亮 / 宫位特质时直说特质，严禁加「今天你…」等易混为流日行运的时间前缀。', en: '- Natal chart: when mentioning natal Sun / Moon / house traits, state the trait itself; never prefix them with "today your Moon…" or anything that reads as a transit.', fr: '- Thème natal : quand vous évoquez les traits du Soleil / de la Lune / des maisons natals, énoncez le trait lui-même ; ne le préfixez jamais d’« aujourd’hui ta Lune… » ni de ce qui évoque un transit.', es: '- Carta natal: al mencionar rasgos del Sol / la Luna / las casas natales, enuncia el rasgo en sí; nunca lo precedas de «hoy tu Luna…» ni de nada que suene a tránsito.', th: '- ดวงชะตาแรกเกิด: เมื่อกล่าวถึงคุณสมบัติของดวงอาทิตย์ / ดวงจันทร์ / บ้านในแผนเกิด ให้กล่าวถึงคุณสมบัตินั้นตรง ๆ ห้ามนำหน้าด้วย «วันนี้ดวงจันทร์ของคุณ…» หรือถ้อยคำที่ฟังเหมือนดาวเคราะห์ผ่าน', vi: '- Bản đồ sao sinh: khi nhắc đến đặc điểm Mặt Trời / Mặt Trăng / cung nhà lúc sinh, hãy nêu thẳng đặc điểm đó; tuyệt đối không thêm tiền tố "hôm nay Mặt Trăng của bạn…" hay bất kỳ từ ngữ nào dễ lầm là vận ngày.' };
+
 export function e171BuildSpaceLock(lang, o) {
   const l = L(lang);
   const T = SPACE[l];
@@ -196,8 +202,9 @@ export function e171BuildSpaceLock(lang, o) {
     const date = (l === 'zh') ? `${rt.dateISO}（${wd}）${rt.hm}` : `${rt.dateISO} (${wd}) ${rt.hm}`;
     lines.push(T.now(date, dp));
     lines.push(T.fwd(elapsed.join(l === 'zh' ? '、' : ', ')));
+    lines.push(E188_TENSE[l] || E188_TENSE.en, E188_NATAL[l] || E188_NATAL.en); // 🩹 E188：时态核对 × 本命星盘不加时间前缀（紧邻「时间只向前」）
     const season = x.seasonLabel || '';
-    lines.push(T.place(rt.city || T.cityUnknown, season || T.cityUnknown));
+    lines.push(T.place((rt.city && isValidGeoCity(rt.city)) ? rt.city : T.cityUnknown, season || T.cityUnknown)); // 🩹 E188：脏城市值（「款慢」类）一律按未知处理
     // 🩺 E171：物理区域行不再进基础锁（生活方式/出行轮由 E126 地理实体块自带区域说明）
   }
   if (typeof x.anchor === 'string' && x.anchor.trim()) lines.push(e171TrimAnchor(x.anchor));

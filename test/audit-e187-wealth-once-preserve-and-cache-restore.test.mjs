@@ -25,7 +25,9 @@ const BASE = 'a408695'; // 军令基线（E186 提交）
 const at = (s, needle, label) => { const i = s.indexOf(needle); assert.ok(i > 0, `${label} 须在场`); return i; };
 const lineOf = (s, needle, label) => { const i = at(s, needle, label); return s.slice(s.lastIndexOf('\n', i) + 1, s.indexOf('\n', i)); };
 // 提交区间 a408695..HEAD；提交前该区间为空（HEAD==基线）时改量暂存区（钩子跑在暂存态），提交后恒按区间核算
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
+// 🔴 后继化（E188 入编 2026-12-28）：E188 军令钦点 companion/ 三文件微创 ⇒ 区间终点由 HEAD 钉到 E188 之前的提交 db2c99e（本役零改动结论恒以封箱区间核算）
+const END = 'db2c99e';
+const rg = (...paths) => git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths);
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean)
   .reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const ONCE_TEXT = '✦ 先天财库正文。'.repeat(80); // > 100 字的已就绪先天深报
@@ -158,8 +160,9 @@ test('E187-⑤ 后端六处零改动与行数上限守卫：a408695..HEAD 后端
   const re = new RegExp(SELF.replace(/[.]/g, '\\.'), 'g');
   assert.equal((fast.match(re) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(re) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + '&&'), '须续接 E186 之后同一末段（不新开链段）');
-  assert.ok(fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF), 'test:fast 末段须以本审计收尾');
+  // 🔴 后继化（E188 入编 2026-12-28）：E188 专项审计续接本审计之后、仍居同一末段 ⇒ 放行「SELF&&」或「SELF + E188」两种尾形
+  assert.ok(astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + '&&') || astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs&&'), '须续接 E186 之后同一末段（不新开链段）');
+  assert.ok(fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF) || fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs'), 'test:fast 末段须以本审计（或其后继 E188）收尾'); // 🔴 后继化 E188
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => read(SELF).includes(t)), '专项审计严禁任何真实模型调用');
 });

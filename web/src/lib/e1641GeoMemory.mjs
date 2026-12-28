@@ -21,6 +21,10 @@ export const E1641_BACKFILL_MAX = 50;
 
 const LATIN = '[A-Z\\u00c0-\\u024f\\u1e00-\\u1eff][A-Za-z\\u00c0-\\u024f\\u1e00-\\u1eff]+(?:[ \\-][A-Z\\u00c0-\\u024f\\u1e00-\\u1eff][A-Za-z\\u00c0-\\u024f\\u1e00-\\u1eff]+)*';
 const THAI = '[\\u0e00-\\u0e7f]{2,}';
+/** 🩹 E188：单独「回」后不得紧跟的高频非地名首字（「回款 / 回复 / 回答 / 回信…」）；真实城市名不含这些起首搭配 */
+const E188_BACK_STOP = '款|复|答|信|报|执|程|顾|忆|声|应|避|升|落|调|馈|收|本|撤|归|访|头|转|想|味|击|暖|潮|笼|扣|填|滚|音|电|话|事';
+/** 🩹 E188：汉字值含明显非地名谓语 / 口语副词片段（「款慢」「款慢得离谱」「款周期太长」「复你」）⇒ 非城市 */
+const E188_HAN_PREDICATE = /(?:得|慢|很快|太长|太慢|太早|太晚|离谱|周期|进度|紧张|压力|麻烦|辛苦|复你|款)/;
 /** 汉字地名：懒惰匹配，遇到通用词/标点/句尾字即收口 */
 const HAN = '([\\u3400-\\u9fff]{2,8}?(?=[\\s\\u3000，。！？、,.!?;；:：]|(?:了|玩|出|差|几|天|工|作|上|班|生|活|市|县|区|待|住|一|两|三|四|五|六|七|八|九|十|这|那|的|呢|啊|哦|吧|哈|人|和|跟|与|$)))';
 const SIG_ZH_STAY = [
@@ -34,7 +38,7 @@ const SIG = {
   zh: {
     home: [`住在${HAN}`, `定居在?${HAN}`, `常驻在?${HAN}`, `家在${HAN}`, `老家在?${HAN}`, `长期在${HAN}`, `一直?在${HAN}`, `我是${HAN}人`, `在${HAN}(?:工作|上班|生活)`],
     stay: SIG_ZH_STAY,
-    back: ['(?:已经?|早就?)?(?:回|返回|回到|返程)(?:到)?(?:家|去了|来了|$)', `(?:回|返回|回到)${HAN}了?`, '返程了', '回来了', '回到家', '到家了?', '到家啦', '(?:出差|行程|旅行|这趟差)(?:已经?|都)?(?:结束|告一段落|收尾)了', '回家了'], // 🐂 E171.10：出差/行程结束 ⇒ 同返程即时清空
+    back: ['(?:已经?|早就?)?(?:回|返回|回到|返程)(?:到)?(?:家|去了|来了|$)', `(?:回到|返回|回(?!${E188_BACK_STOP}))${HAN}了?`, '返程了', '回来了', '回到家', '到家了?', '到家啦', '(?:出差|行程|旅行|这趟差)(?:已经?|都)?(?:结束|告一段落|收尾)了', '回家了'], // 🩹 E188：回到/返回 先于单独「回」；单独「回」加非地名首字否定前瞻（「回款慢 / 回复 / 回答」不再捕成城市）
   },
   en: {
     home: [`(?:live|living|lives)\\s+(?:in|at)\\s+(${LATIN})`, `based in (${LATIN})`, `(?:hometown|home city|home)\\s+(?:is|in)\\s+(${LATIN})`, `(?:I am|I'm) from (${LATIN})`],
@@ -89,6 +93,7 @@ function validCity(x) {
   const s = cleanCity(x);
   if (!s || s.length < 2) return '';
   if (GENERIC.test(s)) return '';
+  if (/[\u3400-\u9fff]/.test(s) && E188_HAN_PREDICATE.test(s)) return ''; // 🩹 E188：谓语/副词片段非城市（读档自愈：历史脏值「款慢」一律剔除）
   const genericExtra = /[\u3400-\u9fff]/.test(s) && /^(?:上班|出差|工作|玩|吃饭|睡觉|旅行|旅游|度假|开会|散步|健身|看看|逛逛|试试|找你|接你|找他|学校|公司|单位|医院|买菜|做饭|接娃|上课|开会|加班|跑步|买菜)$/.test(s);
   if (genericExtra) return '';
   if (/[\u0e00-\u0e7f]/.test(s) && /(?:วัน|คืน|สัปดาห์|กี่)/.test(s)) return '';
@@ -100,6 +105,22 @@ const anyHit = (text, res) => res.some((re) => re.test(text));
 
 /** 🩹 E165.1：外部城市名清洗（模型协议回传 city 落档前必过；非法 ⇒ ''） */
 export function e1641SanitizeCity(x) { return validCity(x); }
+/** 🩹 E188：地名合法性校验（读档 / Prompt 注入前统一过闸；非法 ⇒ false，绝不注入「当前城市」） */
+export function isValidGeoCity(x) { return !!validCity(x); }
+/** 🩹 E188：读档自愈信号——档内常驻城（home_city / 旧版 companion_city）非空却非法（如「款慢」）⇒ true（调用方据此回写清脏） */
+export function e188HomeDropped(plans) {
+  const p = plans && typeof plans === 'object' ? plans : {};
+  const g = p.companion_geo && typeof p.companion_geo === 'object' ? p.companion_geo : null;
+  const raw = g && typeof g.home_city === 'string' ? g.home_city : (typeof p.companion_city === 'string' ? p.companion_city : '');
+  return !!String(raw || '').trim() && !validCity(raw);
+}
+/** 🩹 E188：常驻城脏档回写载荷（仅含清洗后的 companion_geo；旧版 companion_city 脏值同步置空） */
+export function e188GeoHealPayload(plans) {
+  const p = plans && typeof plans === 'object' ? plans : {};
+  const payload = { companion_geo: e1641GeoPayload(e1641ReadGeo(p, Date.now())) };
+  if (typeof p.companion_city === 'string' && p.companion_city && !validCity(p.companion_city)) payload.companion_city = '';
+  return payload;
+}
 
 /**
  * 单句/单轮文本的地理表述分类。
@@ -222,10 +243,10 @@ export function e17110ResetActiveCity(store) {
 export function e1641ReadGeo(plans, now) {
   const p = plans && typeof plans === 'object' ? plans : {};
   const g = p.companion_geo && typeof p.companion_geo === 'object' ? p.companion_geo : null;
-  const legacy = typeof p.companion_city === 'string' ? cleanCity(p.companion_city) : '';
-  const home = g && typeof g.home_city === 'string' ? cleanCity(g.home_city) : legacy;
+  const legacy = typeof p.companion_city === 'string' ? validCity(p.companion_city) : ''; // 🩹 E188：读档过地名合法性闸（历史脏值「款慢」⇒ 空，不再注入）
+  const home = g && typeof g.home_city === 'string' ? validCity(g.home_city) : legacy;
   const st = g && g.stay && typeof g.stay === 'object' ? g.stay : null;
-  const stayCity = st && typeof st.city === 'string' ? cleanCity(st.city) : '';
+  const stayCity = st && typeof st.city === 'string' ? validCity(st.city) : '';
   const pick = (a, b) => (a !== undefined && a !== null && a !== '' ? a : b);
   const setAt = st ? e17110Ts(pick(st.setAt, st.updated_at)) : 0;
   const expAt = st ? e17110Ts(pick(st.expiresAt, st.expires_at)) : 0;

@@ -73,8 +73,8 @@ const D = {
   // 付费墙「今日限时加赠 · 实时塔罗牌阵」副标题按场景微调（情爱沿用 PaywallCard 既有词条 bonusDetail）
   tarot_bonus_detail_business: ['洞察此刻合作局势的隐性变量', 'See the hidden variables in your current alliance', 'Lisez les variables cachées de votre alliance actuelle', 'Detecta las variables ocultas de tu alianza actual', 'มองเห็นตัวแปรแฝงในการร่วมมือ ณ ตอนนี้', 'Thấy những biến số ẩn trong mối đồng hành hiện tại'],
   tarot_bonus_detail_friendship: ['洞悉此刻朋友间没说出口的心事', 'Sense what your friend leaves unsaid right now', 'Percevez ce que votre ami tait en ce moment', 'Siente lo que tu amigo no dice ahora mismo', 'รับรู้สิ่งที่เพื่อนไม่ได้พูดออกมาในตอนนี้', 'Cảm nhận điều người bạn chưa nói ra lúc này'],
-  // 单活手风琴：收起态折叠条右侧「展开重温」标签（报告标题由 btn_* 键去动词前缀派生，零重复词条）
-  report_unlocked_reopen: ['已解锁 · 点击展开重温', 'Unlocked · Tap to Reopen', 'Débloqué · Rouvrir', 'Desbloqueado · Reabrir', 'ปลดล็อกแล้ว · แตะเพื่ออ่านอีกครั้ง', 'Đã mở khóa · Chạm để xem lại'],
+  // 单活手风琴：收起态折叠条右侧「展开阅读」标签（报告标题由 btn_* 键去动词前缀派生，零重复词条）
+  report_unlocked_reopen: ['已解锁 · 点击展开阅读', 'Unlocked · Expand to read', 'Débloqué · Déplier et lire', 'Desbloqueado · Desplegar y leer', 'ปลดล็อกแล้ว · เปิดอ่าน', 'Đã mở khóa · Mở để đọc'],
   scene_switch: ['切换坐标', 'Switch coordinate', 'Changer de coordonnée', 'Cambiar de coordenada', 'สลับพิกัด', 'Đổi tọa độ'],
   /* ✦ E158-刀三：坐标卡唯一保存/分享按钮（/result 坐标卡预览下方黄色重复按钮退役；原「保存命盘金卡」位更名） */
   btn_save_share_card: ['保存 / 分享幸福坐标卡', 'Save / Share Coordinate Card', 'Enregistrer / Partager la Carte', 'Guardar / Compartir Tarjeta', 'บันทึก / แชร์การ์ดพิกัดความสุข', 'Lưu / Chia Sẻ Thẻ Tọa Độ'],
@@ -163,7 +163,7 @@ export function splitConsentNote(lang) {
   return [note.slice(0, a), labels[0], note.slice(a + labels[0].length, b), labels[1], note.slice(b + labels[1].length)];
 }
 
-/** 折叠条文案切分：'已解锁 · 点击展开重温' ⇒ ['已解锁', '展开重温 ▼']（刀八字典单值拆两截；
+/** 折叠条文案切分：'已解锁 · 点击展开阅读' ⇒ ['已解锁', '展开阅读 ▼']（刀八字典单值拆两截；
  *  zh 去「点击」口语前缀；其余语种按「 · 」切分；切分失败 ⇒ [原文, '▼']） */
 export function splitReopenLabel(lang) {
   const raw = resT(lang, 'report_unlocked_reopen');

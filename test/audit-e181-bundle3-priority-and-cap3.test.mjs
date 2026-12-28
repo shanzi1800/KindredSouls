@@ -129,7 +129,8 @@ test('E181-⑤ 四处零改动守卫：web/ api/ companion/ db/ 零改动；serv
     const raw = execFileSync('git', ['diff', '--numstat', ...flag, '--', 'server.js', 'web/', 'api/', 'companion/', 'db/'], { cwd: ROOT, encoding: 'utf8' });
     const rs = rows(raw);
     // ✦ E182 后继化：本役为纯前端军令，前端产物/源码白名单内放行；后端 api/ companion/ db/ 仍严格零改动
-    const E182_ALLOWED = (f) => /^web\/dist\//.test(f) || [
+    // 🩹 E188 后继化：军令钦点灵宠伴侣三文件极窄外科（城市脏档自愈 / UTC 兜底封堵 / 口吻时态短规则）
+    const E182_ALLOWED = (f) => /^web\/dist\//.test(f) || ['companion/routes.mjs', 'companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs', 'web/src/lib/resonanceI18n.mjs', 'web/src/lib/e1641GeoMemory.mjs'].includes(f) || [
       'web/src/App.tsx', 'web/src/pages/WealthReportPage.tsx',
       ...['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => `web/src/i18n/locales/${l}.json`),
     ].includes(f);
@@ -142,7 +143,7 @@ test('E181-⑤ 四处零改动守卫：web/ api/ companion/ db/ 零改动；serv
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   assert.equal((fast.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(new RegExp(SELF.replace(/[.]/g, '\\.'), 'g')) || []).length, 1, '须并入 test:astro 末段且仅一次');
-  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + ' test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs&&'), '须续接 E180 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + ' test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs&&'), '须续接 E180 之后同一末段（不新开链段）');
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => SELF_SRC.includes(t)), '专项审计严禁任何真实模型调用');

@@ -237,7 +237,9 @@ test('E171.5-⑤ 防回弹：常驻总纲 personaVoice 零改动；E171.5 提示
   //    ⇒ 整文件逐字节比对改为「常驻总纲拼装函数 buildFamiliarChatSystemPrompt 函数体」逐字节比对（提示词文本零新增字符的军令本意不变）
   const charter = (src) => (src.match(/\nfunction buildFamiliarChatSystemPrompt\([\s\S]*?\n\}\n/) || [''])[0];
   assert.ok(charter(head).length > 10000, '总纲拼装函数抽取成功');
-  assert.equal(charter(read('companion/personaVoice.mjs')), charter(head), '常驻总纲拼装函数体与 HEAD 逐字节一致（提示词零新增字符）');
+  // 🔴 后继化（E188 入编 2026-12-28）：E188 军令钦点总纲增补「去书面腔 × 昼夜不乱」一行 ⇒ 比对前剔除该钦点行，其余函数体仍须与 HEAD 逐字节一致
+  const e188Strip = (src) => src.replace(/^\s*'- 口吻须是伴侣随天象自然感应到的那般（「[^\n]*\n/m, '').replace(/^.*🩹 E188：去书面腔[^\n]*\n/m, ''); // 函数体内两处钦点：「今晚」→「此刻」改写行（两侧同剔）+ 去书面腔新增行
+  assert.equal(e188Strip(charter(read('companion/personaVoice.mjs'))), e188Strip(charter(head)), '常驻总纲拼装函数体（除 E188 钦点两行外）与 HEAD 逐字节一致');
   for (const f of ['companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs']) {
     const src = read(f).replace(/^\s*\/\/.*$/gm, '');
     assert.equal(/KS_|开场白纪律|Opening discipline|e1715/.test(src), false, `${f} 零 E171.5 开场白指令`);

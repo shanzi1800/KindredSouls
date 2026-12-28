@@ -314,6 +314,10 @@ async function familiarChatHandler(req, res) {
     console.log('[E171.10] return detected ⇒ companion_geo.stay cleared');
     setImmediate(() => { patchWealthPlans(_e17110Uid, { companion_geo: _e164.g1.e1641GeoPayload(_e17110Pg) }).catch(() => { /* fail-soft */ }); });
   }
+  if (auth.userId && _e164 && _e164.g1 && typeof _e164.g1.e188HomeDropped === 'function' && _e164.g1.e188HomeDropped(auth.plans) === true) { // 🩹 E188：常驻城脏档（「款慢」类误提）读侧自愈——读档已剔除，此处顺手回写云端清脏
+    const _e188Uid = auth.userId; console.log('[E188] invalid home_city dropped ⇒ companion_geo healed');
+    setImmediate(() => { patchWealthPlans(_e188Uid, _e164.g1.e188GeoHealPayload(auth.plans)).catch(() => { /* fail-soft */ }); });
+  }
   const _e1641ProfileRaw = _e164 ? _e164.lp.e1641ReadProfile(auth.plans) : null;
   const _e17110FreshP = _e164 ? _e164.lp.e17110FreshProfile(_e1641ProfileRaw, Date.now(), undefined, _e17110Back) : { profile: _e1641ProfileRaw, changed: false };
   const _e1641Profile = _e17110FreshP.profile;
@@ -527,6 +531,7 @@ async function familiarChatHandler(req, res) {
   //    clientTimeZone/dayOfWeek/currentCity）优先，回退 E142 三件套；不吃任何 birth 参数。
   //    刀七：STRICT_LOCALE_LOCK 头部块（首尾双注入之首）。
   const _e163Rt = _e163 ? _e163.e163ResolveRealtime(body, _e142Time) : null;
+  if (_e163Rt && _e163Rt.city && _e164 && _e164.g1 && typeof _e164.g1.isValidGeoCity === 'function' && !_e164.g1.isValidGeoCity(_e163Rt.city)) _e163Rt.city = ''; // 🩹 E188：终端回传 currentCity 过地名合法性闸（脏值「款慢」⇒ 按未知城市处理，绝不拼入「当前城市：」）
   const _e163LastUserText = String((_e137LastUser && _e137LastUser.content) || '');
   const _e163TravelAsk = (_e163 ? _e163.detectTravelAsk(_e163LastUserText, lang) : false) || _e1714Road.continue === true; // 🐾 E171.4：换线续接轮同按出行轮处理
   const _e163CityKnown = !!((_e163Rt && typeof _e163Rt.city === 'string' && _e163Rt.city) || (_e164Sense && _e164Sense.city)); // 🔴 后继化（E164 刀二）：感知城市（亲口告知/已存/IP）并入已知判据
@@ -614,8 +619,9 @@ async function familiarChatHandler(req, res) {
             ? _e145SmartRec.detectSmartRecIntent(_e145LastUser, lang) : null;
           if (_e145Intent) console.log(`[E145] smart rec prompt block intent=${_e145Intent} lang=${lang}`);
           const _e145ISO = (_e142Time && String(_e142Time.localISO || '')) || '';
-          const _e145Hour = (/T(\d{2}):/.test(_e145ISO) && Number(_e145ISO.match(/T(\d{2}):/)[1]) >= 0)
-            ? Number(_e145ISO.match(/T(\d{2}):/)[1]) : new Date().getUTCHours();
+          const _e145Hour = (_e163Rt && Number.isFinite(Number(_e163Rt.hour))) ? Number(_e163Rt.hour) // 🩹 E188：客户端本地小时优先（实时锁 → E142）；缺失 ⇒ null 跳过时段分档，严禁回落服务器 UTC 伪造深夜
+            : ((/T(\d{2}):/.test(_e145ISO) && Number(_e145ISO.match(/T(\d{2}):/)[1]) >= 0) ? Number(_e145ISO.match(/T(\d{2}):/)[1]) : null);
+          if (_e145Hour === null) return '';
           return '\n\n' + _e145SmartRec.buildSmartRecPromptBlock(lang, {
             dateISO: _e1421Date, hour: _e145Hour, intent: _e145Intent,
             // 日首破冰（军令触发面①：quota.used===1 ⇒ 本条为当日首条）
@@ -661,8 +667,9 @@ async function familiarChatHandler(req, res) {
           // 🩺 E171：四维校准块仅在「命中吃喝/穿搭意图 且 本轮为生活方式意图轮」注入；日首破冰/纯闲聊不再注入（克制铁令已在总纲）
           if (!_e146Intent || !_e171Blocks.lifestyle) return '';
           const _e146ISO = (_e142Time && String(_e142Time.localISO || '')) || '';
-          const _e146Hour = (/T(\d{2}):/.test(_e146ISO) && Number(_e146ISO.match(/T(\d{2}):/)[1]) >= 0)
-            ? Number(_e146ISO.match(/T(\d{2}):/)[1]) : new Date().getUTCHours();
+          const _e146Hour = (_e163Rt && Number.isFinite(Number(_e163Rt.hour))) ? Number(_e163Rt.hour) // 🩹 E188：同 E145——客户端本地小时优先；缺失 ⇒ null 跳过时段分档，严禁回落服务器 UTC
+            : ((/T(\d{2}):/.test(_e146ISO) && Number(_e146ISO.match(/T(\d{2}):/)[1]) >= 0) ? Number(_e146ISO.match(/T(\d{2}):/)[1]) : null);
+          if (_e146Hour === null) return '';
           const _e146Signs = [truth.natal && truth.natal.sun, truth.natal && truth.natal.moon,
             truth.natal && truth.natal.asc, truth.natal && truth.natal.venus, truth.natal && truth.natal.mars]
             .map((p) => (p && p.sign) || null).filter(Boolean);

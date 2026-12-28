@@ -60,7 +60,7 @@ const MANDATED = {
   btn_annual_business: ['解锁商道年报', 'Unlock Alliance Annual', 'Annuel · Alliance', 'Anual · Alianza', 'ปลดล็อกรายปีพันธมิตร', 'Báo Cáo Năm Đồng Hành'],
   btn_monthly_friendship: ['解锁挚友月报', 'Unlock Kindred Monthly', 'Mensuel · Complicité', 'Mensual · Afinidad', 'ปลดล็อกรายเดือนกัลยาณมิตร', 'Báo Cáo Tháng Tri Kỷ'],
   btn_annual_friendship: ['解锁挚友年报', 'Unlock Kindred Annual', 'Annuel · Complicité', 'Anual · Afinidad', 'ปลดล็อกรายปีกัลยาณมิตร', 'Báo Cáo Năm Tri Kỷ'],
-  report_unlocked_reopen: ['已解锁 · 点击展开重温', 'Unlocked · Tap to Reopen', 'Débloqué · Rouvrir', 'Desbloqueado · Reabrir', 'ปลดล็อกแล้ว · แตะเพื่ออ่านอีกครั้ง', 'Đã mở khóa · Chạm để xem lại'],
+  report_unlocked_reopen: ['已解锁 · 点击展开阅读', 'Unlocked · Expand to read', 'Débloqué · Déplier et lire', 'Desbloqueado · Desplegar y leer', 'ปลดล็อกแล้ว · เปิดอ่าน', 'Đã mở khóa · Mở để đọc'],
 };
 
 test('E158-1 刀八：14 键六语权威字典逐字在内联单源；非 zh 零 CJK、th 为泰文；派生助手（按钮带价/折叠条切分）行为锁', () => {
@@ -88,9 +88,9 @@ test('E158-1 刀八：14 键六语权威字典逐字在内联单源；非 zh 零
   assert.equal(DICT.resAlmanacBtn('zh', 'business', 'yearly'), '👑 解锁商道年报 $29.99', '年鉴按钮＝纯金额（不带周期后缀）');
   assert.equal(DICT.resReportTitle('zh', 'friendship', 'monthly'), '挚友月报', '折叠条标题去「解锁」前缀');
   assert.equal(DICT.resReportTitle('en', 'romance', 'yearly'), 'Romance Annual');
-  assert.deepEqual(DICT.splitReopenLabel('zh'), ['已解锁', '展开重温 ▼'], 'zh 折叠条两截');
-  assert.deepEqual(DICT.splitReopenLabel('en'), ['Unlocked', 'Tap to Reopen ▼']);
-  assert.deepEqual(DICT.splitReopenLabel('th'), ['ปลดล็อกแล้ว', 'แตะเพื่ออ่านอีกครั้ง ▼']);
+  assert.deepEqual(DICT.splitReopenLabel('zh'), ['已解锁', '展开阅读 ▼'], 'zh 折叠条两截');
+  assert.deepEqual(DICT.splitReopenLabel('en'), ['Unlocked', 'Expand to read ▼']);
+  assert.deepEqual(DICT.splitReopenLabel('th'), ['ปลดล็อกแล้ว', 'เปิดอ่าน ▼']);
   // 同意句切分：六语均能定位条款/隐私两枚链接标签
   for (const L of LANGS) {
     const p = DICT.splitConsentNote(L);
@@ -330,9 +330,9 @@ test('E158-7 刀六：情爱深度报告正文融入双方称呼——请求上�
 });
 
 /* ═══════ 七 · 刀七：单活手风琴 ═══════ */
-test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金折叠条（✦ 标题 · 已解锁 ｜ 展开重温 ▼）；DOM 常驻零卸载；同档已生成 ⇒ 原地重开（零重复付费/零重复请求）', () => {
+test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金折叠条（✦ 标题 · 已解锁 ｜ 展开阅读 ▼）；DOM 常驻零卸载；同档已生成 ⇒ 原地重开（零重复付费/零重复请求）', () => {
   assert.ok(FOLD.includes('data-testid={`e158-fold-${id}`}') && FOLD.includes('data-testid={`e158-bar-${id}`}') && FOLD.includes('aria-expanded="false"'), '折叠壳：面板＋折叠条 testid');
-  assert.ok(FOLD.includes("✦ {title} · <span className=\"ks-e158-bar-unlocked\">{unlockedLabel}</span>") && FOLD.includes('<span className="ks-e158-bar-reopen">{reopenLabel}</span>'), '折叠条结构：✦ 标题 · 已解锁 ｜ 展开重温 ▼');
+  assert.ok(FOLD.includes("✦ {title} · <span className=\"ks-e158-bar-unlocked\">{unlockedLabel}</span>") && FOLD.includes('<span className="ks-e158-bar-reopen">{reopenLabel}</span>'), '折叠条结构：✦ 标题 · 已解锁 ｜ 展开阅读 ▼');
   assert.ok(FOLD.includes("const hidden: CSSProperties = active ? {} : { display: 'none' };"), '收起＝display:none（DOM 常驻，零卸载）');
   assert.equal(FOLD.includes('fetch('), false, '折叠壳零请求');
   // 状态机（叠加在 reportText 管线之上，原状态机字面不动）
@@ -374,13 +374,13 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
   assert.ok(TAROT_CARD.includes("if (accordion && accordion.collapsed && phase === 'done' && data) {"), '仅已呈牌才折叠（未购保持购买引导态）');
   assert.ok(TAROT_CARD.includes('data-testid="e158-bar-tarot"') && TAROT_CARD.includes('onClick={accordion.onReopen}'), '塔罗折叠条点击原地重开');
   assert.ok(TAROT_CARD.includes("{cardName} · {orientLabel}"), '塔罗折叠条带当日牌名＋正/逆位');
-  assert.ok(TAROT_CARD.includes("<span className=\"ks-e158-bar-reopen\">{accordion.reopenLabel}</span>") && !TAROT_CARD.includes("{accordion.reopenLabel} ▼"), '塔罗折叠条「展开重温 ▼」（reopenLabel 自带 ▼，禁重复渲染成双箭头——真页实锤）');
+  assert.ok(TAROT_CARD.includes("<span className=\"ks-e158-bar-reopen\">{accordion.reopenLabel}</span>") && !TAROT_CARD.includes("{accordion.reopenLabel} ▼"), '塔罗折叠条「展开阅读 ▼」（reopenLabel 自带 ▼，禁重复渲染成双箭头——真页实锤）');
   assert.ok(TAROT_CARD.includes("onPhaseChange?: (phase: 'probe' | 'locked' | 'limit' | 'error' | 'done' | 'gate') => void;"), '相位外报');
   assert.ok(TAROT_CARD.includes('useEffect(() => { if (onPhaseChange) onPhaseChange(phase); }, [phase]);'), '相位变化即外报');
   assert.ok(APP.includes("accordion={{ collapsed: e158Panel !== 'tarot', onReopen: () => e158Reopen('tarot'), reopenLabel: e158ReopenParts[1] }}"), '解锁态今日塔罗接手风琴');
   assert.ok(APP.includes("sessionStorage.setItem('ks_e158_focus_panel', 'tarot')"), '塔罗付讫回场焦点信号');
   // 折叠条样式
-  assert.ok(APP_CSS.includes('.ks-e158-bar-reopen {\n  flex: none;\n  padding: 6px 12px;\n  border-radius: 999px;'), '「展开重温」香槟金胶囊');
+  assert.ok(APP_CSS.includes('.ks-e158-bar-reopen {\n  flex: none;\n  padding: 6px 12px;\n  border-radius: 999px;'), '「展开阅读」香槟金胶囊');
   assert.ok(APP_CSS.includes('.ks-e158-bar-unlocked { color: rgba(243, 229, 171, 0.72); font-weight: 600; }'), '「已解锁」浅香槟');
 });
 

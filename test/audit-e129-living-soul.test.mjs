@@ -141,7 +141,8 @@ test('E129-03 LIVING/LUNAR 双块内置函数体＋livingContext 签名尾参＋
   //  （L1 行动回访标记）入签名 ⇒ 尾参 nameQuotaUsed→emotionSignal→lastMicroAction
   // 🔴 后继化（E163 入编）：+realtimeLock＋localeLockHead（两可选置顶锁块参数）⇒ 尾参 lastMicroAction→realtimeLock→localeLockHead
   // 🔴 后继化（E167 入编）：dailyTarot（流日牌——与报告底牌双层叙事）入签名 ⇒ 尾参 localeLockHead→dailyTarot
-  assert.ok(/dailyTarot\s*\}\s*\)\s*\{?\s*$/.test(sigLine.trim()), `签名尾参 dailyTarot（e115/e129/e137/e139/e142/e142.1/e149/E163/E167 后继化；实为 ${sigLine.trim()})`);
+  // 🔴 后继化（E188 入编 2026-12-28）：E171 瘦身已入 voiceCard / e171 两尾参（此前未同步 ⇒ test:astro 既有红）⇒ 尾参 dailyTarot→voiceCard→e171
+  assert.ok(/voiceCard,\s*e171\s*\}\s*\)\s*\{?\s*$/.test(sigLine.trim()), `签名尾参 e171（e115/e129/e137/e139/e142/e142.1/e149/E163/E167/E171 后继化；实为 ${sigLine.trim()})`);
   // 双块内置函数体（VM 抽取式消费者铁律——块在 fnPrompt 切片内）
   assert.ok(fnPrompt.includes('【LIVING AGENT CONTEXT（E129 军令，违反即失败·会话首击主动回溯）】'), 'LIVING AGENT CONTEXT 块在函数体内');
   assert.ok(fnPrompt.includes('【LUNAR RITUAL（E129 军令，违反即失败·天象窗口主动微仪式）】'), 'LUNAR RITUAL 块在函数体内');

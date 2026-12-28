@@ -21,7 +21,9 @@ const SELF = 'test/audit-e186-wealth-report-switcher.test.mjs';
 const BASE = 'f2f9095'; // 军令基线（E185 提交）
 const at = (s, needle, label) => { const i = s.indexOf(needle); assert.ok(i > 0, `${label} 须在场`); return i; };
 // 提交区间 f2f9095..HEAD；提交前该区间为空（HEAD==基线）时改量暂存区（钩子跑在暂存态），提交后恒按区间核算
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
+// 🔴 后继化（E188 入编 2026-12-28）：E188 军令钦点 companion/ 三文件微创 ⇒ 区间终点由 HEAD 钉到 E188 之前的提交 db2c99e（本役零改动结论恒以封箱区间核算）
+const END = 'db2c99e';
+const rg = (...paths) => git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths);
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean)
   .reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 
