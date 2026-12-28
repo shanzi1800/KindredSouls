@@ -258,7 +258,9 @@ test('E172.7-②-c 报告页把易经原始数据透传给绘卦组件（卦名 
 test('E172.7-③-a 宽幅规则只在 < 768px 断点内：桌面端（≥ 768px）输入页与报告页版宽零改动', () => {
   const i = CSS.indexOf('🔮 E172.7（主公军令 2026-12-24）之二');
   assert.ok(i > 0, '缺 E172.7 之二样式块');
-  const tail = CSS.slice(i);
+  // 🔴 后继化（E190 入编 2026-12-28）：其后 E190 移动端贴边块（< 768px）居文件末尾 ⇒ 本审计「其二块」取到 E190 块之前为止（E190 块另有 audit-e190 专项守卫）
+  const e190 = CSS.indexOf('📱 E190（主公军令 2026-12-28）');
+  const tail = CSS.slice(i, e190 > i ? e190 : undefined);
   // 其二块内恰 1 个媒体查询，且为 < 768px；其后不得再有 ≥ 768px 的宽度改写
   const mq = [...tail.matchAll(/@media\s*\(([^)]*)\)/g)].map((m) => m[1].replace(/\s+/g, ''));
   assert.deepEqual(mq, ['max-width:767.98px'], 'E172.7 之二只允许一个 < 768px 断点');

@@ -11,14 +11,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SELF = 'test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs';
 const BASE = '58133f0'; // 军令基线（E188 提交）
+const END = 'a8127b6'; // 🔴 后继化（E190 入编 2026-12-28）：E190 军令钦点 App.css 微创 ⇒ 区间终点由 HEAD 钉到 E189 提交 a8127b6（本役零改动结论恒以封箱区间核算）
 const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
 const SCENES = ['romance', 'business', 'friendship'];
 
 const DICT = await import('../web/src/lib/resonanceI18n.mjs');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-/** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..HEAD 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
-const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--name-only', BASE, '--', ...paths); };
+/** 核算区间恒为 BASE..END（58133f0..a8127b6，E189 封箱区间） */
+const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r; };
+const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--name-only', BASE, '--', ...paths); };
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 
 /* ── ① 三场景 × 六语字典完整性 ────────────────────────────────────────── */
@@ -100,9 +101,9 @@ test('E189-④ VIP 升级按钮防孤字折行：年报升级提示按钮 paddin
 });
 
 /* ── ⑤ 禁区零改动守卫 + 链段接入 ────────────────────────────────────── */
-test('E189-⑤ 禁区零改动守卫：后端目录 / FamiliarChatSheet.tsx / WealthReportPage.tsx / 财富与年鉴文案按 58133f0..HEAD 零字节改动；业务改动仅限军令四文件；链段 134', () => {
+test('E189-⑤ 禁区零改动守卫：后端目录 / FamiliarChatSheet.tsx / WealthReportPage.tsx / 财富与年鉴文案按 58133f0..a8127b6 零字节改动；业务改动仅限军令四文件；链段 134', () => {
   const FORBIDDEN = ['companion', 'server.js', 'api', 'billing', 'lib', 'db', 'web/src/components/FamiliarChatSheet.tsx', 'web/src/pages/WealthReportPage.tsx', 'web/src/components/TarotDailyCard.tsx'];
-  assert.equal(rg(...FORBIDDEN).trim(), '', `禁区在 ${BASE}..HEAD 须零字节改动`);
+  assert.equal(rg(...FORBIDDEN).trim(), '', `禁区在 ${BASE}..HEAD 须零字节改动（区间终点钉 E189 提交 a8127b6）`);
   const ALLOWED = new Set(['web/src/App.tsx', 'web/src/App.css', 'web/src/components/E158Fold.tsx', 'web/src/lib/resonanceI18n.mjs']);
   const changed = names().split('\n').map((s) => s.trim()).filter(Boolean)
     .filter((p) => !p.startsWith('web/dist/') && !p.startsWith('test/') && p !== 'package.json');

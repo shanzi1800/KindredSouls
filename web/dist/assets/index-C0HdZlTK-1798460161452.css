@@ -611,7 +611,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI Symbol', 'Apple
 
 /* ✦ E84：塔罗牌暗金铭牌框＋微光悬浮（牌面 emoji 为牌义符号保留，外壳黑金精修） */
 .ks-tarot-frame {
-  margin-top: 16px;
+  /* 🩹 E190（主公军令 2026-12-28）：方块上移 2mm（8px，双端同步）——顶部间距 16 → 8px；下方净间距 0 → 16px（.insight-result p 的 margin:0 令牌压过 .ks-tarot-line 的 12px，
+     故下方留白由方块自身 margin-bottom 承担），上下留白均衡（文字视觉间距约 19.8px / 19.5px） */
+  margin-top: 8px;
+  margin-bottom: 16px;
   padding: 18px 16px 14px;
   background: linear-gradient(165deg, rgba(245, 208, 138, 0.10) 0%, rgba(192, 132, 252, 0.07) 100%);
   border: 1px solid rgba(245, 208, 138, 0.4);
@@ -4122,4 +4125,35 @@ html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-valu
   .ks-wealth-grid { gap: 8px !important; }
   .ks-wealth-grid .ks-report-card { padding: 10px !important; }
   .ks-wealth-grid .ks-card-oneliner { padding: 8px 10px !important; }
+}
+
+
+/* ═══ 📱 E190（主公军令 2026-12-28）：缘分密码 /result 报告页移动端最外框横向贴边 × 内层内容框成比例外扩 ═══
+   仅限 @media (max-width: 767px)；作用域锁死 .app:has(> .page.result-page)（首页 / 输入页 / /wealth 无 .page.result-page 子节点 ⇒ 零命中）。
+   桌面端（>= 768px）报告页最外框宽度（.page max-width: 420px）与居中布局零改动；纵向 padding / margin 不动。 */
+@media (max-width: 767px) {
+  /* 页面包裹容器：清左右内边距；#root 另有 1px 透明边框（E168 锁定，不动）⇒ 沿 E172.7 同法各外扩 1px（calc(100% + 2px) + 负外边距），
+     不引入 100vw（窄窗口经典滚动条场景会多算滚动条宽度而横向溢出）⇒ 最外框 rect.left === 0 / rect.right === innerWidth */
+  .app:has(> .page.result-page) {
+    padding-left: 0; padding-right: 0;
+    width: calc(100% + 2px); margin-left: -1px; margin-right: -1px;
+  }
+  .page.result-page {
+    width: 100%; max-width: 100%;
+    margin-left: 0; margin-right: 0;
+    box-sizing: border-box;
+    border-radius: 0; border-left: none; border-right: none;
+    padding-left: 12px; padding-right: 12px;
+  }
+  /* 内层内容框：跟随最外框成比例横向舒展（解除固定窄限宽；border-box 防内边距撑破） */
+  .page.result-page .dim-section,
+  .page.result-page .engine-card,
+  .page.result-page .ai-insight,
+  .page.result-page .ks-detail-toggle,
+  .page.result-page .ks-tarot-frame,
+  .page.result-page [data-testid="e156-scene-switch"],
+  .page.result-page [data-testid="e158-bar-once"],
+  .page.result-page .ks-hcard {
+    width: 100%; max-width: 100%; box-sizing: border-box;
+  }
 }
