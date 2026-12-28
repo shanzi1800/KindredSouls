@@ -2361,6 +2361,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
     if (_memHit && _memHit.length > 200 && !_memHit.includes('{{')) {
       console.log('[generateWealthReport] 🛡️ V219 内存命中,直接渲染不重发请求');
       if (canvasOwnerRef.current === type) setSacredText(_memHit); // 🛡️ E24⑤/P0-2: 画布已易主则弃写
+      if (type === 'once' && _memHit.trim()) setWealthReport(_memHit); // ✦ E187：once 内存命中回填先天正文（非空才写，严禁空串覆盖）
       setStreamedOnce(true);
       if (type === 'monthly') setMonthlyCardsReady(true);
       if (type === 'yearly') setYearlyCardsReady(true);
@@ -2374,6 +2375,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
       // 🔒 V220b: 流已结束 → 直接复用最终全量文本,绝不重新开发请求
       if (gen.done) {
         if (canvasOwnerRef.current === type) setSacredText(gen.partial); // 🛡️ E24⑤/P0-2: 画布已易主则弃写
+        if (type === 'once' && (gen.partial || '').trim()) setWealthReport(gen.partial); // ✦ E187：once 已完成单例锁命中回填先天正文
         setStreamedOnce(true);
         if (type === 'monthly') setMonthlyCardsReady(true);
         if (type === 'yearly') setYearlyCardsReady(true);
@@ -2408,7 +2410,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
     //   `reportLoading === 'wealth_once'` 由此点亮；流帧到 100 字后双保险接管）
     setReportLoading(type === 'monthly' ? 'wealth_monthly' : (type === 'once' ? 'wealth_once' : 'wealth_yearly'));
     setE162WealthFold(type); // ✦ E162-刀二：当次出稿（含付讫回跳自动生成）⇒ 默认展开
-    setWealthReport('');
+    if (type === 'once') setWealthReport(''); // ✦ E187：仅 once 档起点清空；月报/年报真实生成须保留先天正文与 wealthReportRef.current
     setE161WealthFailed('');
     setStreamedOnce(false);
     setHlNotice(''); // 🛡️ E17/R11j ⑤: 每轮开始清空高纬告知，避免跨盘串味
@@ -2571,7 +2573,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                 console.log('[V242-DEBUG] [DONE] len=' + (_fullMap.get(_memKey)||'').length + ' | first80=' + JSON.stringify((_fullMap.get(_memKey)||'').slice(0,80)));
                 console.log('[V242-DEBUG] [DONE] _full 中 ✦ 出现次数=' + ((_fullMap.get(_memKey)||'').match(/\✦/g) || []).length + ' | 第4个✦位置=' + ((_fullMap.get(_memKey)||'').indexOf('\✦') !== -1 ? (_fullMap.get(_memKey)||'').indexOf('\✦') : -1));
                 console.log('[WealthReport] 🔮 [DONE] 天书刻印完成 V99f-Fix!');
-                _reportMemCache.set(_memKey, _fullMap.get(_memKey) || ''); // V244,后续 remount 直接命中
+                _reportMemCache.set(_memKey, type === 'once' ? (wealthReportRef.current || _fullMap.get(_memKey) || '') : (_fullMap.get(_memKey) || '')); // V244,后续 remount 直接命中；✦ E187：once 档取 wealthReportRef（_fullMap 对 once 恒空）
                 const genDone = _reportGen.get(_memKey);
                 // 🛡️ V419: 终稿优先——sanitized(后端全量清洗:拆词修复+₫500,000阈值+外币归一)必须在 [DONE] 后仍生效。
                 //   病根: 原代码无条件 setSacredText(流式累积),把刚收到的 sanitized 终稿盖掉
@@ -2590,7 +2592,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                   }
                 }
                 console.log('[V248] [DONE] final len=' + _final.length + ' ✦=' + ((_final.match(/\✦/g)||[]).length));
-                _reportMemCache.set(_memKey, _final);
+                _reportMemCache.set(_memKey, type === 'once' ? (wealthReportRef.current || '') : _final); // ✦ E187：once 终稿取 wealthReportRef（_final 对 once 恒空）
                 // V248: 同步清 reportLoading，破坏渲染条件
                 setReportLoading('');
                 setE161WealthFailed(''); // 🤝 E161-刀五：成稿即清 failed 态
@@ -2633,7 +2635,7 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
                 if (type === 'once' ? !(wealthReportRef.current || '').trim() : !_final.trim()) setE161WealthFailed(type);
                 if (genDone) {
                   genDone.done = true;
-                  genDone.partial = _final;
+                  genDone.partial = type === 'once' ? (wealthReportRef.current || '') : _final; // ✦ E187：once 单例锁终稿同步取 wealthReportRef，杜绝存空串
                   genDone.subs.forEach(fn => fn(_final));
                 }
                 break;

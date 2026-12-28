@@ -196,7 +196,7 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   assert.equal(astro.split('&&').length, 134, 'test:astro 链段数仍 134');
   const SELF = 'test/audit-e180-bundle3-scene-and-engine-triad.test.mjs';
   assert.ok(fast.includes(SELF), '专项审计须并入 test:fast 末段');
-  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
   // 既有契约保护
   assert.ok(read('web/src/App.css').includes('/* ═══ 🌌 E172'), 'audit-e1725 App.css 切片锚点未触碰');
   assert.ok(!read('web/src/App.tsx').includes("reportType: 'once'"), '严禁给 /api/ai-advisor 强行注入 reportType:once');
