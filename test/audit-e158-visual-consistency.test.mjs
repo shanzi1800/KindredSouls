@@ -380,7 +380,8 @@ test('E158-8 刀七：/result 四付费报告区单活互斥；收起＝黑金�
   assert.ok(APP.includes("accordion={{ collapsed: e158Panel !== 'tarot', onReopen: () => e158Reopen('tarot'), reopenLabel: e158ReopenParts[1] }}"), '解锁态今日塔罗接手风琴');
   assert.ok(APP.includes("sessionStorage.setItem('ks_e158_focus_panel', 'tarot')"), '塔罗付讫回场焦点信号');
   // 折叠条样式
-  assert.ok(APP_CSS.includes('.ks-e158-bar-reopen {\n  flex: none;\n  padding: 6px 12px;\n  border-radius: 999px;'), '「展开阅读」香槟金胶囊');
+  // 🔴 后继化（E189 入编 2026-12-28）：胶囊显式补 flex-shrink: 0（原 flex: none 同义，视觉零变）⇒ 期望串顺延一行
+  assert.ok(APP_CSS.includes('.ks-e158-bar-reopen {\n  flex: none;\n  flex-shrink: 0;\n  padding: 6px 12px;\n  border-radius: 999px;'), '「展开阅读」香槟金胶囊');
   assert.ok(APP_CSS.includes('.ks-e158-bar-unlocked { color: rgba(243, 229, 171, 0.72); font-weight: 600; }'), '「已解锁」浅香槟');
 });
 

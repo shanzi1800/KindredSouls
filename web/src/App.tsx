@@ -29,7 +29,7 @@ import E158Fold from './components/E158Fold';
 // @ts-ignore —— 纯 JS 装配核
 import { buildSceneCardPayload, normalizeCardScene, sanitizeCardName } from './lib/happinessCardPayload.mjs';
 // @ts-ignore —— resonanceI18n.mjs 为六语字典单源（E155 立 / E156 扩）
-import { resT, resAlmanacBtn, resReportTitle, splitConsentNote, splitReopenLabel } from './lib/resonanceI18n.mjs';
+import { resT, resAlmanacBtn, resReportTitle, splitConsentNote, splitReopenLabel, splitInsightUnlocked } from './lib/resonanceI18n.mjs';
 // 🤝 E161-刀五（主公军令 2026-12-02）：零点击自动生成 加载/重试/失败 六语字典（内联模块零键数扰动）
 import { autoGenT } from './lib/autoGenI18n.mjs';
 import { TimeInput } from './components/TimeInput';
@@ -1234,6 +1234,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
   const [e158Archived, setE158Archived] = useState<{ monthly: boolean; yearly: boolean }>({ monthly: false, yearly: false });
   const e158ArchiveRef = useRef<{ scene: string; monthly?: string; yearly?: string; last: 'monthly' | 'yearly' }>({ scene: e156Scene, last: 'monthly' });
   const e158ReopenParts = React.useMemo(() => splitReopenLabel(lang), [lang]);
+  // ✦ E189（主公军令 2026-12-28）：单次深报折叠条左侧按场景区分「情爱洞察 · 已解锁 / 商道洞察 · 已解锁 / 挚友洞察 · 已解锁」（外层板块标题「AI 深度洞察」不动）
+  const e189OnceParts = React.useMemo(() => splitInsightUnlocked(lang, e156Scene), [lang, e156Scene]);
   // 今日塔罗未呈牌（未购/探测中）⇒ 焦点回落单次深度报告（塔罗保持购买引导态，不进折叠）
   const e158Panel: 'none' | 'once' | 'tarot' | 'monthly' | 'yearly' = (e158Active === 'tarot' && !e158TarotDone) ? 'once' : e158Active; // ✦ E162-刀二：'none' ⇒ 四区全折叠
   React.useEffect(() => {
@@ -2432,7 +2434,7 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           {/* ✦ E158-刀七（主公军令 2026-11-26）：单活手风琴——单次深度报告区（金属框＋场景切换＋坐标卡＋
               合规声明＋金卡导出＋灵宠认领）整体入折；收起态＝黑金折叠条，重开零请求零重复计费。 */}
           {/* ✦ E162-刀二：深报尚无成稿（生成中/付费墙/failed）⇒ once 区不可折叠为「重温」条；有成稿且 'none' ⇒ 折叠 */}
-          <E158Fold id="once" active={e158Panel === 'once' || !insight} onReopen={() => e158Reopen('once')} title={TXT.aiTitle[lang] || TXT.aiTitle.en} reopenLabel={e158ReopenParts[1]} unlockedLabel={e158ReopenParts[0]} lang={lang}>
+          <E158Fold id="once" active={e158Panel === 'once' || !insight} onReopen={() => e158Reopen('once')} title={e189OnceParts[0]} reopenLabel={e158ReopenParts[1]} unlockedLabel={e189OnceParts[1]} lang={lang}>
           <div data-testid="compat-once-metal-frame" style={{
             marginTop: '4px', padding: '20px 16px', borderRadius: '22px',
             background: 'linear-gradient(170deg, #0e1028 0%, #0a0c1e 40%, #0D0D1A 100%)',
@@ -2577,9 +2579,10 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
               <button
                 onClick={() => { if (e158AlmanacClick('yearly')) return; handlePurchase('kindred_vip_annual'); }} // ✦ E162-刀一：年报归 VIP（月卡 ⇒ 优雅引导升级）
                 disabled={!!reportLoading}
-                style={{ display: 'block', width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(192,132,252,0.45)', background: reportLoading ? '#444' : 'rgba(192,132,252,0.1)', color: '#D8B4FE', fontSize: '13px', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer' }}
+                style={{ display: 'block', width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(192,132,252,0.45)', background: reportLoading ? '#444' : 'rgba(192,132,252,0.1)', color: '#D8B4FE', fontSize: '12.5px', lineHeight: 1.5, textWrap: 'balance', fontWeight: 700, cursor: reportLoading ? 'not-allowed' : 'pointer' }}
               >
-                {reportLoading === 'yearly' ? '⏳...' : (e159OwnedLabel('yearly') || (e162Vip ? resReportTitle(lang, e156Scene, 'yearly') : (e162Pass ? e162T('annual_vip_only_hint', lang) : (e162SkuTitle('kindred_vip_annual', lang) || 'VIP Annual All-Access · $119.99/yr'))))}
+                {/* ✦ E189（主公军令 2026-12-28）：升级提示防孤字落行——行高/均衡折行＋数字与单位不换行空格（'5 折' ⇒ '5\u00A0折'）；语义文案、跳转、SKU 零改动 */}
+                {reportLoading === 'yearly' ? '⏳...' : (e159OwnedLabel('yearly') || (e162Vip ? resReportTitle(lang, e156Scene, 'yearly') : (e162Pass ? e189GlueNumberUnit(e162T('annual_vip_only_hint', lang)) : (e162SkuTitle('kindred_vip_annual', lang) || 'VIP Annual All-Access · $119.99/yr'))))}
               </button>
               {/* ✦ E162-刀五：缘分年报 12 个月封卷——有效期内同 (pairFingerprint+scene) 命中原卷秒开（AI 0 · 配额 0 · 逐字）；距 period_end ≤30 天且 VIP 有效 ⇒ 续卷入口 */}
               {e162Seal && (
@@ -2755,6 +2758,11 @@ function e159PersistScene(scene: string) {
       st.setItem('ks_result', JSON.stringify(r));
     }
   } catch { /* 坏档/无痕 ⇒ 静默 */ }
+}
+/** ✦ E189（主公军令 2026-12-28）：数字与单位以不换行空格粘连（'5 折' ⇒ '5\u00A0折'、'50 %' ⇒ '50\u00A0%'）——
+ *  年报升级提示按钮防「折」字孤行；纯排版，不改语义文案、不改任何支付跳转与 SKU。 */
+function e189GlueNumberUnit(text: unknown): string {
+  return String(text == null ? '' : text).replace(/(\d) (%|折)/g, '$1\u00A0$2');
 }
 /** 🤝 E161-刀一（主公军令 2026-12-02）：场景同步落 URL（/result?scene=…）——支付回跳/刷新以 URL 为第一真理 */
 function e161SyncSceneUrl(scene: string) {

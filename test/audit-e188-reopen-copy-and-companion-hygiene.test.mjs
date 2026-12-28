@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SELF = 'test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs';
 const BASE = 'db2c99e'; // 军令基线（E187 提交）
+const END = '58133f0'; // 🔴 后继化（E189 入编 2026-12-28）：E189 军令钦点 /result 前端四文件微创 ⇒ 区间终点由 HEAD 钉到 E189 之前的提交 58133f0（本役零改动结论恒以封箱区间核算）
 const LANGS = ['zh', 'en', 'fr', 'es', 'th', 'vi'];
 
 const DICT = await import('../web/src/lib/resonanceI18n.mjs');
@@ -20,8 +21,8 @@ const { E177_FIREWALL_MARKERS } = await import('../companion/e177Firewall.mjs');
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..HEAD 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
-const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--name-only', BASE, '--', ...paths); };
+const rg = (...paths) => git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths);
+const names = (...paths) => git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths);
 
 /* ── ① 六语「展开阅读」锁 ─────────────────────────────────────────────── */
 test('E188-① 六语「展开阅读」锁：report_unlocked_reopen 六语词条与 splitReopenLabel 拆分均已更新；web/src 运行时字符串零「展开重温」残留', () => {
@@ -115,9 +116,9 @@ test('E188-④ 口吻/时态/本命规则与 E178 无伤锁：三条短规则在
 });
 
 /* ── ⑤ 六大禁区零改动守卫（提交区间版）+ 链段接入 ──────────────────────── */
-test('E188-⑤ 六大禁区零改动守卫：server.js / api/ / billing/ / lib/commercial/ / db/ / companion/e178Compliance.mjs 按 db2c99e..HEAD 零字节改动；业务改动仅限军令五文件；链段 134', () => {
+test('E188-⑤ 六大禁区零改动守卫：server.js / api/ / billing/ / lib/commercial/ / db/ / companion/e178Compliance.mjs 按 db2c99e..58133f0 零字节改动；业务改动仅限军令五文件；链段 134', () => {
   const FORBIDDEN = ['server.js', 'api', 'billing', 'lib/commercial', 'db', 'companion/e178Compliance.mjs'];
-  assert.equal(rg(...FORBIDDEN).trim(), '', `六大禁区在 ${BASE}..HEAD 须零字节改动`);
+  assert.equal(rg(...FORBIDDEN).trim(), '', `六大禁区在 ${BASE}..HEAD 须零字节改动（区间终点钉 E188 提交 58133f0）`);
   const ALLOWED = new Set(['web/src/lib/resonanceI18n.mjs', 'web/src/lib/e1641GeoMemory.mjs', 'companion/routes.mjs', 'companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs']);
   const changed = names().split('\n').map((s) => s.trim()).filter(Boolean)
     .filter((p) => !p.startsWith('web/dist/') && !p.startsWith('test/') && p !== 'package.json');

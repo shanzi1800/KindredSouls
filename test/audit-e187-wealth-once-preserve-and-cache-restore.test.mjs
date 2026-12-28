@@ -160,9 +160,12 @@ test('E187-⑤ 后端六处零改动与行数上限守卫：a408695..HEAD 后端
   const re = new RegExp(SELF.replace(/[.]/g, '\\.'), 'g');
   assert.equal((fast.match(re) || []).length, 1, '须并入 test:fast 末段且仅一次');
   assert.equal((astro.match(re) || []).length, 1, '须并入 test:astro 末段且仅一次');
+  // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 再放行「… + E189」尾形
   // 🔴 后继化（E188 入编 2026-12-28）：E188 专项审计续接本审计之后、仍居同一末段 ⇒ 放行「SELF&&」或「SELF + E188」两种尾形
-  assert.ok(astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + '&&') || astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs&&'), '须续接 E186 之后同一末段（不新开链段）');
-  assert.ok(fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF) || fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs'), 'test:fast 末段须以本审计（或其后继 E188）收尾'); // 🔴 后继化 E188
+  // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
+  assert.ok(astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + '&&') || astro.includes('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs&&'), '须续接 E186 之后同一末段（不新开链段）');
+  // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
+  assert.ok(fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF) || fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs') || fast.trimEnd().endsWith('test/audit-e186-wealth-report-switcher.test.mjs ' + SELF + ' test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs'), 'test:fast 末段须以本审计（或其后继 E188）收尾'); // 🔴 后继化 E188
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => read(SELF).includes(t)), '专项审计严禁任何真实模型调用');
 });

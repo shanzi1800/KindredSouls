@@ -3294,10 +3294,12 @@ html[lang="th"] .ks-chronicle-card * { overflow-wrap: anywhere; line-height: 1.5
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.ks-e158-bar-title { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+/* ✦ E189（主公军令 2026-12-28）：左侧文案占满余量、允许窄屏受控换行；右侧胶囊不伸不缩不折行 ⇒ 零横向溢出 */
+.ks-e158-bar-title { flex: 1 1 0%; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .ks-e158-bar-unlocked { color: rgba(243, 229, 171, 0.72); font-weight: 600; }
 .ks-e158-bar-reopen {
   flex: none;
+  flex-shrink: 0;
   padding: 6px 12px;
   border-radius: 999px;
   background: linear-gradient(135deg, #F0D99C 0%, #D9B45B 60%, #C59B3E 100%);

@@ -3,7 +3,8 @@
  *   · 单活互斥：同一时刻仅一份付费报告展开；其余已解锁报告收起为黑金折叠条。
  *   · 收起 ≠ 卸载：DOM 常驻（display:none 折叠），数据留在各组件自身 state/ref
  *     ⇒ 重开零请求、零重复计费，绝不重新上锁。
- *   · 零独立对话窗、零新页面；文案全部走刀八字典（report_unlocked_reopen）。
+ *   · 零独立对话窗、零新页面；右侧胶囊文案走刀八字典（report_unlocked_reopen）。
+ *   · ✦ E189（主公军令 2026-12-28）：左侧标题/「已解锁」由调用方按场景传入（/result 单次深报 ⇒ 情爱/商道/挚友洞察）；本壳零逻辑改动。
  */
 import type { ReactNode, CSSProperties } from 'react';
 

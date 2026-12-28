@@ -426,7 +426,7 @@ test('E159-12 付费墙态场景切换条 + 切换归档让位 + 已解锁直达
   assert.equal(count(APP, "e159OwnedLabel('yearly') ||"), 1);
   // 🔴 后继化 E162-刀一/刀五：未解锁态价签 ⇒ 四档 SKU 六语字典（月卡 / VIP；会员态显示报告标题）
   assert.ok(/e159OwnedLabel\('monthly'\) \|\| \(e162Member \? resReportTitle\(lang, e156Scene, 'monthly'\) : \(e162SkuTitle\('kindred_pass_monthly', lang\)/.test(APP), '未解锁态价签通道须走四档字典（月卡）');
-  assert.ok(/e159OwnedLabel\('yearly'\) \|\| \(e162Vip \? resReportTitle\(lang, e156Scene, 'yearly'\) : \(e162Pass \? e162T\('annual_vip_only_hint', lang\) : \(e162SkuTitle\('kindred_vip_annual', lang\)/.test(APP), '未解锁态价签通道须走四档字典（VIP；月卡 ⇒ 升级引导）');
+  assert.ok(/e159OwnedLabel\('yearly'\) \|\| \(e162Vip \? resReportTitle\(lang, e156Scene, 'yearly'\) : \(e162Pass \? e189GlueNumberUnit\(e162T\('annual_vip_only_hint', lang\)\) : \(e162SkuTitle\('kindred_vip_annual', lang\)/.test(APP), '未解锁态价签通道须走四档字典（VIP；月卡 ⇒ 升级引导）'); // 🔴 后继化（E189 入编 2026-12-28）：升级提示外层仅包不换行空格（纯排版），通道结构不变
 });
 
 test('E159-13 付讫落「购买场景」：三处 mark 均以购买场景为准（绝不落当前场景）', () => {

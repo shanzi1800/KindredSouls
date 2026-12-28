@@ -75,6 +75,11 @@ const D = {
   tarot_bonus_detail_friendship: ['洞悉此刻朋友间没说出口的心事', 'Sense what your friend leaves unsaid right now', 'Percevez ce que votre ami tait en ce moment', 'Siente lo que tu amigo no dice ahora mismo', 'รับรู้สิ่งที่เพื่อนไม่ได้พูดออกมาในตอนนี้', 'Cảm nhận điều người bạn chưa nói ra lúc này'],
   // 单活手风琴：收起态折叠条右侧「展开阅读」标签（报告标题由 btn_* 键去动词前缀派生，零重复词条）
   report_unlocked_reopen: ['已解锁 · 点击展开阅读', 'Unlocked · Expand to read', 'Débloqué · Déplier et lire', 'Desbloqueado · Desplegar y leer', 'ปลดล็อกแล้ว · เปิดอ่าน', 'Đã mở khóa · Mở để đọc'],
+  /* ✦ E189（主公军令 2026-12-28）：单次深报折叠条左侧按场景区分（与外层板块标题「AI 深度洞察」去重）；
+     未知场景兜底 romance。文案由 splitInsightUnlocked 按「 · 」拆为 [场景洞察名, 已解锁]。 */
+  report_insight_unlocked_romance: ['情爱洞察 · 已解锁', 'Love Insight · Unlocked', 'Lecture Amour · Débloquée', 'Lectura de Amor · Desbloqueada', 'เจาะลึกความรัก · ปลดล็อกแล้ว', 'Luận Giải Tình Duyên · Đã mở khóa'],
+  report_insight_unlocked_business: ['商道洞察 · 已解锁', 'Business Insight · Unlocked', 'Lecture Affaires · Débloquée', 'Lectura de Negocios · Desbloqueada', 'เจาะลึกธุรกิจ · ปลดล็อกแล้ว', 'Luận Giải Thương Đạo · Đã mở khóa'],
+  report_insight_unlocked_friendship: ['挚友洞察 · 已解锁', 'Friendship Insight · Unlocked', 'Lecture Amitié · Débloquée', 'Lectura de Amistad · Desbloqueada', 'เจาะลึกมิตรภาพ · ปลดล็อกแล้ว', 'Luận Giải Tri Kỷ · Đã mở khóa'],
   scene_switch: ['切换坐标', 'Switch coordinate', 'Changer de coordonnée', 'Cambiar de coordenada', 'สลับพิกัด', 'Đổi tọa độ'],
   /* ✦ E158-刀三：坐标卡唯一保存/分享按钮（/result 坐标卡预览下方黄色重复按钮退役；原「保存命盘金卡」位更名） */
   btn_save_share_card: ['保存 / 分享幸福坐标卡', 'Save / Share Coordinate Card', 'Enregistrer / Partager la Carte', 'Guardar / Compartir Tarjeta', 'บันทึก / แชร์การ์ดพิกัดความสุข', 'Lưu / Chia Sẻ Thẻ Tọa Độ'],
@@ -173,6 +178,14 @@ export function splitReopenLabel(lang) {
   let reopen = parts.slice(1).join(' · ');
   if (L === 'zh' && reopen.startsWith('点击')) reopen = reopen.slice(2);
   return [parts[0], `${reopen} ▼`];
+}
+
+/** ✦ E189：单次深报折叠条左侧按场景取词 ⇒ [场景洞察名, '已解锁']（未知场景兜底 romance；切分失败 ⇒ 整句＋通用「已解锁」） */
+export function splitInsightUnlocked(lang, scene) {
+  const raw = resT(lang, `report_insight_unlocked_${E158_SCENE(scene)}`);
+  const i = String(raw).indexOf(' · ');
+  if (i === -1) return [String(raw), splitReopenLabel(lang)[0]];
+  return [String(raw).slice(0, i), String(raw).slice(i + 3)];
 }
 
 /** 军令钦定键集（闸门镜像用） */
