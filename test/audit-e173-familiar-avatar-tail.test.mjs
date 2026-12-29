@@ -138,26 +138,27 @@ print(json.dumps(out))
 });
 
 /* ══════════ 四、顶栏头像容器：锁定占位 · 不裁切尾巴 ══════════ */
-test('E173-④ 容器：头像槽桌面 64×64 / 移动 54×54 · flex-shrink:0 · overflow 可见 · 无圆角裁切', () => {
+test('E173-④ 容器：头像槽桌面 38×38 / 移动 34×34（E193 后继化）· flex-shrink:0 · overflow 可见 · 无圆角裁切', () => {
   const slot = rule('.ks-chat-avatar-slot');
   const avatar = rule('.ks-chat-avatar');
+  const who_is = (body) => (body === avatar ? 'avatar' : 'slot');
   assert.ok(slot && avatar, '.ks-chat-avatar-slot / .ks-chat-avatar 规则须存在');
   for (const [name, body] of [['slot', slot], ['avatar', avatar]]) {
     assert.match(decl(body, 'flex-shrink'), /^0$/, `${name} 须 flex-shrink: 0`);
     assert.ok(!/hidden|clip/.test(decl(body, 'overflow') || 'visible'), `${name} 不得 overflow:hidden/clip（会裁掉翘顶尾尖）`);
     const size = Number.parseInt(decl(body, 'width'), 10);
-    assert.equal(size, 64, `${name} 桌面宽须 64px（E173.2 锐度升级，实得 ${size}）`);
+    assert.equal(size, who_is(body) === 'avatar' ? 100 : 38, `${name} 桌面宽须 38px（E193 等比收精致；img 随槽 100%，实得 ${size}）`);
     assert.equal(decl(body, 'height'), decl(body, 'width'), `${name} 须正方形占位`);
   }
+  assert.equal(decl(slot, 'flex'), '0 0 38px', '头像槽 flex 须锁定 0 0 38px（E193）');
   assert.equal(decl(slot, 'border-radius'), '0', '头像槽不得圆角裁切');
   assert.equal(decl(avatar, 'object-fit'), 'contain', '头像须 object-fit: contain');
-  assert.match(decl(avatar, 'flex') || '', /^0 0 64px$/, '头像 flex 须锁定 0 0 64px');
-  // 🐂 E173.2：移动端 <768px 抽屉顶栏同步放大至 54×54（位移沿用槽上的单源声明）
-  const mobs = [...CSS.matchAll(/@media \(max-width: 768px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+  assert.equal(decl(avatar, 'flex'), '0 0 38px', '头像 flex 须锁定 0 0 38px（E193）');
+  // 🐂 E193 后继化：移动端 ≤640px 抽屉顶栏 34×34（位移沿用槽上的单源声明）
+  const mobs = [...CSS.matchAll(/@media \(max-width: 640px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
   const mb = mobs.find((b) => b.includes('.ks-chat-avatar-slot'));
   assert.ok(mb, '移动端媒体查询须含头像槽尺寸覆盖');
-  assert.match(mb, /\.ks-chat-avatar-slot\s*\{[^}]*width:\s*54px/, '移动端头像槽须 54px');
-  assert.match(mb, /\.ks-chat-avatar\s*\{[^}]*width:\s*54px/, '移动端头像 img 须 54px');
+  assert.match(mb, /\.ks-chat-avatar-slot,\s*\.ks-chat-avatar\s*\{[^}]*width:\s*34px[^}]*height:\s*34px/, '移动端头像槽 / img 须 34px');
   // 🐂 E173.2：撤除发雾柔紫径向微光托底，改干净立体暗影
   assert.ok(!/\.ks-chat-avatar-slot::before/.test(CSS), '须撤除 ::before 柔紫径向微光托底（暗舱泛灰雾）');
   assert.match(decl(avatar, 'filter') || '', /drop-shadow\(0 4px 10px rgba\(10, 6, 24, 0\.55\)\)/, '头像须用干净立体暗影');

@@ -2264,10 +2264,10 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
    槽上移 8px 后仍完全落在舱体内），翘顶尾尖与左侧毛流零裁断。 */
 .ks-chat-avatar-slot {
   position: relative;
-  flex: 0 0 64px;
+  flex: 0 0 38px;
   flex-shrink: 0;
-  width: 64px;
-  height: 64px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   overflow: visible;
@@ -2277,19 +2277,19 @@ body.ks-fam-ridden .landing-start-wrap { margin-top: 18px; }
 }
 .ks-chat-avatar {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   /* 🐂 E173.2：撤除发雾柔紫底晕，改干净立体暗影（与首页按钮灵宠同源） */
   filter: drop-shadow(0 4px 10px rgba(10, 6, 24, 0.55));
   animation: ksChatBreathe 4.6s ease-in-out infinite;
-  flex: 0 0 64px;
+  flex: 0 0 38px;
   flex-shrink: 0;
 }
-/* 🐂 E173.2：移动端抽屉顶栏同步放大至 54×54（位移 -4/-8 沿用槽上的单源声明） */
-@media (max-width: 768px) {
-  .ks-chat-avatar-slot { flex: 0 0 54px; width: 54px; height: 54px; }
-  .ks-chat-avatar { width: 54px; height: 54px; flex: 0 0 54px; }
+/* 🐂 E193（主公军令 2026-12-29）：头像等比收精致——桌面 38×38 / ≤640px 移动 34×34（双宠共用）；头像与角色名间距桌面 10px、移动 8px */
+@media (max-width: 640px) {
+  .ks-chat-avatar-slot, .ks-chat-avatar { width: 34px; height: 34px; flex: 0 0 34px; }
+  .ks-chat-head-row { gap: 8px; }
 }
 .ks-chat-sophia .ks-chat-avatar { animation-duration: 5.4s; }
 @keyframes ksChatBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }

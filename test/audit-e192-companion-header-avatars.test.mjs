@@ -15,10 +15,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const PKG = createRequire(import.meta.url)('../package.json');
 const BASE = 'bf4aa68'; // 军令基线（E191 提交）
-const END = 'HEAD'; // 🔴 后继化：E193+ 入编时钉到本役提交哈希（见 E188–E191 惯例）
+const END = 'fcbf053'; // 🔴 后继化：E193 入编时钉到本役（E192）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-/** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
+/** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算（后继化 E193：区间已有提交时不再回落暂存区，避免把后继役的改动误记到本役） */
+const committed = () => git('diff', '--name-only', `${BASE}..${END}`).trim() !== '';
+const rg = (...paths) => { const r = committed() ? git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths) : git('diff', '--cached', '--numstat', BASE, '--', ...paths); return r; };
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const SELF = 'test/audit-e192-companion-header-avatars.test.mjs';
 const ASSETS = { milo: 'web/src/assets/familiar_milo_avatar.webp', sophia: 'web/src/assets/familiar_sophia_avatar.webp' };
