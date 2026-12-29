@@ -14,7 +14,7 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const PKG = createRequire(import.meta.url)('../package.json');
 const SELF = 'test/audit-e193-companion-header-avatar-size.test.mjs';
 const BASE = 'fcbf053'; // 军令基线（E192 提交）
-const END = 'HEAD'; // 🔴 后继化：E194+ 入编时钉到本役提交哈希（见 E188–E192 惯例）
+const END = '97cb68f'; // 🔴 后继化：E194 入编时钉到本役（E193）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算 */
 const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };

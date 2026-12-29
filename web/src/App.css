@@ -2690,9 +2690,9 @@ html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.
   }
   .ks-chat-head {
     padding-top: max(20px, calc(env(safe-area-inset-top) + 8px));
-    padding-bottom: 6px;
+    padding-bottom: 0px; /* 🐂 E194：6 → 0（分割线及其下再上移 6px，累计 12px） */
   }
-  .ks-chat-status { margin-top: -4px; }
+  .ks-chat-status { margin-top: -10px; } /* 🐂 E194：-4 → -10（默契行及其下再上移 6px） */
 }
 
 /* ═══ 🐂 E173.5（主公军令 2026-12-25）：PC 端专属顶栏毫米级文档流联动微调 ═══
@@ -2709,8 +2709,21 @@ html[lang="vi"] .ks-e1714-reroute-cta { overflow-wrap: anywhere; line-height: 1.
    名称 / 灵犀星徽章 / 关闭键全部 0px 位移零改动。本块置于基础规则与移动端覆盖块之后
    （同特异度靠源序覆盖），≥768px 生效，<768px 完全不命中。 */
 @media (min-width: 768px) {
-  .ks-chat-status { margin-top: -4px; }
-  .ks-chat-head { padding-bottom: 6px; }
+  .ks-chat-status { margin-top: -10px; } /* 🐂 E194：-4 → -10（默契行及其下再上移 6px） */
+  .ks-chat-head { padding-bottom: 0px; } /* 🐂 E194：6 → 0（分割线及其下再上移 6px，累计 12px） */
+}
+
+/* ═══ 🐂 E194（主公军令 2026-12-29）：对话舱顶栏三层垂直间距精调（Sophia / Milo 同步，桌面＋移动同步） ═══
+   ① 名称 / ✦ 灵犀星胶囊 / ✕ 关闭键三者作为整组（同一水平中线）上移 7px，落在头像矩形腰线
+      （avatarRect.top + height × 0.50～0.55；E173.2 头像槽既有 -8px 偏移零改动）；
+      仅相对定位微调、不占文档流 ⇒ 顶栏行高与下方三段间距零扰动。
+   ② 默契行 margin-top -4 → -10px、顶栏 padding-bottom 6 → 0px（见上方 767 / 768 两块）：
+      默契行及其下整体 -6px，分割线及其下再 -6px（累计 -12px = 3mm），纯文档流间距，零 translateY。 */
+.ks-chat-head-row > .ks-chat-name,
+.ks-chat-head-row > .ks-chat-star,
+.ks-chat-head-row > .ks-chat-close {
+  position: relative;
+  top: -7px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -3864,5 +3877,17 @@ html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-valu
     width: auto;
     margin-left: auto;
     margin-right: auto;
+  }
+}
+
+/* ═══ 📱 E194（主公军令 2026-12-29）：财富解码 /wealth/report 移动端 —— 右上邮箱胶囊对齐 /result 基准 ═══
+   以 /result 为唯一基准源（E191 ① 同式：top = 喇叭 top 10px + safe-top；right = 喇叭 left 对称 12px + safe-right），
+   仅限 @media (max-width: 767px)；作用域锁 .app:has(> .ks-foreground)——该直接子节点为 WealthReportPage
+   加载 / 锁定 / 报错 / 正文四态共用的根容器，首页 / 输入页 / /result 均无 ⇒ 零命中；
+   桌面端（行内 top 24 / right 28）与 /result 规则零改动。 */
+@media (max-width: 767px) {
+  .app:has(> .ks-foreground) > [data-testid="e1637-login-pill"][data-state] {
+    top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
   }
 }
