@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SELF = 'test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs';
 const BASE = 'd3915ca'; // 军令基线（E190 提交）
-const END = 'HEAD'; // 🔴 后继化：E192+ 入编时钉到本役提交哈希（见 E188/E189 惯例）
+const END = 'bf4aa68'; // 🔴 后继化：E192 入编时钉到本役（E191）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算 */
 const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };

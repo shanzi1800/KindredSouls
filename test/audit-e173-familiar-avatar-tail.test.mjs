@@ -1,8 +1,8 @@
 // 🐂 E173（主公军令 2026-12-25）：首页对话舱 Milo & Sophia 灵宠头像精修专项守卫
 // 锁定：① 新头像资产存在且 512×512 透明底（纯 Node 解析 WebP 头，零依赖）
 //      ② Milo / Sophia 引用正确（对话舱顶栏专用头像；首页「定位我的坐标」主视觉灵宠零改动）
-//      ③ Sophia 朝向与 Milo 一致（静态：无 scaleX(-1) 镜像残留；行为：双图尾巴同在左侧、尾尖翘至头顶上方，
-//         且 Sophia 轮廓与「Milo 镜像」相似度显著低于与 Milo 正像 —— 需 venv python＋Pillow，缺则跳过行为段）
+//      ③ Sophia 朝向与 Milo 一致（静态：无 scaleX(-1) 镜像残留；行为段后继化 E192：正面无尾新版双耳对称，
+//         原翘尾判据由 e192 专项审计接管 —— 需 venv python＋Pillow，缺则跳过行为段）
 //      ④ 顶栏头像容器锁定 flex-shrink: 0 且不裁切尾巴（overflow 可见、无圆角裁切、≥44px）
 // 说明：本审计只读源码与静态资产，零网络、零模型调用；全量 test:astro 的历史存量红不在本役范围。
 import { test } from 'node:test';
@@ -104,31 +104,22 @@ test('E173-③a 朝向（静态）：对话舱头像无 scaleX(-1) / 镜像残�
   assert.ok(!/ks-chat-avatar[^>]*style=\{\{[^}]*scale/.test(SHEET), '头像 img 不得内联 scale 翻转');
 });
 
-test('E173-③b 朝向（行为）：双宠头像尾巴同在左侧、尾尖翘至头顶上方，Sophia 非 Milo 镜像', { timeout: 60000 }, (t) => {
+test('E173-③b 朝向（行为）：后继化 E192（2026-12-29）—— 顶栏头像换正面无尾新版，头顶双耳左右对称、无偏侧翘尾', { timeout: 60000 }, (t) => {
   const py = `
 import json
 from PIL import Image
 import numpy as np
-def measure(path, flip):
+def measure(path):
     a = np.array(Image.open(path).convert('RGBA'))[:, :, 3] > 128
-    if flip: a = a[:, ::-1]
     H, W = a.shape
-    # 身体顶：自上而下首个实像素跨度 > 45% 宽的行（尾巴细、身体宽）
-    L = np.argmax(a, axis=1); R = W - 1 - np.argmax(a[:, ::-1], axis=1)
-    wdt = np.where(a.any(axis=1), R - L + 1, 0)
-    body_top = int(np.where(wdt > 0.45 * W)[0].min())
-    # 中上段（25%–40% 高）：尾巴沿左侧弧线 ⇒ 左 1/3 实像素须远多于右 1/3
+    y0 = int(np.where(a.any(axis=1))[0].min())
+    ears = a[y0:y0 + int(H * 0.12)]
     mid = a[int(H * 0.25):int(H * 0.40)]
-    left = int(mid[:, :W // 3].sum()); right = int(mid[:, 2 * W // 3:].sum())
-    # 身体顶以上＝尾尖翘顶区
-    above = a[:body_top]; xs = np.where(above.any(axis=0))[0]
-    return {'left': left, 'right': right, 'above': int(above.sum()),
-            'tip_xmin': round(float(xs.min()) / W, 3), 'tip_xmax': round(float(xs.max()) / W, 3), 'W': W, 'H': H}
+    return {'ear_l': int(ears[:, :W // 2].sum()), 'ear_r': int(ears[:, W // 2:].sum()),
+            'mid_l': int(mid[:, :W // 3].sum()), 'mid_r': int(mid[:, 2 * W // 3:].sum()), 'W': W, 'H': H}
 out = {}
 for who in ['milo', 'sophia']:
-    path = 'web/src/assets/familiar_%s_avatar.webp' % who
-    out[who] = measure(path, False)
-    out[who + '_mirror'] = measure(path, True)
+    out[who] = measure('web/src/assets/familiar_%s_avatar.webp' % who)
 print(json.dumps(out))
 `;
   const res = spawnSync('python3', ['-c', py], { cwd: ROOT, encoding: 'utf8' });
@@ -139,11 +130,10 @@ print(json.dumps(out))
   assert.equal(res.status, 0, 'PIL 解码头像失败：' + String(res.stderr).slice(0, 300));
   const d = JSON.parse(res.stdout);
   for (const who of ['milo', 'sophia']) {
-    const v = d[who], mv = d[who + '_mirror'];
-    assert.ok(v.left > v.right * 5 + 100, `${who} 尾巴须沿左侧弧线（中上段左 1/3=${v.left} vs 右 1/3=${v.right}）`);
-    assert.ok(mv.left < mv.right, `${who} 镜像后判据须反转（否则判据无效）：镜像左 ${mv.left} / 右 ${mv.right}`);
-    assert.ok(v.above > 5000, `${who} 尾尖须翘至头顶上方（身体顶以上实像素 ${v.above}）`);
-    assert.ok(v.tip_xmin >= 0.08 && v.tip_xmax > 0.55 && v.tip_xmax <= 0.8, `${who} 尾尖须卷至头顶上方：x ${v.tip_xmin}–${v.tip_xmax}（右界须越过中线）`);
+    const v = d[who];
+    assert.ok(v.ear_l > 300 && v.ear_r > 300, `${who} 头顶须双耳并列（左耳 ${v.ear_l} / 右耳 ${v.ear_r} 实像素）`);
+    assert.ok(v.ear_l / v.ear_r > 0.45 && v.ear_l / v.ear_r < 2.2, `${who} 双耳须左右对称（左 ${v.ear_l} / 右 ${v.ear_r}）`);
+    assert.ok(v.mid_l / v.mid_r > 0.5 && v.mid_l / v.mid_r < 2, `${who} 中上段须左右对称（无偏侧尾巴：左 ${v.mid_l} / 右 ${v.mid_r}）`);
   }
 });
 
@@ -250,29 +240,25 @@ test('E173.1-⑦ 透明底净化：四角 Alpha=0 · 主体外围零杂点零水
     }
   });
 });
-test('E173.1-⑧ 双宠体量均衡：512 画布 · 主体高度 94%–96% · 上下 2%–3% 呼吸边 · 非空占比偏差 <0.05', { timeout: 60000 }, (t) => {
+test('E173.1-⑧ 双宠体量均衡：后继化 E192 —— 512 画布 · 主体高度 86%–89% · 上下呼吸边 5.5%–7% · 双宠左右各自对称 · 非空占比偏差 <0.05', { timeout: 60000 }, (t) => {
   pyProbe(t, (d) => {
     const m = d.milo, s = d.sophia;
     for (const [who, v] of [['milo', m], ['sophia', s]]) {
       const ratio = v.body_h / v.h;
-      assert.ok(ratio >= 0.94 && ratio <= 0.96, `${who} 主体高度占比须 94%–96%（E173.2 收紧无用留白，实得 ${(ratio * 100).toFixed(1)}%）`);
+      assert.ok(ratio >= 0.86 && ratio <= 0.89, `${who} 主体高度占比须 86%–89%（E192 正面无尾版四周 6%–8% 呼吸留白，实得 ${(ratio * 100).toFixed(1)}%）`);
       const [x0, y0, x1, y1] = v.bbox;
       for (const [side, px] of [['top', y0], ['bottom', v.h - 1 - y1]]) {
         const p = px / v.h;
-        assert.ok(p >= 0.02 && p <= 0.03, `${who} ${side} 呼吸边须 2%–3%（实得 ${(p * 100).toFixed(1)}%）`);
+        assert.ok(p >= 0.055 && p <= 0.07, `${who} ${side} 呼吸边须 5.5%–7%（实得 ${(p * 100).toFixed(1)}%）`);
       }
-      // 水平方向：定稿原画为竖长 C 形构图，左右必然宽于 4%–6%（强行填满＝扭曲角色，违军令红线）；
-      // 只要求 ≥4% 不裁切且不超 20%，并锁定双宠左右留白一致（体量严格对齐）。
-      for (const [side, px] of [['left', x0], ['right', v.w - 1 - x1]]) {
-        const p = px / v.w;
-        assert.ok(p >= 0.04 && p <= 0.20, `${who} ${side} 呼吸边须 ≥4% 留足余量（实得 ${(p * 100).toFixed(1)}%）`);
-      }
+      // 水平方向：正面构图双宠宽窄不一（Sophia 银白壳略窄、Milo 黑曜壳略宽），只要求 ≥5% 不裁切且左右对称
+      const l = x0 / v.w, r = (v.w - 1 - x1) / v.w;
+      assert.ok(l >= 0.05 && r >= 0.05, `${who} 左右呼吸边须 ≥5%（实得 左 ${(l * 100).toFixed(1)}% / 右 ${(r * 100).toFixed(1)}%）`);
       assert.ok(Math.abs(x0 - (v.w - 1 - x1)) <= 2, `${who} 主体须水平居中（左 ${x0} / 右 ${v.w - 1 - x1}）`);
-      assert.ok(v.opaque > 0.30 && v.opaque < 0.65, `${who} 非空像素占比异常：${v.opaque}`);
+      assert.ok(v.opaque > 0.40 && v.opaque < 0.65, `${who} 非空像素占比异常：${v.opaque}`);
     }
     assert.ok(Math.abs(m.opaque - s.opaque) < 0.05, `双宠非空像素占比须均衡（Milo ${m.opaque} / Sophia ${s.opaque}）`);
     assert.ok(Math.abs(m.body_h - s.body_h) <= 2, `双宠主体高度须一致（${m.body_h} / ${s.body_h}）`);
-    assert.ok(Math.abs(m.bbox[0] - s.bbox[0]) <= 6, `双宠水平落位须一致（${m.bbox[0]} / ${s.bbox[0]}）`);
   });
 });
 test('E173.1-⑨ 废除硬拼贴：生产链路不得引用旧 build_avatar.py / 旧尾层素材拼接', () => {
