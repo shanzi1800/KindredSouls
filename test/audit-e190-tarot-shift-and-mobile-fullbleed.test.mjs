@@ -11,10 +11,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const SELF = 'test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs';
 const BASE = 'a8127b6'; // 军令基线（E189 提交）
+const END = 'd3915ca'; // 🔴 后继化（E191 入编 2026-12-29）：E191 军令钦点 App.css 微创 ⇒ 区间终点由 HEAD 钉到 E190 提交 d3915ca（本役零改动结论恒以封箱区间核算）
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-/** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..HEAD 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
-const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..HEAD`, '--', ...paths); return r.trim() ? r : git('diff', '--name-only', '--cached', BASE, '--', ...paths); };
+/** 核算区间恒为 BASE..END（a8127b6..d3915ca，E190 封箱区间） */
+const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
+const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r; };
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const CSS = read('web/src/App.css');
 const rule = (sel, from = CSS) => { const m = from.match(new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); assert.ok(m, `${sel} 规则缺失`); return m[1]; };

@@ -4157,3 +4157,55 @@ html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-valu
     width: 100%; max-width: 100%; box-sizing: border-box;
   }
 }
+
+
+/* ═══ 📱 E191（主公军令 2026-12-29）：缘分密码 /result 报告页移动端 —— 右上邮箱胶囊与左上喇叭胶囊镜像齐平 × 四大核心方块左右各外扩 6px ═══
+   仅限 @media (max-width: 767px)；作用域沿用 E190 的 .app:has(> .page.result-page)（首页 / 输入页 / /wealth 零命中）。
+   桌面端（>= 768px）邮箱胶囊（行内 top 24 / right 28）与四大方块宽度零改动。 */
+@media (max-width: 767px) {
+  /* ① 邮箱胶囊镜像定位：喇叭胶囊 .ks-bgm-switch = top calc(10px + safe-top) / left calc(12px + safe-left)
+        ⇒ 邮箱胶囊取同一 top 值 + 对称 right 值（行内样式 ⇒ 须 !important 覆盖；z-index 60 > 喇叭 50 不动） */
+  .app:has(> .page.result-page) > [data-testid="e1637-login-pill"][data-state] {
+    top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+  }
+  /* ② 四大核心方块左右各外扩 1.5mm（6px）：对称负外边距 + calc 宽 ⇒ 总宽净增 12px；
+        父框（.ai-insight 内边距 18px）与「✨ AI 深度洞察」标题位置零改动，方块仍落在卡片边框内侧（18px − 6px = 12px 余量） */
+  .page.result-page [data-testid="e158-fold-once"],
+  .page.result-page [data-testid="e158-almanac"],
+  .page.result-page [data-testid="soul-chronicle-card"],
+  .page.result-page [data-testid="tarot-daily-card"] {
+    width: calc(100% + 12px);
+    margin-left: -6px;
+    margin-right: -6px;
+    box-sizing: border-box;
+  }
+  /* 今日塔罗折叠态（E158 折叠条形态）与展开态同源外扩 */
+  .page.result-page [data-testid="e158-bar-tarot"] {
+    width: calc(100% + 12px);
+    margin-left: -6px;
+    margin-right: -6px;
+    box-sizing: border-box;
+  }
+  /* ③ 内部子方框承接 +12px：解除固定窄限宽（.ks-chronicle-card 的 max-width 560px / 子块 max-width 等），流式满宽 */
+  .page.result-page [data-testid="e158-fold-once"] > *,
+  .page.result-page [data-testid="e158-almanac"] > *,
+  .page.result-page [data-testid="soul-chronicle-card"] > *,
+  .page.result-page [data-testid="tarot-daily-card"] > * {
+    max-width: none;
+    box-sizing: border-box;
+  }
+  /* 洞察展开区内的塔罗底牌框、场景切换、月报/年报条同步舒展 */
+  .page.result-page [data-testid="e158-fold-once"] .ks-tarot-frame,
+  .page.result-page [data-testid="e158-fold-once"] [data-testid="e156-scene-switch"] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* 「✦ 管理订阅」等居中自适应小胶囊：不拉伸（外层 text-align:center 容器满宽，按钮本身保持内容宽度） */
+  .page.result-page [data-testid="e1708-manage-subscription"] button,
+  .page.result-page [data-testid="soul-chronicle-card"] .ks-chronicle-cta {
+    width: auto;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
