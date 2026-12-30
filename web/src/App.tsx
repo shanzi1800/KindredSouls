@@ -562,7 +562,11 @@ function InputPage({ onSubmit, onNavigateToWealth, anchor, anchorRequired, onAnc
   const shake = (which: 1 | 2) => {
     if (which === 1) { setShaking1(true); setTimeout(() => setShaking1(false), 300); }
     else { setShaking2(true); setTimeout(() => setShaking2(false), 300); }
+    // 🛡️ E197（主公军令 2026-12-30）：抖动同时把出错日期栏平滑滚回视口中央（手机端滚到底部点按钮也能感知错在哪）
+    try { (which === 1 ? d1Ref : d2Ref).current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* fail-soft */ }
   };
+  // 🛡️ E197：用户修改任意日期输入 ⇒ 自动清除上一轮的报错条
+  React.useEffect(() => { setDateError(''); }, [d1, d2]);
 
   // 🔄 从财富页面返回时，自动弹出选择模式弹窗
   React.useEffect(() => {
@@ -589,11 +593,12 @@ function InputPage({ onSubmit, onNavigateToWealth, anchor, anchorRequired, onAnc
 
   const submit = () => {
     setDateError('');
-    if (!d1 || !d2) { shake(!d1 ? 1 : 2); return; }
+    // 🛡️ E197（主公军令 2026-12-30）：校验失败不再只抖 300ms——把六语错误文案落到 dateError，由按钮上方报错条常驻显示
+    if (!d1 || !d2) { const which = !d1 ? 1 : 2; setDateError(t('common.errorIncomplete')); shake(which); return; }
     const err1 = validateDate(d1);
-    if (err1) { shake(1); return; }
+    if (err1) { setDateError(err1); shake(1); return; }
     const err2 = validateDate(d2);
-    if (err2) { shake(2); return; }
+    if (err2) { setDateError(err2); shake(2); return; }
     // 🛡️ E195-A：月通 / VIP 尚无锚定的首次提交 ⇒ 轻量确认弹窗（防手滑把朋友生日锁成本人；「返回修改」零请求）
     if (anchorRequired && !e195Locked && !e195ConfirmedRef.current) { setE195ConfirmOpen(true); return; }
     e195ConfirmedRef.current = false;
@@ -855,6 +860,10 @@ function InputPage({ onSubmit, onNavigateToWealth, anchor, anchorRequired, onAnc
       </div>
       {/* 🆕 E151-刀三（军令 2026-11-24）：数据最小化信任护栏——隐私承诺小字＋一键清除（两击确认） */}
       <BirthPrivacyNote />
+      {/* 🛡️ E197（主公军令 2026-12-30）：日期校验报错条——紧贴「解锁坐标」按钮正上方（六语复用 common.error* 键；anywhere 兼容泰/法/西/越长文案） */}
+      {dateError && (
+        <p className="ks-e197-date-error" role="alert" data-testid="e197-date-error" lang={lang} style={{ overflowWrap: 'anywhere' }}>{dateError}</p>
+      )}
       {/* 🌌 45-B5：CTA 移出蓝框 · 框下方（对齐财富按钮规格；压平 .btn 自带 40px 下边距使条款紧贴） */}
       {/* 🤝 E156：单一主按钮，文案随胶囊切换（情爱＝测算缘分） */}
       <button className="btn btn-primary" data-testid="e156-cta" onClick={submit} style={{ marginTop: '16px', marginBottom: 0 }}>{ctaLabel}</button>
@@ -880,6 +889,8 @@ function InputPage({ onSubmit, onNavigateToWealth, anchor, anchorRequired, onAnc
         {/* ⚖️ E127：法律条款原位弹窗（z-150 毛玻璃＋暗金边框；关闭后表单数据 100% 留存）。
             href 保留——中键/新标签直达独立路由页（/privacy-policy fixed 全屏渲染）。 */}
         {legalModal && <LegalTermsModal type={legalModal} lang={lang} onClose={() => setLegalModal(null)} />}
+        {/* 🛡️ E197：iOS Safari 悬浮工具栏安全区留白（占位件；内容层内距字面量按 E167/E172 审计零改动） */}
+        <div className="ks-e197-safe-bottom" aria-hidden="true" />
       </div>
     </div>
   );
@@ -3180,19 +3191,25 @@ export default function App() {
   //   游客 / 单次 / 三场景包：e195Member=false ⇒ anchor 不下发，InputPage 自由填写 100% 不变。
   const [e195Anchor, setE195Anchor] = useState<{ birthDate: string; birthTime?: string | null } | null>(null);
   const [e195Member, setE195Member] = useState(false);
+  // 🛡️ E197（主公军令 2026-12-30）：会员锚定只认「登录会话的真实账号 ID」（session.user.id），
+  //   严禁再用本地随机 ks_user_id 查 user_profiles（该 ID 与账号无关 ⇒ 永远查不到行 ⇒ VIP 被误判为游客）。
+  //   登录 / 刷新 / 退出均经 onAuthStateChange 重新拉取；退出即清空会员态与锚定，防止切换账号残留锁态。
+  const [e195AuthUid, setE195AuthUid] = useState<string | null>(null);
   React.useEffect(() => {
-    if (!userId) { setE195Anchor(null); setE195Member(false); return; }
+    const e197Apply = (uid: string | null) => setE195AuthUid(uid);
+    supabase.auth.getSession().then(({ data: { session } }) => e197Apply(session?.user?.id || null)).catch(() => e197Apply(null));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => e197Apply(session?.user?.id || null));
+    return () => subscription.unsubscribe();
+  }, []);
+  React.useEffect(() => {
+    if (!e195AuthUid) { setE195Anchor(null); setE195Member(false); return; }
     let e195Alive = true;
     (async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const e195Token = session?.access_token;
-        const e195Key = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
-        if (!e195Token || !e195Key) return;
-        const r = await fetch(`${SUPABASE_REST_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(userId)}&select=paid_plans,birth_date&limit=1`,
-          { headers: { Authorization: `Bearer ${e195Token}`, apikey: e195Key } });
-        if (!r.ok || !e195Alive) return;
-        const row = (await r.json())?.[0] || {};
+        // 与 WealthReportPage 同款：走携带登录态 JWT 的 Supabase 客户端（RLS 按本人行放行），服务端 auth 中间件同源口径
+        const { data, error } = await supabase.from('user_profiles').select('paid_plans,birth_date').eq('user_id', e195AuthUid).limit(1);
+        if (error || !e195Alive) return;
+        const row: any = (data && data[0]) || {};
         const plans = (row && row.paid_plans && typeof row.paid_plans === 'object') ? row.paid_plans : {};
         const na = (plans.natal_anchor && typeof plans.natal_anchor === 'object') ? plans.natal_anchor : null;
         const e195Norm = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) ? v.slice(0, 10) : '';
@@ -3202,7 +3219,7 @@ export default function App() {
       } catch { /* fail-soft：无锚定态 */ }
     })();
     return () => { e195Alive = false; };
-  }, [userId]);
+  }, [e195AuthUid]);
   // Track current language in React state (always in sync with i18n)
   const [currentLang, setCurrentLang] = useState<'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'>(() => (i18n.language as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi') || 'en');
 // ✅ Restore result page after OAuth login or payment success (not every refresh)

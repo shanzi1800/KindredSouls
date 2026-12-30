@@ -3891,3 +3891,22 @@ html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-valu
     right: calc(12px + env(safe-area-inset-right, 0px)) !important;
   }
 }
+
+/* 🛡️ E197（主公军令 2026-12-30）：缘分输入页日期校验报错条（紧贴主按钮上方；与 .date-error-border 同款朱红） */
+.ks-e197-date-error {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(224, 92, 92, 0.55);
+  border-radius: 10px;
+  background: rgba(224, 92, 92, 0.12);
+  color: #FFB4B4;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* 🛡️ E197：表单底部安全区留白占位件——60px（内容层内距）+ 36px + iOS 安全区 = 主按钮与隐私说明完整悬于悬浮工具栏上方 */
+.ks-e197-safe-bottom {
+  height: calc(36px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
