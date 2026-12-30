@@ -175,10 +175,11 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   const diff = execFileSync('git', ['diff', '--numstat', '--', 'server.js', 'api/', 'companion/'], { cwd: REPO, encoding: 'utf8' }).trim();
   const cached = execFileSync('git', ['diff', '--cached', '--numstat', '--', 'server.js', 'api/', 'companion/'], { cwd: REPO, encoding: 'utf8' }).trim();
   const rows = (raw) => String(raw || '').trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
-  const E188_ALLOWED = new Set(['companion/routes.mjs', 'companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs']); // 🩹 E188 后继化：军令钦点灵宠伴侣三文件（城市脏档自愈 / UTC 兜底封堵 / 口吻时态短规则）
+  const E188_ALLOWED = new Set(['companion/routes.mjs', 'companion/personaVoice.mjs', 'companion/e171PromptSlim.mjs', 'companion/e195UiAndPublicTruth.mjs']); // 🩹 E188 后继化：军令钦点灵宠伴侣三文件（城市脏档自愈 / UTC 兜底封堵 / 口吻时态短规则）；🛡️ E195-B 后继化：界面机制与公开信息真值卡（纯函数模块，日常闲聊零注入）
   const outside = rows(diff).concat(rows(cached)).filter((r) => !/server\.js$/.test(r[2] || '') && !E188_ALLOWED.has(r[2] || ''));
   assert.deepEqual(outside, [], 'api/ 与 companion/ 须零字节改动');
-  const lines = rows(diff).concat(rows(cached)).reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
+  // 🛡️ E195-B 后继化：行数口径收窄为仅 server.js（白名单内的 companion/ 纯函数模块不得计入「server.js 外科增删」）
+  const lines = rows(diff).concat(rows(cached)).filter((r) => /server\.js$/.test(r[2] || '')).reduce((a, r) => a + Number(r[0]) + Number(r[1]), 0);
   // ✦ E182 后继化：E180 已封箱入库，干净工作树 lines=0 属正常；改以源码内容锚保住防线（不依赖脏树）
   assert.ok(lines <= 35, `server.js 外科增删须 ≤35 行（实为 ${lines}）`);
   assert.ok(SERVER.includes('[E180] once quota deny scene=') && SERVER.includes('reason=${_e162OnceQ.reason'),
@@ -200,7 +201,7 @@ test('E180-⑤ 外科边界守卫：server.js ≤35 行且仅配额预检段，a
   // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E190 入编 2026-12-28）：E190 专项审计续接 E189 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E191 入编 2026-12-29）：E191 专项审计续接 E190 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
-  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e179-coordinate-cards-and-three-tracks.test.mjs ' + SELF + ' test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs test/audit-e195b-companion-truth-card.test.mjs&&'), '✦ E181 后继化：须续接 E179 之后同一末段（不新开链段）');
   // 既有契约保护
   assert.ok(read('web/src/App.css').includes('/* ═══ 🌌 E172'), 'audit-e1725 App.css 切片锚点未触碰');
   assert.ok(!read('web/src/App.tsx').includes("reportType: 'once'"), '严禁给 /api/ai-advisor 强行注入 reportType:once');

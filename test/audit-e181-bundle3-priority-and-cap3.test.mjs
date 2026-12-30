@@ -135,6 +135,7 @@ test('E181-⑤ 四处零改动守卫：web/ api/ companion/ db/ 零改动；serv
       'web/src/App.css', 'web/src/components/E158Fold.tsx', // ✦ E189 后继化：/result 折叠条排版锁（App.tsx / resonanceI18n 已在白名单）
       'web/src/assets/familiar_milo_avatar.webp', 'web/src/assets/familiar_sophia_avatar.webp', // ✦ E192 后继化：对话舱顶栏头像换正面无尾新版（纯静态资产）
       'web/src/lib/e195AnchorCopy.mjs', 'web/src/lib/e195AnchorCopy.d.mts', // 🛡️ E195-A 后继化：本人本命锚定六语词典（纯数据模块）
+      'web/src/lib/e169CompanionAnswer.mjs', 'companion/e195UiAndPublicTruth.mjs', // 🛡️ E195-B 后继化：灵宠权益真源封口 + 界面机制真值卡（纯函数 / 六语数据模块）
       ...['zh', 'en', 'fr', 'es', 'th', 'vi'].map((l) => `web/src/i18n/locales/${l}.json`),
     ].includes(f);
     assert.deepEqual(rs.filter((r) => !/server\.js$/.test(r[2] || '') && !E182_ALLOWED(r[2] || '')), [],
@@ -150,7 +151,7 @@ test('E181-⑤ 四处零改动守卫：web/ api/ companion/ db/ 零改动；serv
   // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E190 入编 2026-12-28）：E190 专项审计续接 E189 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E191 入编 2026-12-29）：E191 专项审计续接 E190 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
-  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + ' test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs&&'), '须续接 E180 之后同一末段（不新开链段）');
+  assert.ok(astro.includes('test/audit-e180-bundle3-scene-and-engine-triad.test.mjs ' + SELF + ' test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs test/audit-e195b-companion-truth-card.test.mjs&&'), '须续接 E180 之后同一末段（不新开链段）');
   const SELF_SRC = read(SELF);
   const MODEL_TOKENS = ['generative' + 'language', 'stream' + 'GenerateContent', 'GEMINI_' + 'API_KEY'];
   assert.ok(!MODEL_TOKENS.some((t) => SELF_SRC.includes(t)), '专项审计严禁任何真实模型调用');

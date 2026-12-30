@@ -15,7 +15,7 @@ const _l = (lang) => (E169_LANGS.includes(String(lang || '').toLowerCase()) ? St
 /* ─────────────── ① 意图识别（末条 user 文本；纯同步正则，微秒级） ─────────────── */
 
 const ENTITLEMENT_RE = {
-  zh: /月通|月度通行证|通行证|月卡|年卡|年费|会员|VIP|订阅|套餐|权益|包含什么|有什么区别|有什么不同|怎么选|三场景包|单次报告|一次性报告|深度报告|月报|年报|解锁|能用几次|能用多久|是永久吗|永久吗|到期|续费|取消|怎么收费|多少钱|什么价/i,
+  zh: /月通|月度通行证|通行证|月卡|年卡|年费|会员|VIP|订阅|套餐|权益|包含什么|有什么区别|有什么不同|怎么选|三场景包|单次报告|一次性报告|深度报告|月报|年报|解锁|权限|有什么权限|单次|帮朋友|代测|能用几次|能用多久|是永久吗|永久吗|到期|续费|取消|怎么收费|多少钱|什么价/i,
   en: /\b(?:monthly pass|kindred pass|all[- ]access|vip|membership|subscri\w*|what(?:'s| is| do)(?: the \w+)? (?:included|include|perks|benefits|get)|difference between|differ\w* (?:between|from)|entitle\w*|perks?|benefits?|pricing|how much (?:does|is|do|cost)|unlock\w*|annual (?:report|membership)|monthly (?:report|membership)|deep report|cancel\w*|renew\w*|how many (?:reports|turns|times)|is it (?:permanent|forever))\b/i,
   fr: /\b(?:abonnement|souscri\w*|adhésion|pass mensuel|vip|avantages?|bénéfices?|droits?|que comprend|qu(?:e|’|')inclut|différence entre|débloqu\w*|déverrouill\w*|rapport annuel|rapport mensuel|rapport approfondi|combien (?:coûte|ça coûte|cela coûte)|prix|tarif|résili\w*|renouvel\w*)\b/i,
   es: /\b(?:suscripci\w*|membres\w*|pase mensual|vip|ventajas?|beneficios?|derechos?|qué incluye|que incluye|diferencia entre|desbloque\w*|informe anual|informe mensual|informe profundo|cuánto (?:cuesta|es|vale)|cuanto (?:cuesta|es|vale)|precio|cancel\w*|renov\w*)\b/i,
@@ -138,6 +138,131 @@ const ENTITLEMENT_RULES = Object.freeze({
   ],
 });
 
+/* ─────────────── ②-b E195-B（主公军令 2026-12-30）：逐档精确真值 · 否定边界 · 本人锚定（对齐 E195-A @ ca933c7） ───────────────
+ *   仍为唯一权益真源（不另建权益表）；仅权益答疑命中轮注入；块内零价格数字（E130 神圣净土同源，价格以首页付费墙为准）。 */
+
+/** 当前账号档位闭集（routes 透传 _e162Sku；未登录 / 无有效订阅 ⇒ free） */
+export const E195_CURRENT_TIERS = Object.freeze(['free', 'single_report', 'resonance_bundle_3', 'kindred_pass_monthly', 'kindred_vip_annual']);
+
+/** 免费体验档名（六语） */
+export const E195_FREE_NAME = Object.freeze({ zh: '免费体验', en: 'Free Experience', fr: 'Expérience gratuite', es: 'Experiencia gratuita', th: 'ประสบการณ์ฟรี', vi: 'Trải nghiệm miễn phí' });
+
+/** 当前档位行（六语）：先准确回应主人当前档位，再按需对比其他档位 */
+export const E195_CURRENT_TIER_LINE = Object.freeze({
+  zh: (n) => `- 主人当前档位：${n}。主人问「我有哪些权限 / 我现在能用什么」时，先按下方真源准确回应主人当前档位，再按需对比其他档位；严禁把别的档位的权益说成主人已拥有。`,
+  en: (n) => `- The host's current tier: ${n}. When asked "what do I have / what can I use now", answer for the host's current tier first, exactly as listed below, and compare other tiers only if needed; never present another tier's perks as something the host already owns.`,
+  fr: (n) => `- Offre actuelle de l’hôte : ${n}. Quand l’hôte demande « qu’ai-je / que puis-je utiliser maintenant », répondez d’abord pour son offre actuelle, exactement selon la liste ci-dessous, et ne comparez les autres offres qu’au besoin ; ne jamais présenter un avantage d’une autre offre comme déjà acquis.`,
+  es: (n) => `- Plan actual del anfitrión: ${n}. Cuando pregunte «¿qué tengo / qué puedo usar ahora», responde primero por su plan actual, tal como figura abajo, y compara otros planes solo si hace falta; nunca presentes ventajas de otro plan como si ya las tuviera.`,
+  th: (n) => `- แพ็กเกจปัจจุบันของเจ้าของ: ${n} เมื่อเจ้าของถามว่า "ฉันมีสิทธิ์อะไร / ใช้อะไรได้ตอนนี้" ให้ตอบตามแพ็กเกจปัจจุบันของเจ้าของก่อน ตรงตามรายการด้านล่าง แล้วจึงเปรียบเทียบแพ็กเกจอื่นเมื่อจำเป็น ห้ามกล่าวถึงสิทธิ์ของแพ็กเกจอื่นราวกับว่าเจ้าของมีอยู่แล้ว`,
+  vi: (n) => `- Gói hiện tại của chủ nhân: ${n}. Khi được hỏi "tôi có những gì / tôi có thể dùng gì bây giờ", hãy trả lời theo gói hiện tại trước, đúng như danh sách dưới đây, chỉ so sánh các gói khác khi cần; tuyệt đối không nói quyền lợi của gói khác như thể chủ nhân đã sở hữu.`,
+});
+
+/** 逐档精确真值（六语）：含什么 / 不含什么 / 是否锁本人 */
+export const E195_TIER_TRUTH = Object.freeze({
+  free: Object.freeze({
+    zh: '不含深度报告、双人月报、任何年度报告与每日塔罗，也不含灵宠深聊；仅可体验基础内容',
+    en: 'no deep reports, pair monthly reports, annual reports or daily tarot, and no deep familiar chat; only the basic experience is available',
+    fr: 'aucun rapport approfondi, rapport mensuel de duo, rapport annuel ou tarot quotidien, ni échanges approfondis avec le familier ; seule l’expérience de base est disponible',
+    es: 'sin informes profundos, informes mensuales de pareja, informes anuales ni tarot diario, y sin conversación profunda con el espíritu; solo la experiencia básica',
+    th: 'ไม่รวมรายงานเจาะลึก รายงานรายเดือนคู่ รายงานรายปี และไพ่ทาโรต์รายวัน รวมถึงไม่รวมการสนทนาลึกกับคู่หูดาว ใช้ได้เพียงประสบการณ์พื้นฐาน',
+    vi: 'không có báo cáo chuyên sâu, báo cáo tháng cho cặp đôi, báo cáo năm hay Tarot hằng ngày, cũng không có trò chuyện sâu với linh thú; chỉ có trải nghiệm cơ bản',
+  }),
+  single_report: Object.freeze({
+    zh: '含：所选那一份深度报告（缘分侧＝1 对双人 × 1 个场景，或财富侧＝个人先天财富深度报告）、首日塔罗 1 次、幸福坐标卡、可以找我聊 10 轮；不含双人月报与任何年度报告；不锁账号本人，可按次付费帮亲友单测',
+    en: 'includes: the one deep report chosen (on the resonance side = 1 pair × 1 scene, or on the wealth side = the personal innate wealth deep report), first-day tarot ×1, the Happiness Coordinate Card and 10 chats with me; excludes pair monthly reports and every annual report; it does not lock the account holder, so it can be bought to run a single reading for a friend or relative',
+    fr: 'inclut : le seul rapport approfondi choisi (côté résonance = 1 duo × 1 dimension, ou côté richesse = le rapport approfondi de richesse innée personnelle), le tarot du premier jour ×1, la Carte Coordonnées du Bonheur et 10 échanges avec le familier ; exclut les rapports mensuels de duo et tous les rapports annuels ; il ne verrouille pas le titulaire du compte et peut être acheté pour une lecture unique pour un proche',
+    es: 'incluye: el único informe profundo elegido (en resonancia = 1 pareja × 1 dimensión, o en riqueza = el informe profundo de riqueza innata personal), el tarot del primer día ×1, la Tarjeta de Coordenadas de Felicidad y 10 conversaciones con el espíritu; excluye los informes mensuales de pareja y todos los informes anuales; no bloquea al titular de la cuenta, así que puede comprarse para una lectura única de un familiar o amigo',
+    th: 'รวม: รายงานเจาะลึกที่เลือก 1 ฉบับ (ฝั่งความสัมพันธ์ = 1 คู่ × 1 มิติ หรือฝั่งความมั่งคั่ง = รายงานเจาะลึกมั่งคั่งโดยกำเนิดส่วนตัว) ไพ่ทาโรต์วันแรก 1 ครั้ง บัตรพิกัดความสุข และสนทนากับคู่หูดาว 10 รอบ ไม่รวมรายงานรายเดือนคู่และรายงานรายปีทุกชนิด ไม่ผูกตัวเจ้าของบัญชี จึงซื้อเพื่อดูให้เพื่อนหรือคนใกล้ชิดครั้งเดียวได้',
+    vi: 'gồm: một báo cáo chuyên sâu đã chọn (phía tình duyên = 1 cặp × 1 chiều, hoặc phía tài lộc = báo cáo chuyên sâu tài lộc bẩm sinh cá nhân), Tarot ngày đầu ×1, Thẻ Tọa độ Hạnh phúc và 10 lượt trò chuyện cùng linh thú; không gồm báo cáo tháng cho cặp đôi và mọi báo cáo năm; không ràng buộc chủ tài khoản, có thể mua để xem cho người thân hoặc bạn bè một lần',
+  }),
+  resonance_bundle_3: Object.freeze({
+    zh: '含：同一对双人的情爱、商道、挚友三份深度报告、首日塔罗 3 次、可以找我聊 20 轮；不含财富报告、双人月报与任何年度报告；不锁账号本人',
+    en: 'includes: three deep reports for the same pair across Romance, Business and Friendship, first-day tarot ×3 and 20 chats with me; excludes wealth reports, pair monthly reports and every annual report; it does not lock the account holder',
+    fr: 'inclut : trois rapports approfondis pour le même duo dans les dimensions Amour, Affaires et Amitié, le tarot du premier jour ×3 et 20 échanges avec le familier ; exclut les rapports richesse, les rapports mensuels de duo et tous les rapports annuels ; il ne verrouille pas le titulaire du compte',
+    es: 'incluye: tres informes profundos para la misma pareja en Romance, Negocios y Amistad, el tarot del primer día ×3 y 20 conversaciones con el espíritu; excluye los informes de riqueza, los informes mensuales de pareja y todos los informes anuales; no bloquea al titular de la cuenta',
+    th: 'รวม: รายงานเจาะลึก 3 ฉบับสำหรับคู่เดียวกันในมิติความรัก ธุรกิจ และมิตรภาพ ไพ่ทาโรต์วันแรก 3 ครั้ง และสนทนากับคู่หูดาว 20 รอบ ไม่รวมรายงานความมั่งคั่ง รายงานรายเดือนคู่ และรายงานรายปีทุกชนิด ไม่ผูกตัวเจ้าของบัญชี',
+    vi: 'gồm: ba báo cáo chuyên sâu cho cùng một cặp ở Tình yêu, Sự nghiệp và Tình bạn, Tarot ngày đầu ×3 và 20 lượt trò chuyện cùng linh thú; không gồm báo cáo tài lộc, báo cáo tháng cho cặp đôi và mọi báo cáo năm; không ràng buộc chủ tài khoản',
+  }),
+  kindred_pass_monthly: Object.freeze({
+    zh: '缘分双人侧（须包含账号已锚定的本人星盘）：情爱、商道、挚友双人深度报告每月 9 份（每日上限 3 份）；双人月报每月 3 份（独立额度，不占深报）；不含财富年度报告，也不含任何双人年度报告（所有年度报告均为 VIP 年度全通专属）。财富侧：个人先天财富深度报告 ＋ 财富月报（每月 1 份）。灵宠与塔罗：每日塔罗每月 45 次、每日 2 次；灵宠深聊每月 450 轮、每日 25 轮；支持 2 台设备同时在线；灵魂成长年鉴需连续订阅满 6 个月开放',
+    en: 'Resonance pair side (must include the account holder’s anchored natal chart): Romance, Business and Friendship pair deep reports 9 per month (3 per day); pair monthly reports 3 per month (a separate allowance that does not use deep-report quota); excludes the wealth annual report and every pair annual report (all annual reports belong to VIP Annual All-Access only). Wealth side: the personal innate wealth deep report + the wealth monthly report (1 per month). Familiar and tarot: daily tarot 45 per month and 2 per day; deep familiar chat 450 turns per month and 25 per day; 2 devices online at the same time; the Soul Growth Almanac opens after 6 consecutive months of subscription',
+    fr: 'Côté résonance (doit inclure le thème natal ancré du titulaire du compte) : rapports approfondis de duo Amour, Affaires et Amitié 9 par mois (3 par jour) ; rapports mensuels de duo 3 par mois (un quota séparé qui n’emprunte pas aux rapports approfondis) ; exclut le bilan annuel richesse et tous les rapports annuels de duo (tous les rapports annuels sont réservés au VIP Annuel Intégral). Côté richesse : rapport approfondi de richesse innée personnelle + rapport mensuel richesse (1 par mois). Familier et tarot : tarot quotidien 45 par mois et 2 par jour ; échanges approfondis avec le familier 450 tours par mois et 25 par jour ; 2 appareils en ligne en même temps ; l’Almanach de Croissance de l’Âme s’ouvre après 6 mois d’abonnement consécutifs',
+    es: 'Lado de resonancia (debe incluir la carta natal anclada del titular de la cuenta): informes profundos de pareja en Romance, Negocios y Amistad 9 al mes (3 al día); informes mensuales de pareja 3 al mes (una cuota independiente que no consume la de informes profundos); excluye el informe anual de riqueza y todos los informes anuales de pareja (todos los informes anuales son exclusivos de VIP Anual Total). Lado de riqueza: informe profundo de riqueza innata personal + informe mensual de riqueza (1 al mes). Espíritu y tarot: tarot diario 45 al mes y 2 al día; conversación profunda con el espíritu 450 turnos al mes y 25 al día; 2 dispositivos en línea a la vez; el Anuario de Crecimiento del Alma se abre tras 6 meses de suscripción consecutivos',
+    th: 'ฝั่งคู่ความสัมพันธ์ (ต้องมีผังดวงชะตาของเจ้าของบัญชีที่ผูกไว้): รายงานเจาะลึกคู่ในมิติความรัก ธุรกิจ และมิตรภาพ เดือนละ 9 ฉบับ (วันละไม่เกิน 3 ฉบับ) รายงานรายเดือนคู่เดือนละ 3 ฉบับ (โควตาแยกต่างหาก ไม่หักจากรายงานเจาะลึก) ไม่รวมรายงานรายปีความมั่งคั่งและรายงานรายปีคู่ทุกชนิด (รายงานรายปีทั้งหมดเป็นสิทธิ์เฉพาะสมาชิก VIP รายปี) ฝั่งความมั่งคั่ง: รายงานเจาะลึกมั่งคั่งโดยกำเนิดส่วนตัว + รายงานรายเดือนความมั่งคั่ง (เดือนละ 1 ฉบับ) คู่หูดาวและทาโรต์: ไพ่ทาโรต์รายวันเดือนละ 45 ครั้ง วันละ 2 ครั้ง สนทนาลึกกับคู่หูดาวเดือนละ 450 รอบ วันละ 25 รอบ ออนไลน์พร้อมกันได้ 2 อุปกรณ์ ปฏิทินเติบโตจิตวิญญาณเปิดหลังสมัครต่อเนื่องครบ 6 เดือน',
+    vi: 'Phía cặp đôi tình duyên (bắt buộc gồm lá số bản mệnh đã neo của chủ tài khoản): báo cáo chuyên sâu cho cặp đôi ở Tình yêu, Sự nghiệp và Tình bạn 9 báo mỗi tháng (tối đa 3 mỗi ngày); báo cáo tháng cho cặp đôi 3 mỗi tháng (hạn mức riêng, không dùng chung hạn mức báo cáo chuyên sâu); không gồm báo cáo năm tài lộc và mọi báo cáo năm cho cặp đôi (mọi báo cáo năm chỉ thuộc VIP Toàn Quyền Năm). Phía tài lộc: báo cáo chuyên sâu tài lộc bẩm sinh cá nhân + báo cáo tháng tài lộc (1 mỗi tháng). Linh thú và Tarot: Tarot hằng ngày 45 mỗi tháng và 2 mỗi ngày; trò chuyện sâu với linh thú 450 lượt mỗi tháng và 25 mỗi ngày; 2 thiết bị trực tuyến cùng lúc; Ngọc thư Tăng trưởng Linh hồn mở sau 6 tháng đăng ký liên tục',
+  }),
+  kindred_vip_annual: Object.freeze({
+    zh: '含月度通行证全部基础权益并全面升级。缘分双人侧（须包含账号已锚定的本人星盘）：双人深度报告每月 15 份（每年 180 份、每日上限 5 份）；双人月报每月 5 份；双人年度报告每自然年最多 5 份（按总份数计，含本人在情爱、商道、挚友三场景中自由组合；每份自首测次月 1 日起覆盖连续 12 个月，期满前 30 天可续卷；重复回看已生成报告不扣次数）。财富侧：个人先天财富深度报告 ＋ 财富月报 ＋ 财富年度报告每自然年 1 份（按澳洲财年 7 月 1 日至次年 6 月 30 日编排，每年 5 月 1 日至 6 月 30 日可提前启封新财年卷）。灵宠、年鉴与塔罗：灵魂成长年鉴立即解锁；每日塔罗每月 45 次、每日 3 次、每年 540 次；灵宠深聊每月 500 轮、每日 25 轮、每年 6000 轮，记忆窗口更长；支持 2 台设备同时在线',
+    en: 'includes every basic perk of the monthly pass, fully upgraded. Resonance pair side (must include the account holder’s anchored natal chart): pair deep reports 15 per month (180 per year, 5 per day); pair monthly reports 5 per month; pair annual reports up to 5 per calendar year (counted as total reports, including the holder, freely combined across the Romance, Business and Friendship scenes; each one covers 12 consecutive months starting on the 1st of the month after it was first generated, and can be renewed during the 30 days before it ends; re-reading an already generated report never uses up a count). Wealth side: the personal innate wealth deep report + the wealth monthly report + 1 wealth annual report per calendar year (organised by the Australian financial year, 1 July to 30 June of the next year; the new financial-year volume can be opened early from 1 May to 30 June each year). Familiar, almanac and tarot: the Soul Growth Almanac is unlocked immediately; daily tarot 45 per month, 3 per day and 540 per year; deep familiar chat 500 turns per month, 25 per day and 6000 per year, with a longer memory window; 2 devices online at the same time',
+    fr: 'inclut tous les avantages de base du pass mensuel, entièrement améliorés. Côté résonance (doit inclure le thème natal ancré du titulaire du compte) : rapports approfondis de duo 15 par mois (180 par an, 5 par jour) ; rapports mensuels de duo 5 par mois ; rapports annuels de duo jusqu’à 5 par année civile (comptés en nombre total de rapports, titulaire inclus, librement combinés entre les dimensions Amour, Affaires et Amitié ; chacun couvre 12 mois consécutifs à partir du 1er du mois suivant sa première génération et peut être renouvelé durant les 30 jours avant son terme ; relire un rapport déjà généré ne consomme jamais de compte). Côté richesse : rapport approfondi de richesse innée personnelle + rapport mensuel richesse + 1 bilan annuel richesse par année civile (organisé selon l’exercice fiscal australien, du 1er juillet au 30 juin de l’année suivante ; le volume du nouvel exercice peut être ouvert en avance du 1er mai au 30 juin de chaque année). Familier, almanach et tarot : l’Almanach de Croissance de l’Âme est déverrouillé immédiatement ; tarot quotidien 45 par mois, 3 par jour et 540 par an ; échanges approfondis avec le familier 500 tours par mois, 25 par jour et 6000 par an, avec une fenêtre de mémoire plus longue ; 2 appareils en ligne en même temps',
+    es: 'incluye todas las ventajas básicas del pase mensual, totalmente mejoradas. Lado de resonancia (debe incluir la carta natal anclada del titular de la cuenta): informes profundos de pareja 15 al mes (180 al año, 5 al día); informes mensuales de pareja 5 al mes; informes anuales de pareja hasta 5 por año natural (contados como número total de informes, titular incluido, combinados libremente entre las dimensiones Romance, Negocios y Amistad; cada uno cubre 12 meses consecutivos desde el día 1 del mes siguiente a su primera generación y puede renovarse durante los 30 días anteriores a su fin; volver a leer un informe ya generado nunca consume un conteo). Lado de riqueza: informe profundo de riqueza innata personal + informe mensual de riqueza + 1 informe anual de riqueza por año natural (organizado según el ejercicio fiscal australiano, del 1 de julio al 30 de junio del año siguiente; el volumen del nuevo ejercicio puede abrirse por adelantado del 1 de mayo al 30 de junio de cada año). Espíritu, anuario y tarot: el Anuario de Crecimiento del Alma se desbloquea de inmediato; tarot diario 45 al mes, 3 al día y 540 al año; conversación profunda con el espíritu 500 turnos al mes, 25 al día y 6000 al año, con una ventana de memoria más larga; 2 dispositivos en línea a la vez',
+    th: 'รวมสิทธิ์พื้นฐานทั้งหมดของสมาชิกรายเดือนแบบอัปเกรดทั่วถึง ฝั่งคู่ความสัมพันธ์ (ต้องมีผังดวงชะตาของเจ้าของบัญชีที่ผูกไว้): รายงานเจาะลึกคู่เดือนละ 15 ฉบับ (ปีละ 180 ฉบับ วันละไม่เกิน 5 ฉบับ) รายงานรายเดือนคู่เดือนละ 5 ฉบับ รายงานรายปีคู่ปีปฏิทินละไม่เกิน 5 ฉบับ (นับตามจำนวนฉบับรวม รวมเจ้าของบัญชี เลือกผสมกันได้อิสระในมิติความรัก ธุรกิจ และมิตรภาพ แต่ละฉบับครอบคลุม 12 เดือนต่อเนื่องนับจากวันที่ 1 ของเดือนถัดจากเดือนที่วัดครั้งแรก และต่ออายุได้ในช่วง 30 วันก่อนหมดอายุ การเปิดอ่านซ้ำรายงานที่สร้างแล้วไม่หักจำนวนครั้ง) ฝั่งความมั่งคั่ง: รายงานเจาะลึกมั่งคั่งโดยกำเนิดส่วนตัว + รายงานรายเดือนความมั่งคั่ง + รายงานรายปีความมั่งคั่งปีปฏิทินละ 1 ฉบับ (จัดตามปีงบประมาณของออสเตรเลีย ตั้งแต่ 1 กรกฎาคมถึง 30 มิถุนายนของปีถัดไป เปิดฉบับปีงบใหม่ล่วงหน้าได้ตั้งแต่ 1 พฤษภาคมถึง 30 มิถุนายนของทุกปี) คู่หูดาว ปฏิทิน และทาโรต์: ปฏิทินเติบโตจิตวิญญาณปลดล็อกทันที ไพ่ทาโรต์รายวันเดือนละ 45 ครั้ง วันละ 3 ครั้ง ปีละ 540 ครั้ง สนทนาลึกกับคู่หูดาวเดือนละ 500 รอบ วันละ 25 รอบ ปีละ 6000 รอบ หน่วยความจำยาวขึ้น ออนไลน์พร้อมกันได้ 2 อุปกรณ์',
+    vi: 'gồm mọi quyền lợi cơ bản của thẻ tháng, nâng cấp toàn diện. Phía cặp đôi tình duyên (bắt buộc gồm lá số bản mệnh đã neo của chủ tài khoản): báo cáo chuyên sâu cho cặp đôi 15 mỗi tháng (180 mỗi năm, tối đa 5 mỗi ngày); báo cáo tháng cho cặp đôi 5 mỗi tháng; báo cáo năm cho cặp đôi tối đa 5 mỗi năm dương lịch (tính theo tổng số báo cáo, có chủ tài khoản, kết hợp tự do ở Tình yêu, Sự nghiệp và Tình bạn; mỗi báo cáo kéo dài 12 tháng liên tiếp kể từ ngày 1 của tháng sau khi tạo lần đầu, có thể gia hạn trong 30 ngày trước khi hết hạn; đọc lại báo cáo đã tạo không bao giờ trừ lượt). Phía tài lộc: báo cáo chuyên sâu tài lộc bẩm sinh cá nhân + báo cáo tháng tài lộc + 1 báo cáo năm tài lộc mỗi năm dương lịch (sắp theo năm tài chính Úc, từ 1 tháng 7 đến 30 tháng 6 năm sau; có thể mở sớm tập năm tài chính mới từ 1 tháng 5 đến 30 tháng 6 hằng năm). Linh thú, ngọc thư và Tarot: Ngọc thư Tăng trưởng Linh hồn mở khóa ngay; Tarot hằng ngày 45 mỗi tháng, 3 mỗi ngày và 540 mỗi năm; trò chuyện sâu với linh thú 500 lượt mỗi tháng, 25 mỗi ngày và 6000 mỗi năm, với cửa sổ trí nhớ dài hơn; 2 thiết bị trực tuyến cùng lúc',
+  }),
+});
+
+/** 本命锚定与更正说明（六语） */
+export const E195_ANCHOR_NOTE = Object.freeze({
+  zh: '本命锚定：月度通行证与 VIP 首次在财富页或缘分页测算时，会把本人的出生日期锚定到账号；若不慎填错，可联系 support@kindredsouls.online 协助更正；如需帮朋友单测，可使用不锁本人的单次解锁或三场景包',
+  en: 'Natal anchoring: the first time a Monthly Pass or VIP holder runs a reading on the wealth page or the resonance page, their own birth date is anchored to the account; if it was entered by mistake, contact support@kindredsouls.online for a correction; to run a single reading for a friend, use the single-report unlock or the 3-scene bundle, which do not lock the account holder',
+  fr: 'Ancrage natal : la première fois qu’un titulaire du Pass Mensuel ou du VIP effectue une lecture sur la page richesse ou la page résonance, sa propre date de naissance est ancrée au compte ; en cas d’erreur de saisie, contactez support@kindredsouls.online pour une correction ; pour une lecture unique pour un proche, utilisez le déblocage unique ou le pack 3 dimensions, qui ne verrouillent pas le titulaire du compte',
+  es: 'Anclaje natal: la primera vez que un titular del Pase Mensual o de VIP hace una lectura en la página de riqueza o en la de resonancia, su propia fecha de nacimiento queda anclada a la cuenta; si se introdujo por error, escribe a support@kindredsouls.online para corregirla; para una lectura única de otra persona, usa el desbloqueo individual o el pack de 3 dimensiones, que no bloquean al titular de la cuenta',
+  th: 'การผูกผังดวงชะตา: เมื่อสมาชิกรายเดือนหรือสมาชิก VIP วัดครั้งแรกในหน้าความมั่งคั่งหรือหน้าความสัมพันธ์ วันเกิดของตัวเจ้าของจะถูกผูกไว้กับบัญชี หากกรอกผิดโปรดติดต่อ support@kindredsouls.online เพื่อแก้ไข หากต้องการดูให้เพื่อนครั้งเดียว ให้ใช้การปลดล็อกรายครั้งหรือแพ็ก 3 มิติ ซึ่งไม่ผูกตัวเจ้าของบัญชี',
+  vi: 'Neo lá số bản mệnh: lần đầu chủ nhân Gói Tháng hoặc VIP đo ở trang tài lộc hoặc trang hợp duyên, ngày sinh của chính chủ nhân sẽ được neo vào tài khoản; nếu nhập nhầm, hãy liên hệ support@kindredsouls.online để chỉnh sửa; để xem cho người khác một lần, hãy dùng gói mở khóa lẻ hoặc gói 3 chiều, hai gói này không ràng buộc chủ tài khoản',
+});
+
+/** 硬纪律（六语；块尾）：违反即失败 */
+export const E195_HARD_RULES = Object.freeze({
+  zh: [
+    '硬纪律（E195-B 军令，违反即失败）——禁止承诺无限制：严禁承诺「没有每天的时间、轮数或字数限制」。',
+    '严禁说月度通行证包含年度报告，或「没有对象限制」。',
+    '严禁把「按财年整理」套到双人年度报告上（只有财富年度报告按澳洲财年编排）。',
+    '严禁把 VIP 的 5 份双人年度报告说死成「必须 5 个不同人、同一人不能测不同场景」。',
+    '严禁暴露后台防刷冷却秒数或风控阈值。',
+    '必须严格遵守当前会话语言的单语纯净度，自然转述上述真值；中文模式下禁止夹杂英文词（邮箱与档位专名除外）。',
+  ],
+  en: [
+    'Hard rules (E195-B directive — a violation means failure) — never promise unlimited use: never claim there are "no daily limits on time, turns or word count".',
+    'Never say the monthly pass includes annual reports or has "no limit on partners".',
+    'Never apply "organised by fiscal year" to pair annual reports (only the wealth annual report follows the Australian financial year).',
+    'Never present the 5 VIP pair annual reports as "5 different people only, the same person cannot be read in different scenes".',
+    'Never reveal backend anti-abuse cooldown seconds or risk-control thresholds.',
+    'Keep strict single-language purity in the language of this conversation and paraphrase the facts above naturally; never mix in words from another language (the support email and tier names excepted).',
+  ],
+  fr: [
+    'Règles strictes (directive E195-B — toute violation est un échec) — ne jamais promettre un usage illimité : ne jamais affirmer « aucune limite quotidienne de temps, de tours ou de mots ».',
+    'Ne jamais dire que le pass mensuel inclut des rapports annuels ou qu’il n’a « aucune limite de partenaires ».',
+    'Ne jamais appliquer « organisé par exercice fiscal » aux rapports annuels de duo (seul le bilan annuel richesse suit l’exercice fiscal australien).',
+    'Ne jamais présenter les 5 rapports annuels de duo du VIP comme « 5 personnes différentes obligatoirement, la même personne ne peut pas être lue dans plusieurs dimensions ».',
+    'Ne jamais révéler les secondes de temporisation anti-abus ni les seuils de contrôle du backend.',
+    'Respecter strictement la pureté monolingue dans la langue de cette conversation et reformuler naturellement les faits ci-dessus ; ne jamais mélanger les langues (l’adresse du support et les noms des offres exceptés).',
+  ],
+  es: [
+    'Reglas estrictas (directiva E195-B — cualquier infracción es un fallo) — nunca prometer uso ilimitado: nunca afirmar que "no hay límites diarios de tiempo, turnos ni palabras".',
+    'Nunca decir que el pase mensual incluye informes anuales o que "no tiene límite de personas".',
+    'Nunca aplicar "ordenado por ejercicio fiscal" a los informes anuales de pareja (solo el informe anual de riqueza sigue el ejercicio fiscal australiano).',
+    'Nunca presentar los 5 informes anuales de pareja del VIP como "5 personas distintas obligatoriamente, la misma persona no puede leerse en varias dimensiones".',
+    'Nunca revelar los segundos de espera antiabuso ni los umbrales de control de riesgo del sistema.',
+    'Mantener estrictamente la pureza de un solo idioma en la lengua de esta conversación y parafrasear con naturalidad los datos anteriores; nunca mezclar idiomas (salvo el correo de soporte y los nombres de los planes).',
+  ],
+  th: [
+    'กฎเหล็ก (คำสั่ง E195-B — ผิดถือว่าล้มเหลว) — ห้ามรับปากว่าไม่มีการจำกัด: ห้ามบอกว่า "ไม่มีลิมิตเวลา จำนวนรอบ หรือจำนวนคำต่อวัน"',
+    'ห้ามบอกว่าสมาชิกรายเดือนรวมรายงานรายปี หรือ "ไม่จำกัดจำนวนคู่"',
+    'ห้ามนำคำว่า "เรียงตามปีงบประมาณ" ไปใช้กับรายงานรายปีคู่ (มีเพียงรายงานรายปีความมั่งคั่งเท่านั้นที่เรียงตามปีงบประมาณของออสเตรเลีย)',
+    'ห้ามบอกค้างว่ารายงานรายปีคู่ 5 ฉบับของสมาชิก VIP ต้องเป็น "5 คนที่ต่างกันเท่านั้น คนเดียวกันวัดคนละมิติไม่ได้"',
+    'ห้ามเปิดเผยวินาทีคูลดาวน์กันการโกงหรือเกณฑ์ควบคุมความเสี่ยงของระบบ',
+    'ต้องรักษาความบริสุทธิ์ของภาษาเดียวตามภาษาในบทสนทนานี้อย่างเคร่งครัด ถ่ายทอดข้อเท็จจริงข้างต้นอย่างเป็นธรรมชาติ ห้ามปนภาษาอื่น (ยกเว้นอีเมลซัพพอร์ตและชื่อแพ็กเกจ)',
+  ],
+  vi: [
+    'Quy tắc cứng (chỉ thị E195-B — vi phạm là thất bại) — cấm hứa không giới hạn: cấm nói "không giới hạn thời gian, lượt hoặc số chữ mỗi ngày".',
+    'Cấm nói Gói Tháng gồm báo cáo năm hoặc "không giới hạn số người".',
+    'Cấm áp "sắp theo năm tài chính" cho báo cáo năm của cặp đôi (chỉ báo cáo năm tài lộc sắp theo năm tài chính Úc).',
+    'Cấm nói 5 báo cáo năm cho cặp đôi của VIP phải là "5 người khác nhau, cùng một người không thể đo các chiều khác nhau".',
+    'Cấm tiết lộ số giây chờ chống lạm dụng hoặc ngưỡng kiểm soát rủi ro phía máy chủ.',
+    'Phải giữ tuyệt đối thuần nhất một ngôn ngữ theo ngôn ngữ của cuộc trò chuyện này, diễn đạt lại sự thật trên một cách tự nhiên; cấm trộn ngôn ngữ khác (trừ email hỗ trợ và tên các gói).',
+  ],
+});
+
 /** 四档权益行（六语；真源 E162_SKU_PERKS；剔除折扣数字行） */
 export function e169TierPerks(sku, lang) {
   const row = E162_SKU_PERKS[sku];
@@ -230,10 +355,14 @@ export const E169_WEALTH_LINES = Object.freeze({
   kindred_vip_annual: Object.freeze({ zh: '财富侧：有效期内含财富深度报告、财富月报，以及一份财富年度报告（按财年整理）', en: 'Wealth side: while active it includes the wealth deep report, the wealth monthly report, and one wealth annual report (organised by fiscal year)', fr: 'Côté richesse : pendant la validité, inclut le rapport richesse approfondi, le rapport richesse mensuel et un bilan annuel richesse (organisé par exercice fiscal)', es: 'Lado de riqueza: mientras esté activo incluye el informe de riqueza profundo, el informe mensual de riqueza y un informe anual de riqueza (ordenado por ejercicio fiscal)', th: 'ฝั่งความมั่งคั่ง: ตราบที่ยังเป็นสมาชิก รวมรายงานความมั่งคั่งเชิงลึก รายงานรายเดือน และรายงานประจำปีความมั่งคั่ง 1 ฉบับ (เรียงตามปีงบประมาณ)', vi: 'Phía tài lộc: trong thời hạn bao gồm báo cáo tài lộc chuyên sâu, báo cáo tháng tài lộc và một báo cáo năm tài lộc (sắp theo năm tài chính)' }),
 });
 
-/** 权益答疑块（六语；块内零价格数字；权益行经 E170.1 口语化重述；末行＝机械客服尾缀黑名单；🛠️ E170.8：每档补一行财富侧口径） */
-export function e169BuildEntitlementBlock(lang) {
+/** 权益答疑块（六语；块内零价格数字；权益行经 E170.1 口语化重述；末行＝机械客服尾缀黑名单；🛠️ E170.8：每档补一行财富侧口径）
+ *  🛡️ E195-B（主公军令 2026-12-30）：opts.currentTier ∈ E195_CURRENT_TIERS ⇒ 首插「主人当前档位」行；并追加逐档精确真值、
+ *  本命锚定说明与块尾硬纪律（对齐 E195-A @ ca933c7 配额：月通深报 9/月・3/日、双人月报 3/月；VIP 深报 15/月・180/年・5/日、月报 5/月、双人年报 5/年）。 */
+export function e169BuildEntitlementBlock(lang, opts) {
   const l = _l(lang);
   const lines = [ENTITLEMENT_RULES[l]];
+  const tier = opts && E195_CURRENT_TIERS.includes(opts.currentTier) ? opts.currentTier : null;
+  if (tier) lines.push(E195_CURRENT_TIER_LINE[l](tier === 'free' ? E195_FREE_NAME[l] : E169_TIER_NAMES[tier][l]));
   const sep = (l === 'zh' || l === 'th') ? '；' : (l === 'vi' ? '; ' : ' · ');
   const rules = E169_COLLOQUIAL[l] || [];
   const colloquial = (str) => rules.reduce((acc, [re, to]) => acc.replace(re, to), str);
@@ -242,6 +371,11 @@ export function e169BuildEntitlementBlock(lang) {
     lines.push(`- ${E169_TIER_NAMES[sku][l]}（${E169_TIER_SPAN[sku][l]}）：${perks.join(sep)}`);
     lines.push(`  · ${colloquial(E169_WEALTH_LINES[sku][l])}`); // 财富侧口径同样经口语化重述（零硬术语）
   }
+  // 🛡️ E195-B：逐档精确真值（含「本档不含什么」与是否锁本人）＋ 本命锚定说明 ＋ 块尾硬纪律
+  const truthTag = { free: E195_FREE_NAME[l], single_report: E169_TIER_NAMES.single_report[l], resonance_bundle_3: E169_TIER_NAMES.resonance_bundle_3[l], kindred_pass_monthly: E169_TIER_NAMES.kindred_pass_monthly[l], kindred_vip_annual: E169_TIER_NAMES.kindred_vip_annual[l] };
+  for (const t of E195_CURRENT_TIERS) lines.push(`- ${truthTag[t]}：${E195_TIER_TRUTH[t][l]}`);
+  lines.push(`- ${E195_ANCHOR_NOTE[l]}`);
+  for (const r of E195_HARD_RULES[l]) lines.push(`- ${r}`);
   lines.push(`- 客服尾缀黑名单（出现即失败）：${E169_CS_TAILS[l].join(' / ')}。`);
   return lines.join('\n');
 }
@@ -425,6 +559,7 @@ export function e169BuildDeepEmpathyBlock(lang, echoDays) {
 
 export default {
   E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_WEALTH_LINES, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
+  E195_CURRENT_TIERS, E195_FREE_NAME, E195_CURRENT_TIER_LINE, E195_TIER_TRUTH, E195_ANCHOR_NOTE, E195_HARD_RULES,
   e169DetectIntents, e169TierPerks, e169ChatPerks, E169_COLLOQUIAL, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
   e169ReadEcho, e169CaptureEcho, e169EchoDecision, e169MarkEchoAsked, e169BuildEchoLine, e169BuildDeepEmpathyBlock,
 };

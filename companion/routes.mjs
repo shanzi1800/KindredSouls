@@ -14,6 +14,10 @@ import { e177FirewallBlock, e177WrapMemory } from './e177Firewall.mjs';
 //    同置于 @companion-body 标记之外 ⇒ 拼合源码视图零漂移；独立预算 E178_COMPLIANCE_BUDGET=180，
 //    不占 E177 的 200；web/src/ 与 personaVoice.mjs 零改动。
 import { e178ComplianceBlock, e178SafetyFallback, isE178PassiveSupportReply, e178SupportIntent, isE178SafetyFinish } from './e178Compliance.mjs';
+// 🧭 E195-B（主公军令 2026-12-30）：界面机制与公开产品信息真值卡（默契 9 级 / 灵犀星 / 时段标签 / 原理与隐私）。
+//    同置于 @companion-body 标记之外 ⇒ 拼合源码视图零漂移；仅关键词命中轮注入，未命中 ''（0 字节）；
+//    付费权益真源仍在 web/src/lib/e169CompanionAnswer.mjs（本模块不含任何权益数字，防两套真源打架）。
+import { e195BuildUiTruthBlock } from './e195UiAndPublicTruth.mjs';
 export function createFamiliarRoutes(ctx) {
   const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
@@ -805,9 +809,11 @@ async function familiarChatHandler(req, res) {
         //    companion/ 消费侧条件兜底（e169CompanionAnswer.mjs 在 web/src/lib/ 下，本役零改动）。
         //    其末行客服尾缀黑名单含泰语 โปรดติดต่อ，会压掉售后联系措辞 ⇒ 本轮跳过权益块，
         //    由 E178 合规常驻块统一给订阅管理 / Stripe Customer Portal / support@ 指引。
-        if (_e169It.entitlement && !e178SupportIntent(_e164LastUserText, lang)) { console.log(`[E169] entitlement block lang=${lang}`); _b.push(_e169.e169BuildEntitlementBlock(lang)); }
+        if (_e169It.entitlement && !e178SupportIntent(_e164LastUserText, lang)) { console.log(`[E169] entitlement block lang=${lang}`); _b.push(_e169.e169BuildEntitlementBlock(lang, { currentTier: (typeof _e162Sku === 'string' && _e162Sku) ? _e162Sku : 'free' })); } // 🛡️ E195-B：透传账号真实档位（未登录 / 无有效订阅 ⇒ free）
         else if (_e169It.entitlement) { console.log(`[E178] passive support turn lang=${lang} ⇒ skip entitlement block`); }
         if (_e169It.dualTarot) { console.log(`[E169] dual-tarot block lang=${lang}`); _b.push(_e169.e169BuildDualTarotBlock(lang)); }
+        // 🧭 E195-B：界面机制与公开产品真值卡——仅关键词命中轮注入，未命中 ''（0 字节）；与权益块互斥于各自关键词，售后轮不受影响
+        if (typeof e195BuildUiTruthBlock === 'function') { const _e195Ui = e195BuildUiTruthBlock(_e164LastUserText, lang); if (_e195Ui) { console.log(`[E195-B] ui/public truth block lang=${lang}`); _b.push(_e195Ui); } }
         if (_e169Deep) { console.log(`[E169] deep empathy block lang=${lang} echo=${_e169EchoDays}`); _b.push(buildE169DeepEmpathyBlock(_e169, lang, (truth.natal && truth.natal.moon && truth.natal.moon.sign) || '', _e169EchoDays)); }
         else if (_e169EchoDays) { _b.push(_e169.e169BuildEchoLine(lang, _e169EchoDays)); } // 非脆弱轮：仅一行轻回访
         return _b.length ? '\n\n' + _b.join('\n\n') : '';

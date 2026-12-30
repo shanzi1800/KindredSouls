@@ -131,7 +131,7 @@ test('E170.2-①d E169/E170.1 权益注入块照常：口语化重述、零价�
   const i1 = ROUTES.indexOf('// 🆕 E164.1（主公军令 2026-12-07 定稿）', i0);
   assert.ok(i0 > 0 && i1 > i0, '缺 E169 注入块');
   const blk = ROUTES.slice(i0, i1);
-  assert.ok(blk.includes('if (_e169It.entitlement)') && blk.includes('_e169.e169BuildEntitlementBlock(lang)'), '权益块按意图注入');
+  assert.ok(blk.includes('if (_e169It.entitlement)') && blk.includes('_e169.e169BuildEntitlementBlock(lang, { currentTier:'), '权益块按意图注入'); // 🛡️ E195-B 后继化：调用加账号档位透传（意图门控不变）
   assert.ok(blk.includes('if (_e169It.dualTarot)') && blk.includes('_e169.e169BuildDualTarotBlock(lang)'), '双塔罗块按意图注入');
   assert.equal(/_e1701Lane|_e1702Eff|lane ===/.test(blk), false, '注入块不得与分流通道耦合');
 });
