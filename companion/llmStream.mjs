@@ -34,7 +34,18 @@ const FAMILIAR_CHAT_GEN_CONFIG_PLAIN = { temperature: 0.9, topP: 0.95, maxOutput
 //    · FAST_CHAT_THINKING_BUDGET 可覆盖（设 0 ⇒ 一键回到裸奔档）；遇 400 自动剥离 thinkingConfig 的
 //      FAMILIAR_CHAT_GEN_CONFIG_PLAIN 重试护栏 100% 保留 ⇒ 未来模型不接受该字段也零 API 报错风险。
 const E177_FAST_THINKING_BUDGET = (() => { const n = Number(process.env.FAST_CHAT_THINKING_BUDGET); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 128; })();
-const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: E177_FAST_THINKING_BUDGET } };
+// 🛡️ E196（主公军令 2026-12-30）：快通道输出硬上限 800 ⇒ 1600。
+//    · 产线实证（部署 c3823bc5）：权益答疑轮 thoughtTokens=764 / outputTokens=32，二者合计 796 ≈ 800 ⇒ 思考 token 把正文挤到只剩
+//      几十个 token，用户看到「双人深度报告每月 15 份、双人月报每月」半句截断。
+//    · thinkingBudget:128 对产线快通道模型 gemini-3.5-flash 实测未生效（三轮实测思考 528 / 764 / 1156 token），
+//      字段层级（generationConfig.thinkingConfig.thinkingBudget）与官方请求体一致，无放错位置问题 ⇒ 判定该模型按需动态思考、
+//      不接受固定预算上限（与本文件第 11 行「Gemini 4 弃用 thinkingBudget」同理）。字段保留（零 400 风险），
+//      治本改为「提示词控长 ＋ Token 上限兜底」：思考最多吃掉约 1200 token 时，正文仍有 400 token 余量。
+const FAMILIAR_CHAT_GEN_CONFIG_FAST = { temperature: 0.9, topP: 0.95, maxOutputTokens: 1600, thinkingConfig: { thinkingBudget: E177_FAST_THINKING_BUDGET } };
+// 🛡️ E196：权益答疑 / 公开真值卡 / 塔罗解读专用高预算档位（五档对比 ＋ 锚定说明 ＋ 硬纪律的长答疑，防长答断尾）。
+const FAMILIAR_CHAT_GEN_CONFIG_FACT = { temperature: 0.9, topP: 0.95, maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: E177_FAST_THINKING_BUDGET } };
+/** 🛡️ E196：400 兼容壳按生效配置剥离 thinkingConfig 派生（各档位上限随原配置，不再一律回落 1600） */
+function _e196PlainOf(gen) { const g = Object.assign({}, gen || FAMILIAR_CHAT_GEN_CONFIG); delete g.thinkingConfig; return g; }
 // 🆕 E170.2（主公军令 2026-12-15）：深思通道「首字超时熔断」。
 //    · 产线实证（Railway 441a6936）：权益答疑轮被裁进 Hydrogen low ⇒ 单次调用 totalMs=47674（感知段 ≤455ms、零重试零降级）⇒ 用户干等近 30 秒。
 //    · DEEP_LANE_TTFT_TIMEOUT_MS（缺省 6000）：自「发出请求」起算（旧 ttftMs 计时起点在响应头之后 ⇒ 四轮实测恒为 0/1，无法反映真实首字），
@@ -106,7 +117,7 @@ async function streamFamiliarChatGemini({ systemText, messages, signal, onDelta,
   let r = await post(_e1701Gen);
   if (r.status === 400) {
     console.warn('[E66] gemini 400 with thinkingConfig, retry plain');
-    r = await post(FAMILIAR_CHAT_GEN_CONFIG_PLAIN);
+    r = await post(_e196PlainOf(_e1701Gen)); // 🛡️ E196：兼容壳随生效档位上限
   }
   if (!r.ok) {
     const errText = await r.text().catch(() => '');
@@ -218,7 +229,7 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
     body: buildBody(gen),
   });
   let r = await post(_e1701Gen);
-  if (r.status === 400) r = await post(FAMILIAR_CHAT_GEN_CONFIG_PLAIN);
+  if (r.status === 400) r = await post(_e196PlainOf(_e1701Gen)); // 🛡️ E196：兼容壳随生效档位上限
   if (!r.ok) throw new Error(`gemini once http ${r.status}`);
   const j = await r.json();
   _e1702G.onFirstChar(); // 🆕 E170.2：整包抵达 ⇒ 解除熔断计时（后续切块伪流式不再受窗约束）
@@ -243,7 +254,7 @@ async function fetchFamiliarChatGeminiOnce({ systemText, messages, signal, onDel
 }
 
 /** 🐾 E66：DeepSeek 流式（降级通道，OpenAI 兼容 sse）🆕 E170.1：onStats 回传首字耗时与 token 计数（与 Gemini 主通道同款） */
-async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelta, onStats }) {
+async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelta, onStats, maxTokens }) { // 🛡️ E196：maxTokens 可注入（权益答疑 / 真值卡 / 塔罗解读轮放宽至 900）
   const key = process.env.DEEPSEEK_API_KEY;
   if (!key) throw new Error('DEEPSEEK_API_KEY not configured');
   const _e1701T0 = Date.now();
@@ -255,7 +266,7 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
       model: 'deepseek-chat',
       messages: [{ role: 'system', content: systemText }, ...messages],
       temperature: 0.9,
-      max_tokens: 512,
+      max_tokens: Number(maxTokens) > 0 ? Math.floor(Number(maxTokens)) : 512, // 🛡️ E196：缺省 512 零行为变更
       stream: true,
     }),
   });
@@ -304,6 +315,8 @@ async function streamFamiliarChatDeepSeek({ systemText, messages, signal, onDelt
     FAMILIAR_CHAT_GEN_CONFIG,
     FAMILIAR_CHAT_GEN_CONFIG_PLAIN,
     FAMILIAR_CHAT_GEN_CONFIG_FAST, // 🆕 E170.1：快通道生成配置（经 index.mjs 展开注入 routes ctx）
+    FAMILIAR_CHAT_GEN_CONFIG_FACT, // 🛡️ E196：权益答疑 / 真值卡 / 塔罗解读专用高预算档位（经 index.mjs 展开注入 routes ctx）
+    E196_DEEPSEEK_FACT_MAX_TOKENS: 900, // 🛡️ E196：DeepSeek 兜底在上述场景的输出上限
     E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, // 🆕 E170.2：首字熔断错误码与缺省窗（经 index.mjs 展开注入 routes ctx）
     streamFamiliarChatGemini,
     _e69IsCompleteSentence,

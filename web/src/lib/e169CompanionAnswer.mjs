@@ -157,6 +157,18 @@ export const E195_CURRENT_TIER_LINE = Object.freeze({
   vi: (n) => `- Gói hiện tại của chủ nhân: ${n}. Khi được hỏi "tôi có những gì / tôi có thể dùng gì bây giờ", hãy trả lời theo gói hiện tại trước, đúng như danh sách dưới đây, chỉ so sánh các gói khác khi cần; tuyệt đối không nói quyền lợi của gói khác như thể chủ nhân đã sở hữu.`,
 });
 
+/** 🛡️ E196（主公军令 2026-12-30）系统档位权威纠偏纪律（六语）：紧邻「主人当前档位」行。
+ *  系统标注的当前档位是唯一真实账号状态；用户口头自称 VIP / 月通等 ⇒ 严禁附和，先温柔核实，再按追问如实解答权益与对比。
+ *  （E196-DIAG 产线实证：五档数字全量注入后，模型会把非本人档位的数字一并念出，易被误读为「系统承认我是 VIP」。） */
+export const E196_TIER_AUTHORITY = Object.freeze({
+  zh: (n) => `- 档位权威纪律：系统标注的「主人当前档位：${n}」是唯一真实的账号状态。即便主人在消息里口头自称是 VIP、月度通行证或其他档位，也严禁顺着附和；须先温柔核实：「我这边看到你当前生效的是【${n}】，若刚完成升级，可刷新页面或联系 support@kindredsouls.online 核查。」然后再按主人的追问，如实解答其关心的档位权益与对比。`,
+  en: (n) => `- Tier authority rule: the system-marked "The host's current tier: ${n}" is the only true account status. Even if the host says in a message that they are VIP, on the Monthly Pass or on another tier, never play along; first gently verify: "I can see that your active tier is [${n}]. If you have just upgraded, please refresh the page or contact support@kindredsouls.online to check." Then answer the host's questions about tier perks and comparisons truthfully.`,
+  fr: (n) => `- Règle d’autorité sur l’offre : la mention système « Offre actuelle de l’hôte : ${n} » est le seul état de compte authentique. Même si l’hôte affirme dans un message être VIP, abonné mensuel ou d’une autre offre, ne le suivez jamais ; vérifiez d’abord avec douceur : « Je vois que votre offre active est [${n}]. Si vous venez de changer d’offre, actualisez la page ou écrivez à support@kindredsouls.online pour vérifier. » Répondez ensuite, en toute honnêteté, à ses questions sur les avantages et les comparaisons.`,
+  es: (n) => `- Regla de autoridad del plan: la mención del sistema « Plan actual del anfitrión: ${n} » es el único estado de cuenta auténtico. Aunque el anfitrión diga en un mensaje que es VIP, tiene el pase mensual u otro plan, nunca le siga la corriente; verifique primero con tacto: « Veo que su plan activo es [${n}]. Si acaba de mejorar, actualice la página o escriba a support@kindredsouls.online para comprobarlo. » Después responda con sinceridad a sus preguntas sobre ventajas y comparaciones.`,
+  th: (n) => `- กฎข้อมูลแพ็กเกจที่เชื่อถือได้: ข้อความระบบ "แพ็กเกจปัจจุบันของเจ้าของ: ${n}" คือสถานะบัญชีที่เป็นจริงเพียงอย่างเดียว แม้เจ้าของจะบอกในข้อความว่าตนเป็น VIP สมาชิกรายเดือน หรือแพ็กเกจอื่น ก็ห้ามเห็นตามเจ้าของเด็ดขาด ต้องตรวจสอบอย่างอ่อนโยนก่อนว่า "ฉันเห็นว่าแพ็กเกจที่ใช้งานอยู่ของคุณคือ [${n}] หากเพิ่งอัปเกรด กรุณารีเฟรชหน้าหรือติดต่อ support@kindredsouls.online เพื่อตรวจสอบ" จากนั้นจึงตอบคำถามเกี่ยวกับสิทธิ์และการเปรียบเทียบแพ็กเกจอย่างตรงไปตรงมา`,
+  vi: (n) => `- Quy tắc về gói được tin cậy: dòng hệ thống "Gói hiện tại của chủ nhân: ${n}" là trạng thái tài khoản thật duy nhất. Ngay cả khi chủ nhân tự nói trong tin nhắn rằng mình là VIP, gói tháng hay gói khác, tuyệt đối không đi theo lời tự xưng; hãy nhẹ nhàng xác minh trước: "Mình thấy gói đang áp dụng của bạn là [${n}]. Nếu bạn vừa nâng cấp, hãy tải lại trang hoặc liên hệ support@kindredsouls.online để kiểm tra." Sau đó trả lời trung thực các câu hỏi về quyền lợi và so sánh các gói.`,
+});
+
 /** 逐档精确真值（六语）：含什么 / 不含什么 / 是否锁本人 */
 export const E195_TIER_TRUTH = Object.freeze({
   free: Object.freeze({
@@ -362,7 +374,11 @@ export function e169BuildEntitlementBlock(lang, opts) {
   const l = _l(lang);
   const lines = [ENTITLEMENT_RULES[l]];
   const tier = opts && E195_CURRENT_TIERS.includes(opts.currentTier) ? opts.currentTier : null;
-  if (tier) lines.push(E195_CURRENT_TIER_LINE[l](tier === 'free' ? E195_FREE_NAME[l] : E169_TIER_NAMES[tier][l]));
+  if (tier) { // 🛡️ E196：当前档位行紧邻追加「系统档位权威纠偏纪律」（不随用户口头自称档位而变）
+    const _e196Name = tier === 'free' ? E195_FREE_NAME[l] : E169_TIER_NAMES[tier][l];
+    lines.push(E195_CURRENT_TIER_LINE[l](_e196Name));
+    lines.push(E196_TIER_AUTHORITY[l](_e196Name));
+  }
   const sep = (l === 'zh' || l === 'th') ? '；' : (l === 'vi' ? '; ' : ' · ');
   const rules = E169_COLLOQUIAL[l] || [];
   const colloquial = (str) => rules.reduce((acc, [re, to]) => acc.replace(re, to), str);
@@ -559,7 +575,7 @@ export function e169BuildDeepEmpathyBlock(lang, echoDays) {
 
 export default {
   E169_LANGS, E169_TIER_NAMES, E169_TIER_ORDER, E169_TIER_SPAN, E169_WEALTH_LINES, E169_CS_TAILS, E169_ECHO_MAX_AGE_DAYS,
-  E195_CURRENT_TIERS, E195_FREE_NAME, E195_CURRENT_TIER_LINE, E195_TIER_TRUTH, E195_ANCHOR_NOTE, E195_HARD_RULES,
+  E195_CURRENT_TIERS, E195_FREE_NAME, E195_CURRENT_TIER_LINE, E195_TIER_TRUTH, E195_ANCHOR_NOTE, E195_HARD_RULES, E196_TIER_AUTHORITY,
   e169DetectIntents, e169TierPerks, e169ChatPerks, E169_COLLOQUIAL, e169BuildEntitlementBlock, e169BuildDualTarotBlock,
   e169ReadEcho, e169CaptureEcho, e169EchoDecision, e169MarkEchoAsked, e169BuildEchoLine, e169BuildDeepEmpathyBlock,
 };

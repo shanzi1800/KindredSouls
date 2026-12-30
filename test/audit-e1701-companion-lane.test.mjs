@@ -140,7 +140,7 @@ test('E170.1-②a 快通道：请求打到 gemini-3.5-flash ＋ 微思考预算 
     assert.equal(out, '主人，早上好。');
     assert.ok(seen[0].url.startsWith('/v1beta/models/gemini-3.5-flash:streamGenerateContent'), seen[0].url);
     assert.deepEqual(seen[0].body.generationConfig.thinkingConfig, { thinkingBudget: 128 }); // 🔴 后继化 E177：快通道微思考 128（可由 FAST_CHAT_THINKING_BUDGET 覆盖）
-    assert.equal(seen[0].body.generationConfig.maxOutputTokens, 800);
+    assert.equal(seen[0].body.generationConfig.maxOutputTokens, 1600); // 🔴 后继化 E196：快通道 800 ⇒ 1600（思考 token 计入输出，防半句截断）
     assert.equal(stats.length, 1, '观测恰好回传一次');
     assert.equal(stats[0].ttftMs !== null && stats[0].ttftMs >= 0, true, 'ttftMs 为服务端首字毫秒数');
     assert.equal(stats[0].thoughtTokens, 0, '无 thoughtsTokenCount ⇒ 0 思考 token');
@@ -191,7 +191,7 @@ test('E170.1-②c 非流式兜底与 DeepSeek 降级同样回传观测；onStats
 
 test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全模型调用点随分流模型与生成配置', async () => {
   assert.ok(STREAM.includes('FAMILIAR_CHAT_GEN_CONFIG_FAST,'), 'llmStream 须导出快通道配置（index.mjs 展开注入 ctx）');
-  assert.ok(/streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, (?:E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, )?_e137WellnessEngine,/.test(ROUTES), 'routes 须从 ctx 解构快通道配置'); // 🔴 后继化 E170.2：熔断常量随快通道配置之后解构
+  assert.ok(/streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, FAMILIAR_CHAT_GEN_CONFIG_FACT, E196_DEEPSEEK_FACT_MAX_TOKENS, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine,/.test(ROUTES), 'routes 须从 ctx 解构快通道配置'); // 🔴 后继化 E170.2：熔断常量随；🔴 后继化 E196：权益答疑专用档位与 DeepSeek 兜底上限随快通道配置之后解构
   assert.ok(ROUTES.includes("await import('../web/src/lib/e1701ChatRouting.mjs')"), 'routes 须加载分流纯核');
   // 分流裁决段（纯源码切片实跑；依赖以参数注入）
   const segStart = ROUTES.indexOf('  const _e1701Rt = await _e1701RoutingCore();');
@@ -202,9 +202,10 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   const run = async (text, lang, o) => {
     const logs = [];
     // 🔁 后继化 E170.6：裁决段新增 forceFastLane: _e162Route.model === 'lite'（轻量档强制快通道）⇒ 沙盒注入 _e162Route
-    const names = ['_e1701RoutingCore', '_e164LastUserText', 'lang', '_e169It', '_e123Mood', '_e164IntentPre', '_e165Bless', 'process', '_e162Mdl', 'FAMILIAR_CHAT_GEN_CONFIG_FAST', 'console', '_e162Route'];
+    const names = ['_e1701RoutingCore', '_e164LastUserText', 'lang', '_e169It', '_e123Mood', '_e164IntentPre', '_e165Bless', 'process', '_e162Mdl', 'FAMILIAR_CHAT_GEN_CONFIG_FAST', 'console', '_e162Route', 'FAMILIAR_CHAT_GEN_CONFIG_FACT', '_e195UiHit', '_e109Tarot', 'E1702_DEEP_TTFT_TIMEOUT_MS'];
     const vals = [async () => (o && o.noCore ? null : ROUTE), text, lang, (o && o.intents) || {}, (o && o.mood) || null, null, false,
-      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 128 }, { log: (...a) => logs.push(a.join(' ')) }, { model: (o && o.lite) ? 'lite' : 'pro' }];
+      { env: (o && o.env) || {} }, 'gemini-4-hydrogen', { thinkingBudget: 128 }, { log: (...a) => logs.push(a.join(' ')), warn: () => {} }, { model: (o && o.lite) ? 'lite' : 'pro' },
+      { thinkingBudget: 128, maxOutputTokens: 2048 }, false, null, 6000]; // 🔴 后继化 E196：裁决段新增权益专用档位（未命中桩值）
     const fn = new Function(...names, `return (async () => { ${src}\n return { lane: _e1701Lane, mdl: _e1701Mdl, gen: _e1701Gen }; })();`);
     const r = await fn(...vals);
     return { ...r, logs };
@@ -232,7 +233,7 @@ test('E170.1-③a routes 真解构并消费：分流裁决段源码实跑；全�
   // 全部模型调用点随分流模型＋生成配置＋观测
   const geminiCalls = [...ROUTES.matchAll(/model: _e1701Mdl|model: _e1702Eff\.mdl/g)]; // 🔴 后继化 E170.2：续写点改随生效通道 _e1702Eff.mdl（熔断后切快）
   assert.ok(geminiCalls.length >= 5, `Gemini 调用点须随 _e1701Mdl（主答/违规重试/非流式/续写/出行纠偏），实际 ${geminiCalls.length}`);
-  assert.equal((ROUTES.match(/genConfig: _e1701Gen|genConfig: _e1702Eff\.gen/g) || []).length, 5, '五处 Gemini 调用点均注入 genConfig'); // 🔴 后继化 E170.2：续写点改随生效通道 _e1702Eff.gen
+  assert.equal((ROUTES.match(/genConfig: _e1701Gen|genConfig: _e1702Eff\.gen/g) || []).length, 6, '六处 Gemini 调用点均注入 genConfig'); // 🔴 后继化 E170.2：续写点改随生效通道 _e1702Eff.gen；🔴 后继化 E196：深思续写熔断切快点由写死 FAST 改随 _e1702Eff.gen（+1）
   assert.equal((ROUTES.match(/onStats: _e1701OnStats/g) || []).length, 6, '五处 Gemini ＋ 一处 DeepSeek 均注入观测');
   assert.ok(ROUTES.includes('let model = _e1701Mdl;'), 'meta 帧模型真值随分流');
   assert.ok(!/model: _e162Mdl\b/.test(ROUTES), '不得残留直取双层模型的调用点');

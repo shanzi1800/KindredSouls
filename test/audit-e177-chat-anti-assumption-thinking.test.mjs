@@ -139,7 +139,7 @@ test('E177-③ 思考预算与 400 剥离兜底锁：微思考 128、环境变�
   const ls = createLlmStream({ getGeminiKey: () => '', Buffer });
   const fast = ls.FAMILIAR_CHAT_GEN_CONFIG_FAST;
   assert.equal(fast.thinkingConfig.thinkingBudget, 128, '快通道缺省微思考预算须为 128（分支 B 实测最优档）');
-  assert.equal(fast.maxOutputTokens, 800, '快通道 maxOutputTokens 不得回弹');
+  assert.equal(fast.maxOutputTokens, 1600, '快通道 maxOutputTokens 不得回弹（🔴 后继化 E196：800 ⇒ 1600，思考 token 计入输出防半句截断）');
   assert.deepEqual(ls.FAMILIAR_CHAT_GEN_CONFIG.thinkingConfig, { thinkingLevel: 'low' }, '深思 Hydrogen low 缺省逐字不动（E170.1/E170.2 零回归）');
   assert.equal(ls.E1702_DEEP_TTFT_TIMEOUT_MS, 6000, 'E170.2 缺省熔断窗 6000 不得改动');
   // 环境变量覆写（独立子进程重新求值模块常量）
@@ -158,7 +158,7 @@ test('E177-③ 思考预算与 400 剥离兜底锁：微思考 128、环境变�
   assert.ok(STREAM.includes("thinkingConfig: { thinkingBudget: E177_FAST_THINKING_BUDGET }"), '微思考预算须由常量驱动');
   assert.ok(STREAM.includes('? Math.floor(n) : 128'), '缺省 128 可环境变量覆盖');
   assert.ok(STREAM.includes('r.status === 400'), '400 判定护栏须在场');
-  assert.equal(count(STREAM, 'post(FAMILIAR_CHAT_GEN_CONFIG_PLAIN)'), 2, '流式 + 非流式两处均须 400 自动摘 thinkingConfig 重试一次');
+  assert.equal(count(STREAM, 'post(_e196PlainOf(_e1701Gen))'), 2, '流式 + 非流式两处均须 400 自动摘 thinkingConfig 重试一次'); // 🔴 后继化 E196：兼容壳由写死 PLAIN 改为按生效配置派生（上限随原档位，仍恰好一次）
   const plain = STREAM.slice(STREAM.indexOf('const FAMILIAR_CHAT_GEN_CONFIG_PLAIN'), STREAM.indexOf('// 🆕 E170.1'));
   assert.ok(!plain.includes('thinkingConfig'), 'PLAIN 兜底配置严禁含 thinkingConfig');
   assert.ok(STREAM.includes('[E66] gemini 400 with thinkingConfig, retry plain'), '兜底告警日志须保留');
@@ -169,7 +169,7 @@ test('E177-③ 思考预算与 400 剥离兜底锁：微思考 128、环境变�
 test('E177-④ 既有分流与熔断守卫零回归：E170.1 / E170.2 / E164.1 / E171 核心锚点未受损', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'web/src/lib/e1701ChatRouting.mjs')), '分流规则文件须在场');
   assert.ok(ROUTES.includes('e1701PickLane(') && ROUTES.includes("String(process.env.CHAT_DUAL_LANE || '') === '0'"), 'E170.1 分流裁决与 CHAT_DUAL_LANE 开关逐字保留');
-  assert.ok(ROUTES.includes("const _e1701Gen = _e1701Lane.lane === 'fast' ? FAMILIAR_CHAT_GEN_CONFIG_FAST : undefined;"), '快通道 genConfig 注入链路零改动');
+  assert.ok(ROUTES.includes("const _e1701Gen = _e1701Lane.lane === 'fast' ? (_e196Fact ? FAMILIAR_CHAT_GEN_CONFIG_FACT : FAMILIAR_CHAT_GEN_CONFIG_FAST) : undefined;"), '快通道 genConfig 注入链路零改动'); // 🔴 后继化 E196：快通道按本轮命中切换权益专用档位（未命中仍为 FAMILIAR_CHAT_GEN_CONFIG_FAST）
   assert.ok(ROUTES.includes('E1702_DEEP_TTFT_TIMEOUT_MS') && ROUTES.includes('_e1702OnBreak'), 'E170.2 熔断与快通道接管零改动');
   assert.ok(ROUTES.includes('const _e164SenseP =') && ROUTES.includes('await Promise.race([_e164SenseP'), 'E167 感知并行前置零改动');
   assert.ok(ROUTES.includes('e171DetectBlocks(') && ROUTES.includes('e171BuildSpaceLock('), 'E171 瘦身门控仍生效');
@@ -224,7 +224,7 @@ test('E177-⑤ 零越界文件守卫：server.js / billing/ / lib/commercial/ / 
   // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E190 入编 2026-12-28）：E190 专项审计续接 E189 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E191 入编 2026-12-29）：E191 专项审计续接 E190 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
-  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs test/audit-e195b-companion-truth-card.test.mjs&&')
+  assert.ok(astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + ' test/audit-e178-chat-compliance-safety.test.mjs test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs test/audit-e195b-companion-truth-card.test.mjs test/audit-e196-chat-truncation-and-tier-authority.test.mjs&&')
     || astro.includes('test/audit-e176-chat-nonblocking-natal.test.mjs ' + SELF + '&&'), '须续接在 E176 审计之后同一末段');
   // 本审计 100% 纯静态/单测：零真实模型调用
   const SELF_SRC = read(SELF);

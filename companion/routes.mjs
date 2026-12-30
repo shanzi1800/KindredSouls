@@ -18,8 +18,9 @@ import { e178ComplianceBlock, e178SafetyFallback, isE178PassiveSupportReply, e17
 //    同置于 @companion-body 标记之外 ⇒ 拼合源码视图零漂移；仅关键词命中轮注入，未命中 ''（0 字节）；
 //    付费权益真源仍在 web/src/lib/e169CompanionAnswer.mjs（本模块不含任何权益数字，防两套真源打架）。
 import { e195BuildUiTruthBlock } from './e195UiAndPublicTruth.mjs';
+import { E162_QUOTA_MATRIX } from '../lib/commercial/e162Quota.mjs'; // 🛡️ E196：软顶对账日志读取上限（只读引用，lib/commercial 零改动）
 export function createFamiliarRoutes(ctx) {
-  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
+  const { e162TruncateInput, E162_INPUT_MAX_CHARS, wealthGuardBody, e162TierOf, e162ChatWindow, e162LedgerStore, e162MonthKey, e162CycleKeys, e162OnceChatKey, e162ChatRoute, e162T, patchWealthPlans, e162QuotaGuard, _e1635FamiliarGate, safeFetch, FAMILIAR_CHAT_LANGS, E149_CHAT_RELATION_MODES, _e109ReportTarot, resolveFamiliarChatAuth, _e162ChatInflight, e162DeviceAdmit, familiarChatQuota, resolveFamiliarChatTruth, _e126ResolveGeoZone, buildFamiliarChatSystemPrompt, _e112RecentReport, _e118DisplayName, E123_MOOD_WHITELIST, _e123ActiveMood, _e149ResolveEmotionSignal, E149_MICRO_ACTION_SUMMARY, _e149MicroAction, _e142ClientTime, _e1421BrandWash, E1421_NAME_CALLS, E1421_NAME_LIMIT, _e1421NameRetryHint, E129_UUID_RE, _e129RequireUser, _e129LivingContext, _e118SyncDisplayName, _e118ReadCloudDisplayName, _e115ResolveGenderContext, _e115ReportBazi, _e115Overrides, _e115PronounViolation, _e115RetryHint, streamFamiliarChatGemini, _e69IsCompleteSentence, E69_CONTINUE_HINT, fetchFamiliarChatGeminiOnce, streamFamiliarChatDeepSeek, FAMILIAR_CHAT_GEN_CONFIG_FAST, FAMILIAR_CHAT_GEN_CONFIG_FACT, E196_DEEPSEEK_FACT_MAX_TOKENS, E1702_TTFT_CODE, E1702_DEEP_TTFT_TIMEOUT_MS, _e137WellnessEngine, _e139WealthEngine, _e143VeilGuard, _e144RhythmCore, _e145GatekeeperCore, _e145SmartRecCore, _e145DistillCore, _e145ChronicleCore, E145_DISTILL_PROFILES, _e163Core, _e1651Hot, _e165Core, _e165PlaceOf, _e164Core, E1651_STAY_CHECKED, E1651_STAY_CHECK_GAP_MS, E164_SENSE_BUDGET_MS, E1651_SENSE_BUDGET_MS, _e1641ResolveGeoSync, _e164ResolveSense, _e146FourFoldCore, _e147GuardCore, _e144BreathingSplitSync, _e147OutWashSync, _e143ClientIpOf, _e143AstralGate, _e143VeilWashSync, _e169Core, buildE169DeepEmpathyBlock } = ctx; // ← E166.2 显式注入（🆕 E169：+_e169Core / buildE169DeepEmpathyBlock）
 // @companion-body-begin
 /** 🛠️ E170.8：退役旧档对话账本日限（轮/日） */
 const E1708_LEGACY_CHAT_DAILY_CAP = 10;
@@ -146,11 +147,13 @@ async function familiarChatHandler(req, res) {
   }
   // 双层路由判定（账本行读取失败 ⇒ 按空行＝配额内）
   let _e162Route = { tier: 'pro', model: 'pro', reason: 'NO_SKU' };
+  let _e162Row = null; // 🛡️ E196：账本行提升到处理器作用域（软顶对账日志读取已用轮数）
+  let _e195UiHit = false; // 🛡️ E196：本轮是否命中界面机制 / 公开真值卡（决定是否启用高预算档位）
   if (_e162Sku && auth.userId) {
     // 🛠️ E170.6：账本键随档位——一次性档位走终身固定键（买断不跨月刷新），会员档走自然月键
     // 🛠️ E170.8：一次性档位的对话轮次走独立对话键（once:single / once:bundle3），与报告触顶键分账
     const _e162ChatKey = e162OnceChatKey(_e162Sku) || e162CycleKeys(_e162Sku, _e162Now).monthKey;
-    const _e162Row = await e162LedgerStore().read(auth.userId, _e162ChatKey).catch(() => null);
+    _e162Row = await e162LedgerStore().read(auth.userId, _e162ChatKey).catch(() => null);
     _e162Route = e162ChatRoute({ tier: _e162Tier, singleSku: _e162SingleSku, monthRow: _e162Row, now: _e162Now });
   }
   // 🛠️ E170.8（主公军令 2026-12-15 · B4）：退役旧档（过渡期内仍有权益）⇒ 强制锁死快通道＋账本日限（严禁旗舰深思、不进在售账本）
@@ -171,7 +174,14 @@ async function familiarChatHandler(req, res) {
     const _e162CapKey = _e162Route.reason === 'SINGLE_HARD_CAP' ? 'chat_cap_once_exhausted'
       : /DAILY/.test(String(_e162Route.reason)) ? 'chat_cap_daily' : 'chat_cap_monthly';
     const _e162Soft = e162T(_e162CapKey, lang);
-    console.log('[E162] chat soft-cap user=' + String(auth.userId).slice(0, 8) + ' reason=' + _e162Route.reason);
+    // 🛡️ E196：软顶对账日志——随行输出解析出的档位 / 账号会员档 / 已用与上限（仅计数，零正文），线上秒级对账「为何触顶」
+    const _e196Mx = (E162_QUOTA_MATRIX && E162_QUOTA_MATRIX[_e162Sku]) || null;
+    const _e196R = _e162Row || {};
+    const _e196Used = (Number(_e196R.chat_pro_turns_used) || 0) + (Number(_e196R.chat_lite_turns_used) || 0);
+    const _e196Cap = _e196Mx ? (e162OnceChatKey(_e162Sku) ? _e196Mx.chat_pro_turns : (_e196Mx.chat_total || _e196Mx.chat_pro_turns)) : null;
+    console.log('[E162] chat soft-cap user=' + String(auth.userId).slice(0, 8) + ' reason=' + _e162Route.reason
+      + ' sku=' + (_e162Sku || 'none') + ' tier=' + (_e162Tier || 'none') + ' used=' + _e196Used + ' cap=' + (_e196Cap == null ? 'n/a' : _e196Cap)
+      + ' liteUsed=' + (Number(_e196R.chat_lite_turns_used) || 0) + ' dailyUsed=' + (_e196R.daily_date === new Date().toISOString().slice(0, 10) ? (Number(_e196R.daily_chat_pro_used) || 0) : 0));
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
@@ -813,7 +823,7 @@ async function familiarChatHandler(req, res) {
         else if (_e169It.entitlement) { console.log(`[E178] passive support turn lang=${lang} ⇒ skip entitlement block`); }
         if (_e169It.dualTarot) { console.log(`[E169] dual-tarot block lang=${lang}`); _b.push(_e169.e169BuildDualTarotBlock(lang)); }
         // 🧭 E195-B：界面机制与公开产品真值卡——仅关键词命中轮注入，未命中 ''（0 字节）；与权益块互斥于各自关键词，售后轮不受影响
-        if (typeof e195BuildUiTruthBlock === 'function') { const _e195Ui = e195BuildUiTruthBlock(_e164LastUserText, lang); if (_e195Ui) { console.log(`[E195-B] ui/public truth block lang=${lang}`); _b.push(_e195Ui); } }
+        if (typeof e195BuildUiTruthBlock === 'function') { const _e195Ui = e195BuildUiTruthBlock(_e164LastUserText, lang); if (_e195Ui) { console.log(`[E195-B] ui/public truth block lang=${lang}`); _b.push(_e195Ui); _e195UiHit = true; } } // 🛡️ E196：命中标记 ⇒ 本轮启用高预算档位
         if (_e169Deep) { console.log(`[E169] deep empathy block lang=${lang} echo=${_e169EchoDays}`); _b.push(buildE169DeepEmpathyBlock(_e169, lang, (truth.natal && truth.natal.moon && truth.natal.moon.sign) || '', _e169EchoDays)); }
         else if (_e169EchoDays) { _b.push(_e169.e169BuildEchoLine(lang, _e169EchoDays)); } // 非脆弱轮：仅一行轻回访
         return _b.length ? '\n\n' + _b.join('\n\n') : '';
@@ -952,15 +962,17 @@ async function familiarChatHandler(req, res) {
   const _e1701Mdl = _e1701Lane.lane === 'fast'
     ? (String(process.env.FAST_CHAT_MODEL || _e1701Lane.model || 'gemini-3.5-flash').trim() || 'gemini-3.5-flash')
     : _e162Mdl;
-  const _e1701Gen = _e1701Lane.lane === 'fast' ? FAMILIAR_CHAT_GEN_CONFIG_FAST : undefined;
+  // 🛡️ E196：权益答疑 / 公开真值卡 / 塔罗解读轮 ⇒ 专用高预算档位（2048；DeepSeek 兜底 900），防长答疑被思考 token 挤到半句截断
+  const _e196Fact = !!(_e169It.entitlement || _e169It.dualTarot || _e195UiHit || _e109Tarot);
+  const _e1701Gen = _e1701Lane.lane === 'fast' ? (_e196Fact ? FAMILIAR_CHAT_GEN_CONFIG_FACT : FAMILIAR_CHAT_GEN_CONFIG_FAST) : undefined;
   console.log(`[E170.1] lane=${_e1701Lane.lane} reason=${_e1701Lane.reason} model=${_e1701Mdl} lang=${lang}`);
   // 🆕 E170.2（主公军令 2026-12-15）：深思通道首字熔断——生效通道（模型/生成配置/熔断窗）；熔断后整体切快通道（续写同随）。
   //    产线实证：权益轮 Hydrogen 单次卡 47.7s（感知段 ≤455ms、零重试零降级）⇒ 以 6s 首字窗兜底，杜绝 15–30s 级干等。
   const _e1702TtftMs = _e1701Lane.lane === 'deep' ? E1702_DEEP_TTFT_TIMEOUT_MS : 0; // 快通道零开销
   const _e1702Tk = { ctrl: null, res: null, onDelta: null, onStats: null, systemText: '', messages: null, ip: '', name: '', onModel: () => {} }; // 接管入参（下方赋值）
-  let _e1702Eff = { mdl: _e1701Mdl, gen: _e1701Gen, ttft: _e1702TtftMs }; // 生效通道：深思 ⇒ 熔断后切快
+  let _e1702Eff = { mdl: _e1701Mdl, gen: _e1701Gen || undefined, ttft: _e1702TtftMs }; // 生效通道：深思 ⇒ 熔断后切快（🛡️ E196：gen 随本轮档位，续写链路沿用同一上限）
   let _e1702Fallback = null; // { fallbackReason, deepWaitMs } 完成日志随行（仅计数，零正文）
-  const _e1702OnBreak = (e) => { _e1702Eff = { mdl: _e1702FastMdl(), gen: FAMILIAR_CHAT_GEN_CONFIG_FAST, ttft: 0 }; _e1702Fallback = { fallbackReason: 'deep_ttft_timeout', deepWaitMs: (e && e.deepWaitMs) || _e1702TtftMs }; console.warn(`[E170.2] deep lane ttft timeout deepWaitMs=${_e1702Fallback.deepWaitMs}ms ⇒ fallback fast (no hydrogen retry)`); };
+  const _e1702OnBreak = (e) => { _e1702Eff = { mdl: _e1702FastMdl(), gen: _e196Fact ? FAMILIAR_CHAT_GEN_CONFIG_FACT : FAMILIAR_CHAT_GEN_CONFIG_FAST, ttft: 0 }; _e1702Fallback = { fallbackReason: 'deep_ttft_timeout', deepWaitMs: (e && e.deepWaitMs) || _e1702TtftMs }; console.warn(`[E170.2] deep lane ttft timeout deepWaitMs=${_e1702Fallback.deepWaitMs}ms ⇒ fallback fast (no hydrogen retry)`); };
   const emitDelta = (t) => { try { res.write(`data: ${JSON.stringify({ delta: _e144BreathingSplitSync(_e144Rhythm, _e147OutWashSync(_e147Guard, _e1421BrandWash(_e143VeilWashSync(_e143Veil, t)), _e147ColdClimate)) })}\n\n`); } catch { /* noop */ } };
   const deltaGuard = (t) => {
     emitDelta(t);
@@ -1106,7 +1118,7 @@ async function familiarChatHandler(req, res) {
     } catch (e1) {
       if (!(e1 && e1.code === E1702_TTFT_CODE) || ctrl.signal.aborted) throw e1;
       _e1702OnBreak(e1); // 🆕 E170.2：深思续写熔断 ⇒ 快通道续写
-      return (await fetchFamiliarChatGeminiOnce({ ..._e1702Base, model: _e1702FastMdl(), genConfig: FAMILIAR_CHAT_GEN_CONFIG_FAST })) || '';
+      return (await fetchFamiliarChatGeminiOnce({ ..._e1702Base, model: _e1702FastMdl(), genConfig: _e1702Eff.gen || FAMILIAR_CHAT_GEN_CONFIG_FACT })) || ''; // 🛡️ E196：续写兜底随生效档位上限（缺省高预算，防续写再被腰斩）
     }
   };
   try {
@@ -1153,7 +1165,7 @@ async function familiarChatHandler(req, res) {
         } : {}),
       },
     })}\n\n`);
-    _e1702Tk.ctrl = ctrl; _e1702Tk.res = res; _e1702Tk.onDelta = onDelta; _e1702Tk.onStats = _e1701OnStats; _e1702Tk.systemText = _e165System; _e1702Tk.messages = messages; _e1702Tk.ip = ip; _e1702Tk.name = name; _e1702Tk.onModel = (m) => { model = m; }; // 🆕 E170.2
+    _e1702Tk.ctrl = ctrl; _e1702Tk.res = res; _e1702Tk.onDelta = onDelta; _e1702Tk.onStats = _e1701OnStats; _e1702Tk.systemText = _e165System; _e1702Tk.messages = messages; _e1702Tk.ip = ip; _e1702Tk.name = name; _e1702Tk.onModel = (m) => { model = m; }; _e1702Tk.gen = _e196Fact ? FAMILIAR_CHAT_GEN_CONFIG_FACT : FAMILIAR_CHAT_GEN_CONFIG_FAST; _e1702Tk.maxTokens = _e196Fact ? E196_DEEPSEEK_FACT_MAX_TOKENS : undefined; // 🆕 E170.2；🛡️ E196：接管入参随本轮档位上限
     try {
       text = await streamFamiliarChatGemini({
         systemText: _e165System, messages, signal: ctrl.signal,
@@ -1228,7 +1240,7 @@ async function familiarChatHandler(req, res) {
           try { res.write(`data: ${JSON.stringify({ meta: { ip, name, model, fallback: true } })}\n\n`); } catch { /* noop */ }
           text = await streamFamiliarChatDeepSeek({
             systemText: _e165System, messages, signal: ctrl.signal,
-            onDelta, onStats: _e1701OnStats, // 🆕 E164：DeepSeek 兜底同走协议过滤器（双轨一致）；🆕 E170.1：观测同款
+            onDelta, onStats: _e1701OnStats, maxTokens: _e196Fact ? E196_DEEPSEEK_FACT_MAX_TOKENS : undefined, // 🆕 E164：DeepSeek 兜底同走协议过滤器（双轨一致）；🆕 E170.1：观测同款；🛡️ E196：权益答疑 / 真值卡 / 塔罗轮放宽至 900
           });
           }
         }
@@ -1691,23 +1703,24 @@ const _e1702IsBreak = (e) => !!(e && e.code === E1702_TTFT_CODE);
 const _e1702FastMdl = () => (String(process.env.FAST_CHAT_MODEL || 'gemini-3.5-flash').trim() || 'gemini-3.5-flash');
 async function _e1702FastTakeover(o) {
   const fastMdl = _e1702FastMdl();
+  const _e196Gen = o.gen || FAMILIAR_CHAT_GEN_CONFIG_FAST; // 🛡️ E196：接管随生效档位上限（权益答疑 / 真值卡 / 塔罗轮 2048）
   const base = { systemText: o.systemText, messages: o.messages, signal: o.ctrl.signal, onDelta: o.onDelta, onStats: o.onStats };
   try {
-    const t = await streamFamiliarChatGemini({ ...base, model: fastMdl, genConfig: FAMILIAR_CHAT_GEN_CONFIG_FAST });
+    const t = await streamFamiliarChatGemini({ ...base, model: fastMdl, genConfig: _e196Gen });
     if (!t) throw new Error('E1702 fast stream empty');
     o.onModel(fastMdl + ':ttft-fallback');
     return t;
   } catch (e1) {
     if (o.ctrl.signal.aborted) throw e1;
     try {
-      const t = await fetchFamiliarChatGeminiOnce({ ...base, model: fastMdl, genConfig: FAMILIAR_CHAT_GEN_CONFIG_FAST });
+      const t = await fetchFamiliarChatGeminiOnce({ ...base, model: fastMdl, genConfig: _e196Gen });
       o.onModel(fastMdl + ':ttft-fallback:once');
       return t;
     } catch (e2) {
       if (o.ctrl.signal.aborted) throw e2;
       try { o.res.write(`data: ${JSON.stringify({ meta: { ip: o.ip, name: o.name, model: 'deepseek-chat', fallback: true } })}\n\n`); } catch { /* noop */ }
       o.onModel('deepseek-chat');
-      return streamFamiliarChatDeepSeek(base);
+      return streamFamiliarChatDeepSeek({ ...base, maxTokens: o.maxTokens }); // 🛡️ E196：DeepSeek 兜底随本轮档位（权益答疑 / 真值卡 / 塔罗轮 900，缺省 512）
     }
   }
 }
