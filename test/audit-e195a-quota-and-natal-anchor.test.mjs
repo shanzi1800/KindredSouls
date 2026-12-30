@@ -201,10 +201,10 @@ test('E195-A-⑤ 六语词典：6 键 × zh/en/fr/es/th/vi 全部非空、{date}
   // 前端接线：三态 + 403 兜底
   const APP = read('web/src/App.tsx');
   assert.ok(APP.includes("import { e195AnchorText } from './lib/e195AnchorCopy.mjs';"));
-  assert.ok(APP.includes('data-testid="e195-anchor-locked"') && APP.includes('data-testid="e195-anchor-hint"'), '状态 A：预填轻锁 + 提示行');
-  assert.ok(APP.includes("overflowWrap: 'anywhere' }}>{e195AnchorText('anchorLockedHint', lang)}"), '提示行防长语溢出');
-  assert.ok(APP.includes('data-testid="e195-anchor-confirm"') && APP.includes('e195AnchorText(\'anchorConfirmBody\', lang, { date: d1 })'), '状态 B：首次确认弹窗代入 d1');
-  assert.ok(APP.includes("if (anchorRequired && !e195Locked && !e195ConfirmedRef.current) { setE195ConfirmOpen(true); return; }"), '未确认不发请求');
+  // 🛡️ E198 后继化（2026-12-30）：前端去只读锁 / 警语行 / 首次确认弹窗 ⇒ 改为静默预填 + 提交时隐性比对温柔提醒（后端 403 强校验与静默写入零改动，仍由下方两处兜底守卫）
+  assert.ok(!APP.includes('data-testid="e195-anchor-locked"') && !APP.includes('data-testid="e195-anchor-hint"') && !APP.includes('data-testid="e195-anchor-confirm"'), 'E198：只读锁 / 警语行 / 确认弹窗已全部拆除');
+  assert.ok(APP.includes("if (anchorRequired && e195Locked && d1 !== anchor!.birthDate && d2 !== anchor!.birthDate) {"), 'E198：已锚定会员两栏均不含本人日期 ⇒ 前端隐性拦截');
+  assert.ok(APP.includes("setDateError(e195AnchorText('anchorGentleReminder', lang)); shake(1); return;"), 'E198：拦截落在按钮上方报错槽（六语温柔提醒）并轻抖第一栏');
   assert.ok(APP.includes('anchor={e195Member ? e195Anchor : null} anchorRequired={e195Member}'), '仅月通 / VIP 启用；游客 / 单次 / 三场景包 anchor 为 null');
   assert.equal((APP.match(/data\.code === 'NATAL_ANCHOR_MISMATCH'/g) || []).length, 2, '洞察 + 月报 / 年报两处 403 兜底');
 });

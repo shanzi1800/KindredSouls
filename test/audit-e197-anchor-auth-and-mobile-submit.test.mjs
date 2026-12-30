@@ -17,10 +17,11 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const PKG = createRequire(import.meta.url)('../package.json');
 const SELF = 'test/audit-e197-anchor-auth-and-mobile-submit.test.mjs';
 const BASE = '0f1a28f'; // 军令基线（E196 提交）
-const END = 'HEAD'; // 🔴 后继化：E198+ 入编时钉到本役提交哈希（见 E188–E196 惯例）
+const END = 'dc1e8c9'; // 🔴 后继化：E198 入编（2026-12-30）钉到本役（E197）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；区间内已有提交 ⇒ 恒按 BASE..END 核算，不再回落暂存区 */
-const pick = (kind) => (...paths) => { const r = git('diff', kind, `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', kind, BASE, '--', ...paths); };
+// 🛡️ E198 后继化（2026-12-30）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const pick = (kind) => (...paths) => git('diff', kind, `${BASE}..${END}`, '--', ...paths);
 const rg = pick('--numstat'); const names = pick('--name-only');
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const APP = read('web/src/App.tsx');
@@ -85,7 +86,7 @@ test('E197-② 日期校验显式渲染与滚回锁：dateError 常驻按钮上�
   assert.ok(cta > 0 && bar > 0 && bar < cta, '报错条须位于「解锁坐标」按钮之前（正上方）');
   assert.ok(APP.slice(bar, cta).includes('{dateError}'), '报错条渲染 dateError 文案');
   assert.ok(APP.slice(bar - 200, bar).includes('overflowWrap') || APP.slice(bar, bar + 200).includes("overflowWrap: 'anywhere'"), '长语种 anywhere 防溢出');
-  const sub = slice(APP, 'const submit = () => {', 'if (anchorRequired && !e195Locked');
+  const sub = slice(APP, 'const submit = () => {', 'if (anchorRequired && e195Locked && d1 !== anchor!.birthDate'); // 🛡️ E198 后继化：切片终点由「首次确认弹窗闸门」改为「隐性核验闸门」
   for (const k of ['common.errorIncomplete', 'validateDate(d1)', 'validateDate(d2)']) assert.ok(sub.includes(k), `提交校验须含 ${k}`);
   assert.ok(!/if \(err[12]\) \{ shake\([12]\); return; \}/.test(sub), '校验失败不得只抖动不落文案');
   assert.equal((sub.match(/setDateError\(/g) || []).length, 4, '空日期 + 两处校验失败均须落 dateError（含入口清空）');

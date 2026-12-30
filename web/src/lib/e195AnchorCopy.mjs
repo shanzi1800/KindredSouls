@@ -1,7 +1,9 @@
 // 🛡️ E195-A（主公军令 2026-12-29）：本人本命锚定六语文案词典 —— 纯数据 / 零 DOM / 零网络
-//   键：anchorLockedHint / anchorConfirmTitle / anchorConfirmBody / anchorConfirmBtn / anchorCancelBtn / anchorMismatchError
+//   键：anchorLockedHint / anchorConfirmTitle / anchorConfirmBody / anchorConfirmBtn / anchorCancelBtn / anchorMismatchError / anchorGentleReminder
 //   {date} 占位符由 e195AnchorText 统一代入（单语纯净：除邮箱外不得混入英文）。
-export const E195_ANCHOR_COPY_KEYS = Object.freeze(['anchorLockedHint', 'anchorConfirmTitle', 'anchorConfirmBody', 'anchorConfirmBtn', 'anchorCancelBtn', 'anchorMismatchError']);
+//   🛡️ E198（主公军令 2026-12-30）：新增 anchorGentleReminder（前端隐性核验不符时的温柔提醒，逐字对齐军令）；
+//   anchorLockedHint / anchorConfirm* 自 E198 起不再被界面渲染（去只读锁与确认弹窗），仅作词典保留供历史审计引用。
+export const E195_ANCHOR_COPY_KEYS = Object.freeze(['anchorLockedHint', 'anchorConfirmTitle', 'anchorConfirmBody', 'anchorConfirmBtn', 'anchorCancelBtn', 'anchorMismatchError', 'anchorGentleReminder']);
 export const E195_ANCHOR_LANGS = Object.freeze(['zh', 'en', 'fr', 'es', 'th', 'vi']);
 
 export const E195_ANCHOR_COPY = Object.freeze({
@@ -42,6 +44,15 @@ export const E195_ANCHOR_COPY = Object.freeze({
     es: 'Los informes de afinidad del Pase Mensual y VIP deben incluir tu carta natal anclada ({date}). Usa un desbloqueo individual para terceros o escribe a support@kindredsouls.online.',
     th: 'รายงานคู่ของแพ็กเกจรายเดือนและ VIP ต้องมีผังดวงที่คุณผูกไว้ ({date}) หากต้องการดูให้ผู้อื่นโปรดใช้การปลดล็อกรายครั้ง หรือติดต่อ support@kindredsouls.online',
     vi: 'Báo cáo hợp duyên Gói Tháng và VIP phải bao gồm lá số bản mệnh đã neo ({date}). Hãy dùng gói mở khóa lẻ cho người khác hoặc liên hệ support@kindredsouls.online.',
+  }),
+  // 🛡️ E198：前端隐性核验不符 ⇒ 温柔提醒（军令逐字；无 {date} 占位）
+  anchorGentleReminder: Object.freeze({
+    zh: '温馨提示：会员双人测算需包含您本人的出生日期，请核对上方「你的生日」是否有误。如需帮亲友单测，可使用不限本人的单次解锁；若本命档案确需更正，请联系 support@kindredsouls.online。',
+    en: 'Gentle reminder: membership compatibility readings must include your own birth date—please check "Your Birthday" above for any typo. To run a reading for friends, single unlocks have no owner limit; if your natal date needs updating, contact support@kindredsouls.online.',
+    fr: 'Petit rappel : les analyses de compatibilité de votre abonnement doivent inclure votre propre date de naissance — veuillez vérifier « Votre date de naissance » ci-dessus. Pour tester pour des proches, l’accès à l’unité est libre ; pour corriger votre date natale, écrivez à support@kindredsouls.online.',
+    es: 'Recordatorio amable: los informes de compatibilidad de tu membresía deben incluir tu propia fecha de nacimiento; revisa «Tu fecha de nacimiento» arriba por si hubo algún error. Para consultar por amigos, el desbloqueo individual es libre; si necesitas corregir tu fecha natal, escribe a support@kindredsouls.online.',
+    th: 'ข้อความแจ้งเตือนอย่างอ่อนโยน: การวิเคราะห์คู่สมพงษ์ของสมาชิกต้องระบุวันเกิดของคุณเอง กรุณาตรวจสอบช่อง «วันเกิดของคุณ» ด้านบนอีกครั้ง หากต้องการตรวจดวงให้เพื่อน สามารถใช้แบบปลดล็อกรายครั้งได้โดยไม่จำกัดเจ้าของบัญชี หรือหากต้องการแก้ไขวันเกิดพื้นดวง กรุณาติดต่อ support@kindredsouls.online',
+    vi: 'Lưu ý nhẹ nhàng: bài luận nhân duyên hội viên cần có ngày sinh của chính bạn — vui lòng kiểm tra lại mục «Ngày sinh của bạn» phía trên. Nếu muốn xem riêng cho bạn bè, bạn có thể dùng gói mở khóa từng lần không giới hạn chính chủ; nếu cần chỉnh sửa ngày sinh bản mệnh, hãy liên hệ support@kindredsouls.online.',
   }),
 });
 
