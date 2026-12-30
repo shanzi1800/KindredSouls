@@ -205,8 +205,8 @@ test('E162-3 刀三 · 配额原子扣减 × 零误扣 × 硬限额矩阵 × SQL
   // 月卡年报 ⇒ NOT_GRANTED（严禁年报）
   const y = await Q.e162QuotaGate(store, { userId: 'u1', sku: 'kindred_pass_monthly', bucket: 'annual', now });
   assert.equal(y.ok, false); assert.equal(y.reason, 'NOT_GRANTED');
-  // 月卡日限 5：第 6 次 ⇒ DAILY_CAP
-  for (let i = 0; i < 5; i++) assert.equal((await Q.e162QuotaGate(store, { userId: 'u2', sku: 'kindred_pass_monthly', bucket: 'deep', now })).ok, true);
+  // 🛠️ E195-A 后继化（主公军令 2026-12-29）：月卡深报日限 5 ⇒ 3：第 4 次 ⇒ DAILY_CAP（旧数字 5/6 仅此一处顺延，断言语义不变）
+  for (let i = 0; i < 3; i++) assert.equal((await Q.e162QuotaGate(store, { userId: 'u2', sku: 'kindred_pass_monthly', bucket: 'deep', now })).ok, true);
   const d6 = await Q.e162QuotaGate(store, { userId: 'u2', sku: 'kindred_pass_monthly', bucket: 'deep', now });
   assert.equal(d6.ok, false); assert.equal(d6.reason, 'DAILY_CAP');
   // VIP 年行同步落账（年报年 6）

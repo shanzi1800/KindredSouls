@@ -14,7 +14,8 @@ const BASE = 'a8127b6'; // 军令基线（E189 提交）
 const END = 'd3915ca'; // 🔴 后继化（E191 入编 2026-12-29）：E191 军令钦点 App.css 微创 ⇒ 区间终点由 HEAD 钉到 E190 提交 d3915ca（本役零改动结论恒以封箱区间核算）
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 核算区间恒为 BASE..END（a8127b6..d3915ca，E190 封箱区间） */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
+// 🛡️ E195-A 后继化（2026-12-29）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const rg = (...paths) => git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths);
 const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r; };
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const CSS = read('web/src/App.css');

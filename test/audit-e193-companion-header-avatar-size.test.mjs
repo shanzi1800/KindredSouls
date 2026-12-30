@@ -17,8 +17,10 @@ const BASE = 'fcbf053'; // 军令基线（E192 提交）
 const END = '97cb68f'; // 🔴 后继化：E194 入编时钉到本役（E193）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
-const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--name-only', BASE, '--', ...paths); };
+// 🛡️ E195-A 后继化（2026-12-29）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r; };
+// 🛡️ E195-A 后继化（2026-12-29）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r; };
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const CSS = read('web/src/App.css');

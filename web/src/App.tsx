@@ -55,6 +55,8 @@ const e1635LocaleBody = () => ({ locale: String((typeof document !== 'undefined'
 import { sessionSceneUnlocked, markSessionSceneUnlocked, markSessionBundleUnlocked, clearSessionScenes, rememberPurchaseScene, readPurchaseScene, readSceneArchive, writeSceneArchive, sceneArchiveKey, accountSceneEntitled, normalizePairScene, COMPAT_SCENES } from './lib/compatSceneEntitlement.mjs';
 // @ts-ignore —— E162 前端纯核（.mjs 单源；类型面 e162Sku.d.mts）
 import { e162T, e162SkuTitle, e162TierOf, e162SealRenewLabel, e162ClearDirtyKeys } from './lib/e162Sku.mjs';
+// @ts-ignore —— E195-A 本人本命锚定六语词典（.mjs 单源；类型面 e195AnchorCopy.d.mts）
+import { e195AnchorText } from './lib/e195AnchorCopy.mjs';
 /** 🛍️ E162-刀一：付讫即解锁本场景会话并回场自动出稿（单次深报）的三档新 SKU */
 const E162_SESSION_SKUS = ['resonance_bundle_3', 'kindred_pass_monthly', 'kindred_vip_annual'];
 /* 🏆 E105→E106（主公军令 2026-10-30）：命盘金卡导出＋骨架承接。
@@ -452,9 +454,13 @@ function E156NameInput({ id, lang, value, onChange, labelKey, phKey }: {
   );
 }
 
-function InputPage({ onSubmit, onNavigateToWealth }: {
+function InputPage({ onSubmit, onNavigateToWealth, anchor, anchorRequired, onAnchored }: {
   onSubmit: (d1: string, d2: string, tt: CompatTimeTruth, meta?: CompatSceneMeta) => void,
-  onNavigateToWealth: () => void
+  onNavigateToWealth: () => void,
+  // 🛡️ E195-A：账号本人本命锚定（仅月通 / VIP 且已有锚定时非空 ⇒ d1 预填轻锁）；anchorRequired＝月通 / VIP（无锚定首提须确认）
+  anchor?: { birthDate: string; birthTime?: string | null } | null,
+  anchorRequired?: boolean,
+  onAnchored?: (birthDate: string) => void,
 }) {
   const { t, i18n } = useTranslation();
   // ✦ E182：结果页顶部「返回」一次性回传的双人表单现场（消费即清；页尾「重新测算」不写此键 ⇒ 恒回首页）
@@ -468,6 +474,16 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
   // 🌌 E40+：双方出生时间 / 出生城市（可选；有则服务端走真实双盘 timed，无则日期级降级）
   const [t1, setT1] = useState(String(_e182Snapshot?.t1 || ''));
   const [c1, setC1] = useState<CityRecord | null>((_e182Snapshot?.c1 || null) as CityRecord | null);
+  // 🛡️ E195-A（主公军令 2026-12-29）：已锚定本命星盘 ⇒ d1（及时辰）预填并轻锁；游客 / 单次 / 三场景包 anchor 恒为 null ⇒ 自由填写不变
+  const e195Locked = !!(anchor && anchor.birthDate);
+  React.useEffect(() => {
+    if (!anchor || !anchor.birthDate) return;
+    setD1(anchor.birthDate);
+    if (typeof anchor.birthTime === 'string' && anchor.birthTime && !t1) setT1(anchor.birthTime);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor && anchor.birthDate]);
+  const [e195ConfirmOpen, setE195ConfirmOpen] = useState(false);
+  const e195ConfirmedRef = React.useRef(false); // 本次提交已确认锚定（一次性，防 submit 闸门自环）
   const [t2, setT2] = useState(String(_e182Snapshot?.t2 || ''));
   const [c2, setC2] = useState<CityRecord | null>((_e182Snapshot?.c2 || null) as CityRecord | null);
   // 🤝 E156（主公军令 2026-11-25）：双方称呼（选填）＋关系坐标场景（情爱默认）——
@@ -476,6 +492,7 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
   const [name2, setName2] = useState(String(_e182Snapshot?.name2 || ''));
   const [scene, setScene] = useState<string>(String(_e182Snapshot?.scene || 'romance'));
   const lang = ((i18n.language || 'en').split('-')[0] || 'en') as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
+  const LHintLine = lang === 'th' ? 1.55 : 1.45; // 🛡️ E195-A：锚定提示 / 确认弹窗行高（泰文略放宽，防声调符号裁切）
   const L_PILL = ({
     zh: '关系坐标', en: 'Relationship coordinate', fr: 'Coordonnée du lien',
     es: 'Coordenada del vínculo', th: 'พิกัดความสัมพันธ์', vi: 'Tọa độ mối quan hệ',
@@ -577,6 +594,9 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     if (err1) { shake(1); return; }
     const err2 = validateDate(d2);
     if (err2) { shake(2); return; }
+    // 🛡️ E195-A：月通 / VIP 尚无锚定的首次提交 ⇒ 轻量确认弹窗（防手滑把朋友生日锁成本人；「返回修改」零请求）
+    if (anchorRequired && !e195Locked && !e195ConfirmedRef.current) { setE195ConfirmOpen(true); return; }
+    e195ConfirmedRef.current = false;
     // 💳 E148：镜像最近一次双盘真值进模块级铸签通道（handlePurchaseWithToken 消费）
     _e148LastForm.d1 = d1; _e148LastForm.d2 = d2;
     _e148LastForm.t1 = t1; _e148LastForm.t2 = t2;
@@ -586,6 +606,13 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
     //    过占位词黑名单与优先级闸（本地已有对话自报昵称 ⇒ 不覆盖）；隐私模式 fail-soft。
     try { syncFormSelfName(localStorage, window.location.search, name1); } catch { /* fail-soft */ }
     onSubmit(d1, d2, { t1, c1, t2, c2 }, { scene, nameA: name1, nameB: name2 });
+  };
+  // 🛡️ E195-A：「确认锚定」⇒ 置一次性标记后照常提交，并同步本地锚定态（与服务端「空则写入」同日期）；「返回修改」仅关窗、零请求
+  const e195ConfirmSubmit = () => {
+    e195ConfirmedRef.current = true;
+    setE195ConfirmOpen(false);
+    if (typeof onAnchored === 'function') onAnchored(d1);
+    submit();
   };
 
   // 🔒 E163.5 刀二（主公军令 2026-12-05）：账号语种永久锁 —— 登录态驱动校准＋锁定态胶囊（🔒 中文）＋轻提示气泡
@@ -729,6 +756,19 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
         style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '420px', minWidth: 0, boxSizing: 'border-box', margin: '0 auto', padding: '24px 16px 60px' }}>
         {modalOpen && <LangModal open={modalOpen} onClose={() => setModalOpen(false)} />}
         {modeModal}
+        {/* 🛡️ E195-A：月通 / VIP 首次在缘分页提交 ⇒ 确认锚定本人本命星盘（轻量暗金弹窗；返回修改零请求） */}
+        {e195ConfirmOpen ? (
+          <div data-testid="e195-anchor-confirm" role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', background: 'rgba(0,0,0,.62)', backdropFilter: 'blur(2px)' }} onClick={() => setE195ConfirmOpen(false)}>
+            <div role="document" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '360px', boxSizing: 'border-box', padding: '22px 20px 18px', color: '#FAF4E4', background: 'linear-gradient(160deg, rgba(26,22,40,.98), rgba(13,13,26,.98))', border: '1px solid rgba(212,175,55,.55)', borderRadius: '14px', boxShadow: '0 18px 48px rgba(0,0,0,.55)' }}>
+              <div style={{ fontSize: '17px', fontWeight: 600, lineHeight: LHintLine, overflowWrap: 'anywhere' }}>{e195AnchorText('anchorConfirmTitle', lang)}</div>
+              <p data-testid="e195-anchor-confirm-body" style={{ margin: '12px 0 18px', fontSize: '14px', lineHeight: LHintLine, color: 'rgba(250,244,228,.86)', overflowWrap: 'anywhere' }}>{e195AnchorText('anchorConfirmBody', lang, { date: d1 })}</p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button data-testid="e195-anchor-confirm-ok" onClick={e195ConfirmSubmit} style={{ flex: '1 1 140px', padding: '10px 12px', font: 'inherit', fontSize: '14px', color: '#1a1628', background: 'linear-gradient(135deg, #e9c46a, #d4af37)', border: 'none', borderRadius: '10px', cursor: 'pointer', overflowWrap: 'anywhere' }}>{e195AnchorText('anchorConfirmBtn', lang)}</button>
+                <button data-testid="e195-anchor-confirm-cancel" onClick={() => setE195ConfirmOpen(false)} style={{ flex: '1 1 140px', padding: '10px 12px', font: 'inherit', fontSize: '14px', color: '#FAF4E4', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(212,175,55,.45)', borderRadius: '10px', cursor: 'pointer', overflowWrap: 'anywhere' }}>{e195AnchorText('anchorCancelBtn', lang)}</button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         {/* 🌌 对齐财富模块：顶部返回键（流内 · 居中；点击回落地页并自动弹模式选择） */}
         <button onClick={() => { setMode('landing'); setShowModeModal(true); }} style={{ display: 'block', width: 'fit-content', margin: '0 auto 16px', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 12px', color: '#8B8778', fontSize: '12px', cursor: 'pointer' }}>
           ← {t('input.back')}
@@ -749,7 +789,18 @@ function InputPage({ onSubmit, onNavigateToWealth }: {
         <E156NameInput id="e156-name-a" lang={lang} value={name1} onChange={setName1} labelKey="name_you" phKey="nickname_self_placeholder" />
         {/* 必填置顶：出生年月日 */}
         <label className="date-label" htmlFor="d1">{t('input.yourBirthday')}</label>
-        <DateInput value={d1} onChange={setD1} onLastFilled={jumpToD2} autoFocus containerRef={d1Ref} shake={shaking1} hasError={!!dateError && shaking1} />
+        {e195Locked ? (
+          // 🛡️ E195-A：已锚定本命星盘 ⇒ 本人生日只读轻锁（暗金描边；后端 403 NATAL_ANCHOR_MISMATCH 同源兜底）
+          <div data-testid="e195-anchor-locked" aria-readonly="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%', boxSizing: 'border-box', padding: '10px 12px', font: 'inherit', fontSize: '15px', color: '#FAF4E4', background: 'rgba(13,13,26,.6)', border: '1px solid rgba(212,175,55,.6)', borderRadius: '10px', cursor: 'default', letterSpacing: '.5px' }}>
+            <span>{d1}</span>
+            <span aria-hidden="true" style={{ fontSize: '13px', opacity: .85 }}>🔒</span>
+          </div>
+        ) : (
+          <DateInput value={d1} onChange={setD1} onLastFilled={jumpToD2} autoFocus containerRef={d1Ref} shake={shaking1} hasError={!!dateError && shaking1} />
+        )}
+        {e195Locked ? (
+          <p data-testid="e195-anchor-hint" style={{ margin: '6px 0 0', fontSize: '12px', lineHeight: LHintLine, color: 'rgba(212,175,55,.92)', overflowWrap: 'anywhere' }}>{e195AnchorText('anchorLockedHint', lang)}</p>
+        ) : null}
         {/* 渐进式丝滑折叠：选填时辰＋城市默认收起 */}
         <button type="button" className="ks-fold-trigger" onClick={() => setFold1(v => !v)} aria-expanded={fold1}>
           <span className="ks-fold-sign">{fold1 ? '−' : '＋'}</span>
@@ -1970,6 +2021,8 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           || !!(data && /ENTITLEMENT|QUOTA|CAP|INVALID|MISSING|PAYMENT_REQUIRED/.test(String(data.code || '')));
         setE180Transient(!_e180Hard);
         setError(data.error || data.message || 'Unable to generate insight');
+        // 🛡️ E195-A：本人锚定不匹配（403 NATAL_ANCHOR_MISMATCH）⇒ 覆写为六语软文案（不泄露英文错误码）
+        if (data && data.code === 'NATAL_ANCHOR_MISMATCH') setError(e195AnchorText('anchorMismatchError', lang, { date: String(data.anchorDate || '') }));
       }
     } catch {
       setE180Transient(true);
@@ -2094,7 +2147,9 @@ function AIInsightBlock({ d1, d2, t1, c1, t2, c2, overall, dims, bazi, zodiac, i
           nextAvailable: data.nextAvailable || null,
           reportType: type,
         });
-        setReportText(lang === 'zh' ? '生成报告失败，请重试。' : 'Failed to generate report. Please try again.');
+        setReportText(data && data.code === 'NATAL_ANCHOR_MISMATCH'
+          ? e195AnchorText('anchorMismatchError', lang, { date: String(data.anchorDate || '') }) // 🛡️ E195-A：锚定不匹配六语软文案
+          : (lang === 'zh' ? '生成报告失败，请重试。' : 'Failed to generate report. Please try again.'));
         setE161ReportFailed(type);
         setRevealedParas(Number.POSITIVE_INFINITY);
       }
@@ -3120,6 +3175,34 @@ export default function App() {
     }
     return null;
   });
+  // 🛡️ E195-A（主公军令 2026-12-29）：账号本人本命锚定 × 月通 / VIP 身份 —— 登录态读 user_profiles
+  //   （paid_plans.natal_anchor → 回退 birth_date 列，与服务端口径同源）。读失败 ⇒ 视作无锚定（服务端强校验兜底）；
+  //   游客 / 单次 / 三场景包：e195Member=false ⇒ anchor 不下发，InputPage 自由填写 100% 不变。
+  const [e195Anchor, setE195Anchor] = useState<{ birthDate: string; birthTime?: string | null } | null>(null);
+  const [e195Member, setE195Member] = useState(false);
+  React.useEffect(() => {
+    if (!userId) { setE195Anchor(null); setE195Member(false); return; }
+    let e195Alive = true;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const e195Token = session?.access_token;
+        const e195Key = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+        if (!e195Token || !e195Key) return;
+        const r = await fetch(`${SUPABASE_REST_URL}/rest/v1/user_profiles?user_id=eq.${encodeURIComponent(userId)}&select=paid_plans,birth_date&limit=1`,
+          { headers: { Authorization: `Bearer ${e195Token}`, apikey: e195Key } });
+        if (!r.ok || !e195Alive) return;
+        const row = (await r.json())?.[0] || {};
+        const plans = (row && row.paid_plans && typeof row.paid_plans === 'object') ? row.paid_plans : {};
+        const na = (plans.natal_anchor && typeof plans.natal_anchor === 'object') ? plans.natal_anchor : null;
+        const e195Norm = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) ? v.slice(0, 10) : '';
+        const bd = e195Norm(na?.birthDate) || e195Norm(row.birth_date);
+        setE195Anchor(bd ? { birthDate: bd, birthTime: (typeof na?.birthTime === 'string' && na.birthTime) || null } : null);
+        setE195Member(['pass_monthly', 'vip_annual'].indexOf(e162TierOf(plans)) !== -1);
+      } catch { /* fail-soft：无锚定态 */ }
+    })();
+    return () => { e195Alive = false; };
+  }, [userId]);
   // Track current language in React state (always in sync with i18n)
   const [currentLang, setCurrentLang] = useState<'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi'>(() => (i18n.language as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi') || 'en');
 // ✅ Restore result page after OAuth login or payment success (not every refresh)
@@ -3404,7 +3487,9 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
       <LoginGateHost lang={currentLang} />
       {/* 🔴 E163.7 刀三：内页顶栏「登录」入口 —— 仅 /result 与 /wealth/report（首页沉浸开屏页保持极简，不挂）；已登录展示账号态 */}
       {((!wealthPath && _page === 'result' && !!result) || String(wealthPath || '').startsWith('/wealth/report')) && <E1637LoginPill lang={currentLang} />}
-      {!wealthPath && _page === 'input' && <InputPage onSubmit={handleCalculate} onNavigateToWealth={handleNavigateToWealth} />}
+      {!wealthPath && _page === 'input' && <InputPage onSubmit={handleCalculate} onNavigateToWealth={handleNavigateToWealth}
+        anchor={e195Member ? e195Anchor : null} anchorRequired={e195Member}
+        onAnchored={(bd) => setE195Anchor({ birthDate: bd, birthTime: null })} />}
       {!wealthPath && _page === 'loading' && <LoadingPage />}
       {!wealthPath && _page === 'result' && result && <ResultPage result={result} onBack={() => { localStorage.removeItem('ks_return_to_result'); localStorage.removeItem('ks_result'); setResult(null); _setPage('input'); window.history.pushState({}, '', '/'); }} lang={currentLang} pendingInsightTrigger={pendingInsightTrigger} setPendingInsightTrigger={setPendingInsightTrigger} pendingReportTrigger={pendingReportTrigger} setPendingReportTrigger={setPendingReportTrigger} onLogout={handleLogout} onBackToInput={handleBackToInput} />}
       {!wealthPath && err && <p className="error-msg">{err}</p>}

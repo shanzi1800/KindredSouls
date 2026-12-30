@@ -14,10 +14,11 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const PKG = createRequire(import.meta.url)('../package.json');
 const SELF = 'test/audit-e194-header-spacing-and-wealth-pill.test.mjs';
 const BASE = '97cb68f'; // 军令基线（E193 提交）
-const END = 'HEAD'; // 🔴 后继化：E195+ 入编时钉到本役提交哈希（见 E188–E193 惯例）
+const END = 'df25113'; // 🔴 后继化：E195-A 入编（2026-12-29）钉到本役（E194）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；区间内已有提交 ⇒ 恒按 BASE..END 核算，不再回落暂存区 */
-const pick = (kind) => (...paths) => { const r = git('diff', kind, `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', kind, BASE, '--', ...paths); };
+// 🛡️ E195-A 后继化（2026-12-29）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const pick = (kind) => (...paths) => { const r = git('diff', kind, `${BASE}..${END}`, '--', ...paths); return r; };
 const rg = pick('--numstat'); const names = pick('--name-only');
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');

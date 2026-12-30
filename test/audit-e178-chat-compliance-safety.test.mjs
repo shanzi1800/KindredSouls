@@ -239,6 +239,8 @@ const E179_ALLOWED_PATHS = new Set([
   'web/src/lib/goldCardLayout.mjs', 'web/src/lib/resonanceI18n.mjs',
   'web/src/pages/WealthReportPage.tsx',
   'web/src/App.tsx', 'web/src/lib/algos/index.ts', // ✦ E180 后继化：前端错误分流 + 三引擎矩阵
+  'web/src/lib/e195AnchorCopy.mjs', 'web/src/lib/e195AnchorCopy.d.mts', // 🛡️ E195-A 后继化：本人本命锚定六语词典（纯数据模块）
+  'lib/commercial/e195NatalAnchor.mjs', 'lib/commercial/e162Quota.mjs', // 🛡️ E195-A 后继化：零 DDL 本人本命锚定纯核 + 配额矩阵 / 月报独立账本键
   'web/src/App.css', 'web/src/components/E158Fold.tsx', // ✦ E189 后继化：/result 折叠条排版锁（App.tsx / resonanceI18n 已在白名单）
   'web/src/assets/familiar_milo_avatar.webp', 'web/src/assets/familiar_sophia_avatar.webp', // ✦ E192 后继化：对话舱顶栏头像换正面无尾新版（纯静态资产）
   'lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs', // ✦ E181 后继化：判权优先级 / 重置键 / 真 SKU 透传
@@ -268,7 +270,7 @@ test('E178-⑤ 五处零越界守卫：server.js / web/ / billing/ / lib/commerc
   // 🔴 后继化（E189 入编 2026-12-28）：E189 专项审计续接 E188 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E190 入编 2026-12-28）：E190 专项审计续接 E189 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
   // 🔴 后继化（E191 入编 2026-12-29）：E191 专项审计续接 E190 之后、仍居同一末段 ⇒ 仅顺延链位白名单（业务断言不动）
-  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs&&'),
+  assert.ok(astro.includes('test/audit-e177-chat-anti-assumption-thinking.test.mjs ' + SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs test/audit-e180-bundle3-scene-and-engine-triad.test.mjs test/audit-e181-bundle3-priority-and-cap3.test.mjs test/audit-e182-wealth-member-skip-paywall-and-back-nav.test.mjs test/audit-e183-wealth-once-autogen-unblock.test.mjs test/audit-e184-wealth-stream-cached-report-frame.test.mjs test/audit-e185-monthly-cross-month-isolation.test.mjs test/audit-e186-wealth-report-switcher.test.mjs test/audit-e187-wealth-once-preserve-and-cache-restore.test.mjs test/audit-e188-reopen-copy-and-companion-hygiene.test.mjs test/audit-e189-result-fold-scene-label-and-vip-cta.test.mjs test/audit-e190-tarot-shift-and-mobile-fullbleed.test.mjs test/audit-e191-pill-mirror-and-core-blocks-bleed.test.mjs test/audit-e192-companion-header-avatars.test.mjs test/audit-e193-companion-header-avatar-size.test.mjs test/audit-e194-header-spacing-and-wealth-pill.test.mjs test/audit-e195a-quota-and-natal-anchor.test.mjs&&'),
     '须续接在 E177 审计之后同一末段（不新开链段；E179 / ✦ E180 后继化）');
   assert.ok(fast.includes(SELF + ' test/audit-e179-coordinate-cards-and-three-tracks.test.mjs'), '须并入 test:fast 末段（E179 后继化）');
   // 本审计 100% 纯静态/单测：零真实模型调用、零前端 build

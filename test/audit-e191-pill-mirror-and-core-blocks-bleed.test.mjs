@@ -14,8 +14,9 @@ const BASE = 'd3915ca'; // 军令基线（E190 提交）
 const END = 'bf4aa68'; // 🔴 后继化：E192 入编时钉到本役（E191）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 /** 区间为空（提交前）⇒ 量暂存区相对基线；提交后恒按 BASE..END 核算 */
-const rg = (...paths) => { const r = git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', '--numstat', BASE, '--', ...paths); };
-const names = (...paths) => { const r = git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--name-only', '--cached', BASE, '--', ...paths); };
+// 🛡️ E195-A 后继化（2026-12-29）：区间终点已钉哈希封箱 ⇒ 不再回落量暂存区（后续役对同路径的合法改动由各自专项审计把关）
+const rg = (...paths) => git('diff', '--numstat', `${BASE}..${END}`, '--', ...paths);
+const names = (...paths) => git('diff', '--name-only', `${BASE}..${END}`, '--', ...paths);
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const CSS = read('web/src/App.css');
 /** 取 E191 样式块（自标记起，止于文件末尾的 @media 闭合） */

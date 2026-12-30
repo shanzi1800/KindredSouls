@@ -499,6 +499,8 @@ import { buildRomanceOnceOverlay, romanceSectionMissing, romanceForbiddenHits, r
 // 🛍️ E162（主公军令 2026-12-03）：四档定价 × 配额账本 × 双轨年报封卷 × Stripe Live 预埋（纯核在 lib/commercial）
 import { E162_SKUS, E162_SKU_IDS, E162_RETIRED_PLANS, e162ResolveSku, e162TierOf, e162ReportAccess, e162RequiredSku, e162MergeGrant, e162CompatKey } from './lib/commercial/e162Kernel.mjs';
 import { e162QuotaGate, e162QuotaCheck, e162ChatRoute, e162ChatWindow, e162TruncateInput, e162SessionAdmission, createMemoryLedgerStore, createSupabaseLedgerStore, e162MonthKey, e162YearKey, E162_BUCKETS, E162_INPUT_MAX_CHARS, E162_QUOTA_MATRIX, e162CycleKeys, e162CompatAnnualScope, e162OnceChatKey, e162IsOnceSku, e162ResetOnceLedger } from './lib/commercial/e162Quota.mjs';
+import { e162CompatMonthlyScope } from './lib/commercial/e162Quota.mjs'; // 🛠️ E195-A：双人月报独立账本键
+import { e195AnchorDateOf, e195AnchorCheck, e195AnchorRequired, e195CreateNatalAnchorWriter, E195_ANCHOR_MISMATCH_CODE } from './lib/commercial/e195NatalAnchor.mjs'; // 🛡️ E195-A：零 DDL 本人本命锚定
 import { e162PairSealPeriod, e162PairSealState, e162PairSealKey, e162WealthFy, e162WealthFyKey, e162WealthFyDecision, e162FyQuarterOf, e162WealthComplianceHits, e162WealthWash, E162_FY_QUARTERS } from './lib/commercial/e162AnnualLock.mjs';
 import { e162StripePriceId, e162StripeMode, buildE162StripeWebhookHandler, createEventDedupe, e162WebhookReduce, e162TierPayload } from './lib/commercial/e162Stripe.mjs';
 import { e162T } from './lib/i18n/e162I18n.mjs';
@@ -16911,6 +16913,11 @@ app.post('/api/wealth-oracle', async (req, res) => {
         if (_guardUserId) {
           await patchWealthPlans(_guardUserId, wealthCounterDelta(_guardPlans, reportType, _guardMethod, new Date(), { withDaily: false, withQuota: false }));
         }
+        // 🛡️ E195-A：财富页静默锚定——已登录用户服务端成功测算且账号尚无锚定 ⇒ 写入其出生信息（source: wealth；空则写、非空不覆盖）
+        if (_guardUserId) {
+          const _e195W = await e195CreateNatalAnchorWriter({ fetchImpl: safeFetch, env: process.env })(_guardUserId, { birthDate, birthTime: hasBirthTime ? birthTime : null, birthCity: req.body && req.body.place, source: 'wealth' });
+          console.log('[E195-A] wealth natal anchor write ok=' + _e195W.ok + ' reason=' + (_e195W.reason || '-'));
+        }
 
         // ═══ 写入缓存(非流式端点)═══
         if (SB_URL && SB_KEY && _finalText && _finalText.length > 100 && !skipCache) {
@@ -17020,6 +17027,16 @@ app.use('/api/ai-advisor', async (req, res) => {
           preview: true,
         });
       }
+      // 🛡️ E195-A（主公军令 2026-12-29）：本人本命锚定强校验——仅「月度通行证 / VIP 年度全通」的双人缘分报告
+      //   须 d1 或 d2 命中账号锚定日期（只比日期；natal_anchor.birthDate → 回退 birth_date 列）。
+      //   游客（无 userId）/ 单次解锁 / 三场景包 / 尚无锚定的老账号一律放行；锚定写入见生成成功后（空则写、非空不覆盖）。
+      const e195WriteNatalAnchor = e195CreateNatalAnchorWriter({ fetchImpl: safeFetch, env: process.env });
+      const _e195AnchorDate = _cEnt.userId ? e195AnchorDateOf(_cEnt.plans || {}, _cEnt.userBirthDate || null) : null;
+      const _e195AnchorChk = e195AnchorCheck({ method: _cEnt.method, anchorDate: _e195AnchorDate, d1, d2 });
+      if (!_e195AnchorChk.ok) {
+        console.log('[E195-A] compat NATAL_ANCHOR_MISMATCH sku=' + _cEnt.method + ' type=' + reportType);
+        return res.status(403).json({ success: false, code: E195_ANCHOR_MISMATCH_CODE, anchorDate: _e195AnchorChk.anchorDate, message: 'NATAL_ANCHOR_MISMATCH' });
+      }
       // 🛡️ Gate 41：实名持久化 read-through —— 复读命中 ⇒ 零算力秒级复读（军师红线 ④）
       //   🔴 次序铁律：位于权益闸门之后（401/402 fail-closed 守恒）、周期锁/日限流/配额递增**之前**
       //      （复读是零成本读取，绝不重复扣减算力）。
@@ -17109,9 +17126,13 @@ app.use('/api/ai-advisor', async (req, res) => {
           requiredSku: e162RequiredSku('compat', reportType), preview: true, replayOnly: true });
       }
       if (_cEnt.method !== 'green_channel' && _cEnt.method !== 'no_supabase_configured') {
+        // 🛠️ E195-A（主公军令 2026-12-29）：月通 / VIP 的双人月报改走独立账本 compat-monthly:<YYYY-MM>（月通 3 / VIP 5 份），账号级
+        //   「每自然月仅 1 份」锁对其失效（同对同月复读已在上方 Gate41 命中 return、零扣次；跨对份额由下方配额闸硬顶）。
+        //   旧零售档（compatibility_monthly_report）与财富月报的自然月锁逐字不变。
         const _nowC = new Date();
         const _lockC = compatibilityPeriodLock(_cEnt.plans || {}, reportType, _cEnt.userBirthDate || null, _nowC);
         const _rlC = compatibilityDailyRateLimit(_cEnt.plans || {}, _nowC);
+        if (reportType === 'monthly' && e195AnchorRequired(_cEnt.method)) _lockC.locked = false; // 🛠️ E195-A：月通 / VIP 月报改走独立账本，放宽账号级每月 1 份锁
         // 🛡️ E89-①（主公军令 2026-10-25）：姻缘线沙盒豁免——对齐财富线 E47「严禁弹窗阻断」亲令。
         //   病根（线上日志实锤）：沙盒付款（webhook 落 plan）不清周期锁 ⇒ 生成请求被
         //   period LOCKED 403 拦死 ⇒ 前端吐「生成报告失败」——沙盒链路形同虚设。
@@ -17143,6 +17164,7 @@ app.use('/api/ai-advisor', async (req, res) => {
         _e162Q = await e162QuotaGuard({
           userId: _cEnt.userId, sku: _cEnt.method, bucket: reportType === 'yearly' ? 'annual' : 'deep', now: new Date(), hitCache: false, domain: 'compat',
           ...(reportType === 'yearly' ? { scope: e162CompatAnnualScope(String(_cEnt.method), new Date()) || undefined } : {}),
+          ...(reportType === 'monthly' ? { scope: e162CompatMonthlyScope(String(_cEnt.method), new Date()) || undefined } : {}), // 🛠️ E195-A：月报独立桶，不扣深报
         });
         if (!_e162Q.ok) {
           console.log('[E162] compat quota soft-cap sku=' + _cEnt.method + ' bucket=' + (reportType === 'yearly' ? 'annual' : 'deep') + ' reason=' + _e162Q.reason);
@@ -17352,6 +17374,11 @@ app.use('/api/ai-advisor', async (req, res) => {
         // 🛍️ E24⑥② 生成成功 ⇒ 补写合婚生成周期时间戳（失败不写，避免把用户在期内锁死）
         if (_cEnt.userId) {
           await patchWealthPlans(_cEnt.userId, compatibilityCounterDelta(_cEnt.plans || {}, reportType, _cEnt.method, new Date(), { withDaily: false, withQuota: false }));
+        }
+        // 🛡️ E195-A：缘分页首次锚定——已登录月通 / VIP 成功生成且账号尚无锚定 ⇒ 静默写入 d1 / t1 / c1（source: compat；空则写、非空不覆盖）
+        if (_cEnt.userId && e195AnchorRequired(_cEnt.method) && !_e195AnchorDate) {
+          const _e195W = await e195WriteNatalAnchor(_cEnt.userId, { birthDate: d1, birthTime: req.body && req.body.t1, birthCity: req.body && req.body.c1, source: 'compat' });
+          console.log('[E195-A] compat natal anchor write ok=' + _e195W.ok + ' reason=' + (_e195W.reason || '-'));
         }
         // 🛡️ Gate 43：流式模式 ⇒ 终帧 ready。载体与下方 JSON 回执**逐字段同源**（同一构造纪律，双路等价）。
         //   🔴 旁置设计：JSON 通路**逐字节原样保留**（E39/E40 C5 / Gate 41 D4 等封仓断言锚定的字面量分毫不动）。
@@ -19497,6 +19524,11 @@ let _yearlyIntegrityFailed = false; // 🛡️ V475: 年报三掷全败标记(�
     }
     if (_streamGuardUserId && cleanedText.length > 2000) {
       await patchWealthPlans(_streamGuardUserId, wealthCounterDelta(_streamGuardPlans, reportType, _streamGuardMethod, new Date(), { withDaily: false, withQuota: false }));
+      // 🛡️ E195-A：财富页静默锚定（流式成功点；与上方非流式同源）
+      if (_streamGuardUserId) {
+        const _e195WS = await e195CreateNatalAnchorWriter({ fetchImpl: safeFetch, env: process.env })(_streamGuardUserId, { birthDate, birthTime: hasBirthTime ? birthTime : null, birthCity: req.body && req.body.place, source: 'wealth' });
+        console.log('[E195-A] (stream) wealth natal anchor write ok=' + _e195WS.ok + ' reason=' + (_e195WS.reason || '-'));
+      }
     }
     if (cleanedText.length > 2000) {
       console.log(`[wealth-stream] [WRITE-CACHE] Streaming done, writing ${cleanedText.length} chars to cache: ${cacheKey}`);

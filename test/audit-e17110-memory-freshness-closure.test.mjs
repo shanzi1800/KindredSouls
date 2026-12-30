@@ -269,7 +269,8 @@ test('E171.10-⑥ 红线守卫：E171_BUDGET 零回弹 · E171.9 昵称闭环继
     if (g.status === 0) changed = g.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
   } catch { changed = []; }
   // ✦ E181 后继化（主公军令 2026-12-27）：军令特批判权纯核／重置键／真 SKU 透传三处极窄外科
-  const E181_ALLOWED = new Set(['lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs']);
+  // 🛡️ E195-A 后继化（2026-12-29）：军令钦点配额矩阵 / 月报独立账本键 + 零 DDL 本人本命锚定纯核
+  const E181_ALLOWED = new Set(['lib/commercial/e162Kernel.mjs', 'lib/commercial/e162Quota.mjs', 'billing/entitlements.mjs', 'lib/commercial/e195NatalAnchor.mjs']);
   assert.ok(!changed.some((f) => /^(billing|lib\/commercial)\//.test(f) && !E181_ALLOWED.has(f)), `billing / lib/commercial 零触碰（E181 白名单外）：${changed.join(',')}`);
   assert.ok(!changed.some((f) => /^db\/.*\.sql$/.test(f)), '零 DDL：无新增/改动迁移脚本');
   let payMode = process.env.PAYMENT_MODE || '';
