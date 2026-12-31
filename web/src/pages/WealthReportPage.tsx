@@ -41,6 +41,9 @@ import { autoGenT } from '../lib/autoGenI18n.mjs'; // 🤝 E161-刀五：付讫�
 // @ts-ignore —— 纯 JS 装配核
 import { buildWealthCardPayload, sunSignOfDate } from '../lib/happinessCardPayload.mjs';
 import { resolveWealthInsight } from '../lib/wealthInsightEngine.mjs'; // 🩹 E168-P0：四卡释义真星盘驱动（写死常量退役）
+// 🛡️ E199（主公军令 2026-12-31）：财富接口 403 NATAL_ANCHOR_MISMATCH 兜底 ⇒ 六语温柔提醒（与输入页隐性核验同一套文案，不泄露英文错误码）
+// @ts-ignore —— 纯 JS 六语字典单源（类型面 e195AnchorCopy.d.mts）
+import { e195AnchorText } from '../lib/e195AnchorCopy.mjs';
 import FamiliarPicker, { FAMILIAR_LS_KEY } from '../components/FamiliarPicker'; // 🐾 E34-B5
 import type { FamiliarProfile } from '../components/FamiliarPicker';
 // @ts-ignore —— familiarHome.mjs 为纯 JS 逻辑核（E49 星盘签名真源）
@@ -1992,6 +1995,8 @@ const WealthReportPage: React.FC<WealthReportPageProps> = ({ onNavigate }) => {
           setLockInfo({ code: _errCode, nextAvailable: _nextAvail, sandbox: _sbx || sandboxMode });
           return;
         }
+        // 🛡️ E199：后端 403 本人锚定不符 ⇒ 六语温柔提醒（挂载自动加载路径）
+        if (_errCode === 'NATAL_ANCHOR_MISMATCH') { setError(e195AnchorText('wealthAnchorGentleReminder', lang)); return; }
         if (_errCode && _ERR_CODE_I18N[_errCode]) {
           setError(t(_ERR_CODE_I18N[_errCode]));
           return;
@@ -2527,7 +2532,10 @@ const generateWealthReport = async (type: 'monthly' | 'yearly' | 'once', force =
             loadingRef.current = false;
             return;
           }
-          if (_streamErrCode && _ERR_CODE_I18N[_streamErrCode]) {
+          // 🛡️ E199：后端 403 本人锚定不符 ⇒ 六语温柔提醒（先天深报 / 月报 / 年报流式路径）
+          if (_streamErrCode === 'NATAL_ANCHOR_MISMATCH') {
+            setError(e195AnchorText('wealthAnchorGentleReminder', _stableLang));
+          } else if (_streamErrCode && _ERR_CODE_I18N[_streamErrCode]) {
             setError(t(_ERR_CODE_I18N[_streamErrCode]));
           } else {
             setError(
@@ -2888,6 +2896,12 @@ smoothAppendText(fbText, (t: string) => { if (canvasOwnerRef.current === type) s
         // 🛡️ E45-G/P0: 周期锁（月报/年报）⇒ 体面锁定卡，与非流式 403 同一真源
         if (isPeriodLockCode(errCode)) {
           setLockInfo({ code: errCode, nextAvailable: (errData as any)?.nextAvailable, sandbox: (errData as any)?.sandbox === true || sandboxMode });
+          return;
+        }
+        // 🛡️ E199：后端 403 本人锚定不符 ⇒ 六语温柔提醒（旧非流式路径）
+        if (errCode === 'NATAL_ANCHOR_MISMATCH') {
+          setWealthReport(e195AnchorText('wealthAnchorGentleReminder', lang));
+          setE161WealthFailed(type); // 🤝 E161-刀五
           return;
         }
         let userMsg: string;

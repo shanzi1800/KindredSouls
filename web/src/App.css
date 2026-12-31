@@ -3910,3 +3910,16 @@ html[lang="th"] :is(.ks-bond-card-title, .ks-bond-card-label, .ks-bond-card-valu
   height: calc(36px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
 }
+/* 🛡️ E199（主公军令 2026-12-31）：财富输入页隐性本命核验温柔提醒条——香槟金软提示（非红色报错，零监控感）；泰语等长语 anywhere 受控折行 */
+.ks-e199-anchor-reminder {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.16) 0%, rgba(212, 175, 55, 0.08) 100%);
+  color: #F0D060;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+  overflow-wrap: anywhere;
+}

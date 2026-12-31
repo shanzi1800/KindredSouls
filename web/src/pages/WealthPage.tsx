@@ -12,9 +12,16 @@ import BirthPrivacyNote from '../components/BirthPrivacyNote';
 // 🌌 E172（主公军令 2026-12-23）：桌面端专属静音氛围背景（移动端不挂载；见 AmbientBackdrop）
 import { useIsDesktopViewport } from '../hooks/useIsDesktopViewport';
 import { useAmbientActivation } from '../lib/ambientActive';
+// 🛡️ E199（主公军令 2026-12-31）：财富密码对齐方案 A —— 隐性本命核验温柔提醒六语词典（与缘分侧 E195-A / E198 同源单源）
+// @ts-ignore —— 纯 JS 六语字典单源（类型面 e195AnchorCopy.d.mts）
+import { e195AnchorText } from '../lib/e195AnchorCopy.mjs';
 
 interface WealthPageProps {
   onNavigate: (path: string) => void;
+  // 🛡️ E199（主公军令 2026-12-31）：复用 E197 / E198 真实账号锚定态——仅「月通 / VIP 且已有本命日期」时由 App 下发 anchor，
+  //   其余（游客 / 单次解锁 / 未锚定会员）恒为 null ⇒ 默认空白、自由填写；anchorRequired 标记须做隐性核验的会员身份。
+  anchor?: { birthDate: string; birthTime?: string | null } | null;
+  anchorRequired?: boolean;
 }
 
 // ── Date Input (中文 YYYY/MM/DD，其它语种 DD/MM/YYYY，从左向右自动跳栏，独立修改) ──
@@ -130,7 +137,7 @@ const validateDate = (val: string, t: (key: string) => string): string => {
 };
 
 // ── Component ──
-const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
+const WealthPage: React.FC<WealthPageProps> = ({ onNavigate, anchor = null, anchorRequired = false }) => {
   const { t, i18n } = useTranslation();
   const [birthDate, setBirthDate] = useState('');
   const [dateError, setDateError] = useState('');
@@ -155,7 +162,7 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     const params = new URLSearchParams(window.location.search);
     const fromReport = params.get('from') === 'report';
     if (fromReport) {
-      const b = params.get('birth'); if (b) setBirthDate(b);
+      const b = params.get('birth'); if (b) { setBirthDate(b); e199FromReportRef.current = true; } // 🛡️ E199：报告页返回现场优先，不做静默预填
       const tp = params.get('birthTime'); if (tp) setBirthTime(tp);
       const k = params.get('birthCity'); const tz = params.get('birthTz');
       const lat = params.get('birthLat'); const lon = params.get('birthLon');
@@ -165,6 +172,30 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     }
   }, []);
 
+  // 🛡️ E199（主公军令 2026-12-31）：财富输入页静默预填 × 隐性本命核验（与 E198 缘分密码方案 A 彻底对齐）
+  //   零监控感铁律：无 readOnly 锁 / 无灰框锁定态 / 无「已锚定」警语 / 无确认弹窗；输入框与普通输入框 100% 一致、完全可编辑。
+  //   预填一次性：同一账号同一锚定日期仅应用一次 ⇒ 重渲染 / 切换 6 种语言绝不覆盖用户手动输入；
+  //   退出登录 / 切换账号（本人日期归空）⇒ 仅当输入框仍是本役预填值时清空，并重置应用标记（用户手改值不被动）。
+  const [anchorReminder, setAnchorReminder] = useState('');
+  const e199AppliedRef = useRef<string | null>(null);
+  const e199FromReportRef = useRef(false);
+  const e199DateWrapRef = useRef<HTMLDivElement>(null);
+  const anchorBd = anchorRequired && anchor && anchor.birthDate ? String(anchor.birthDate).slice(0, 10) : '';
+  useEffect(() => {
+    if (!anchorBd) {
+      if (e199AppliedRef.current && birthDate === e199AppliedRef.current) { setBirthDate(''); setAnchorReminder(''); }
+      e199AppliedRef.current = null;
+      return;
+    }
+    if (e199AppliedRef.current === anchorBd) return;
+    e199AppliedRef.current = anchorBd;
+    if (!e199FromReportRef.current) {
+      setBirthDate(anchorBd);
+      if (anchor && anchor.birthTime) setBirthTime(anchor.birthTime);
+    }
+  }, [anchorBd]);
+
+  const lang = (i18n.language || 'en').split('-')[0] as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
   const triggerShake = () => setShakeSeed(s => s + 1);
 
   const handleSubmit = () => {
@@ -172,6 +203,15 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     if (!birthDate) { triggerShake(); return; }
     const err = validateDate(birthDate, t);
     if (err) { setDateError(err); triggerShake(); return; }
+    // 🛡️ E199：隐性本命核验——已锚定月通 / VIP 填写的生日 ≠ 本人锚定日期 ⇒ 当场拦截（不闪加载页、不发任何请求），
+    //   在提交按钮正上方展示六语温柔提醒，平滑滚回生日栏并轻抖；等于本人日期 / 未锚定会员 / 单次 / 游客 ⇒ 零打扰放行。
+    if (anchorBd && birthDate !== anchorBd) {
+      setAnchorReminder(e195AnchorText('wealthAnchorGentleReminder', normalizeLang(i18n.language || 'en')));
+      triggerShake();
+      try { e199DateWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* noop */ }
+      return;
+    }
+    setAnchorReminder('');
 
     const lang = normalizeLang(i18n.language || 'en');
     const params: Record<string, string> = { birth: birthDate, lang };
@@ -205,7 +245,6 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
     onNavigate(`/wealth/report?${new URLSearchParams(params).toString()}`);
   };
 
-  const lang = (i18n.language || 'en').split('-')[0] as 'zh' | 'en' | 'es' | 'fr' | 'th' | 'vi';
 
   const LABEL_TIME = { zh: '出生时间（可选）', en: 'Birth Time (optional)', es: 'Hora de nacimiento (opcional)', fr: 'Heure de naissance (optionnel)', th: 'เวลาเกิด (เลือกได้)', vi: 'Giờ sinh (tùy chọn)' }[lang] || 'Birth Time (optional)';
   const LABEL_CITY = { zh: '出生城市（可选）', en: 'Birth City (optional)', es: 'Ciudad de nacimiento (opcional)', fr: 'Ville de naissance (optionnel)', th: 'เมืองเกิด (เลือกได้)', vi: 'Thành phố sinh (tùy chọn)' }[lang] || 'Birth City (optional)';
@@ -283,12 +322,13 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
           </div>
 
           {/* 出生日期 - 第3行（中文 YYYY/MM/DD，其他 DD/MM/YYYY） */}
-          <div style={{ marginTop: '8px' }}>
+          <div ref={e199DateWrapRef} style={{ marginTop: '8px' }}>
             <label style={{ display: 'block', fontSize: '12px', color: '#D4AF37', fontWeight: 600, marginBottom: '8px' }}>
               {t('wealthInput.birthdayLabel')}
             </label>
-            <DateInput value={birthDate} onChange={setBirthDate} hasError={!!dateError} shakeSeed={shakeSeed} />
-            {dateError && <p style={{ color: '#E05C5C', fontSize: '12px', marginTop: '6px' }}>{dateError}</p>}
+            {/* 🛡️ E199：静默预填后仍为普通可编辑输入框；修改日期即自动清除温柔提醒 */}
+            <DateInput value={birthDate} onChange={(v) => { setBirthDate(v); if (anchorReminder) setAnchorReminder(''); }} hasError={!!dateError} shakeSeed={shakeSeed} />
+            {dateError && <p data-testid="e199-date-error" style={{ color: '#E05C5C', fontSize: '12px', marginTop: '6px', overflowWrap: 'anywhere' }}>{dateError}</p>}
           </div>
 
           {/* 🔮 金牌提示：40%精度诱饵 — 字号与底部提示一致（11px 正常体） */}
@@ -311,6 +351,11 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
 
           {/* 🆕 E151-刀三（军令 2026-11-24）：数据最小化信任护栏——隐私承诺小字＋一键清除（两击确认） */}
           <BirthPrivacyNote />
+
+          {/* 🛡️ E199：隐性本命核验温柔提醒（提交按钮正上方；香槟金软提示，非红色报错；anywhere 防长语溢出） */}
+          {anchorReminder && (
+            <p className="ks-e199-anchor-reminder" role="alert" data-testid="e199-anchor-reminder" lang={lang} style={{ overflowWrap: 'anywhere' }}>{anchorReminder}</p>
+          )}
 
           <button
             onClick={handleSubmit}
@@ -337,6 +382,8 @@ const WealthPage: React.FC<WealthPageProps> = ({ onNavigate }) => {
           {i18n.language?.startsWith('vi') ? <>Bằng cách nhấp vào &ldquo;{t('wealthInput.startBtn')}&rdquo;, bạn đồng ý với <a href="/terms-of-service" style={{color:'#FFFFFF',textDecoration:'underline'}} onClick={openLegal('terms')}>Điều Khoản Dịch Vụ</a> và <a href="/privacy-policy" style={{color:'#FFFFFF',textDecoration:'underline'}} onClick={openLegal('privacy')}>Chính Sách Bảo Mật</a>.</> : null}
           {!i18n.language?.startsWith('zh') && !i18n.language?.startsWith('es') && !i18n.language?.startsWith('fr') && !i18n.language?.startsWith('th') && !i18n.language?.startsWith('vi') ? <>By clicking &ldquo;{t('wealthInput.startBtn')}&rdquo;, you agree to our <a href="/terms-of-service" style={{color:'#FFFFFF',textDecoration:'underline'}} onClick={openLegal('terms')}>Terms of Service</a> and <a href="/privacy-policy" style={{color:'#FFFFFF',textDecoration:'underline'}} onClick={openLegal('privacy')}>Privacy Policy</a>.</> : null}
         </p>
+        {/* 🛡️ E199：底部安全区留白（iOS Safari 悬浮栏不裁切页面最底部；复用 E197 安全区样式） */}
+        <div className="ks-e197-safe-bottom" aria-hidden="true" />
         {/* ⚖️ E127：法律条款原位弹窗（含「非金融建议免责」章节；关闭后个人生日 100% 留存）。 */}
         {legalModal && <LegalTermsModal type={legalModal} lang={lang} onClose={() => setLegalModal(null)} />}
       </div>

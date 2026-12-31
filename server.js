@@ -16425,6 +16425,17 @@ app.post('/api/wealth-oracle', async (req, res) => {
         });
       }
       console.log(`[E24⑥] entitlement GRANTED via ${_entRes.method} type=${reportType}`);
+      // 🛡️ E199（主公军令 2026-12-31）：财富防蹭强校验——与缘分侧 E195-A 同源：已锚定月通 / VIP 的付费财富产物（先天深报 / 月报 / 年报）
+      //   须 birthDate＝本人锚定日期，否则 403 NATAL_ANCHOR_MISMATCH（置于缓存命中 / 配额扣减 / 大模型调用之前 ⇒ 零扣费零算力）；
+      //   游客 / 单次解锁 / 未锚定账号 / 免费预告（oracle）与 basic 预览一律放行（直接复用 e195AnchorDateOf / e195AnchorCheck，不另造轮子）。
+      if (_entRes.userId) {
+        const _e199AnchorDate = e195AnchorDateOf(_entRes.plans || {}, _entRes.userBirthDate || null);
+        const _e199Chk = e195AnchorCheck({ method: _entRes.method, anchorDate: _e199AnchorDate, d1: birthDate, d2: null });
+        if (!_e199Chk.ok) {
+          console.log('[E199] wealth NATAL_ANCHOR_MISMATCH sku=' + _entRes.method + ' type=' + reportType);
+          return res.status(403).json({ success: false, code: E195_ANCHOR_MISMATCH_CODE, anchorDate: _e199Chk.anchorDate, message: 'NATAL_ANCHOR_MISMATCH' });
+        }
+      }
     }
     // ✦ E162-刀六：财富年报澳洲财年卷别（VIP ⇒ 财年锁键；5.1–6.30 跨年窗自动滚入新财年；旧档只读 ⇒ 原键零变） 🔴 须置于 _entRes 解析之后（let TDZ）
     const _e162Wy = (reportType === 'yearly' && _entRes) ? e162WealthYearlyCtx({ ent: _entRes, plans: _entRes.plans, baseKey: cacheKey, now: new Date(), earlyFy: !!(req.body && req.body.e162_early_fy === true) }) : null;
@@ -18093,6 +18104,15 @@ app.post('/api/wealth-oracle/stream', async (req, res) => {
       });
     }
     console.log(`[E24⑥] (stream) entitlement GRANTED via ${_streamEnt.method} type=${reportType}`);
+    // 🛡️ E199（主公军令 2026-12-31）：财富防蹭强校验（流式成功点同源；与上方非流式 / 缘分侧 E195-A 同一函数、同一错误码）
+    if (_streamEnt.userId) {
+      const _e199AnchorDateS = e195AnchorDateOf(_streamEnt.plans || {}, _streamEnt.userBirthDate || null);
+      const _e199ChkS = e195AnchorCheck({ method: _streamEnt.method, anchorDate: _e199AnchorDateS, d1: birthDate, d2: null });
+      if (!_e199ChkS.ok) {
+        console.log('[E199] (stream) wealth NATAL_ANCHOR_MISMATCH sku=' + _streamEnt.method + ' type=' + reportType);
+        return res.status(403).json({ success: false, code: E195_ANCHOR_MISMATCH_CODE, anchorDate: _e199ChkS.anchorDate, message: 'NATAL_ANCHOR_MISMATCH' });
+      }
+    }
   }
 
   console.log(`[wealth-stream] [STREAM] Stream request: ${birthDate}/${lang}/${reportType}`);

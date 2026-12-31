@@ -3469,7 +3469,8 @@ sessionStorage.setItem('ks_result', JSON.stringify(r));
         </React.Suspense>
       ) : (
         <>
-      {wealthPath === '/wealth' && <WealthPage onNavigate={navigate} />}
+      {/* 🛡️ E199（主公军令 2026-12-31）：财富密码对齐方案 A —— 仅月通 / VIP 下发锚定态（静默预填 + 隐性核验）；游客 / 单次 anchor 为 null */}
+      {wealthPath === '/wealth' && <WealthPage onNavigate={navigate} anchor={e195Member ? e195Anchor : null} anchorRequired={e195Member} />}
       {wealthPath?.startsWith('/wealth/report') && <WealthReportPage key="wealth-report" onNavigate={navigate} />}
       {/* 🧪 Gate 45-B：沙盘收银台直达路由页（挂载即由总线唤起模态） */}
       {wealthPath === SANDBOX_PAY_PATH && <SandboxPayPage onNavigate={navigate} />}

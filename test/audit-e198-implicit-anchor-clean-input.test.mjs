@@ -18,10 +18,10 @@ const PKG = createRequire(import.meta.url)('../package.json');
 const SELF = 'test/audit-e198-implicit-anchor-clean-input.test.mjs';
 const PREV = 'test/audit-e197-anchor-auth-and-mobile-submit.test.mjs';
 const BASE = 'dc1e8c9'; // 军令基线（E197 提交）
-const END = 'HEAD'; // 🔴 后继化：E199+ 入编时钉到本役提交哈希（见 E188–E197 惯例）
+const END = '5e43aca'; // 🔴 后继化：E199 入编（2026-12-31）钉到本役（E198）提交哈希
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-/** 区间为空（提交前）⇒ 量暂存区相对基线；区间内已有提交 ⇒ 恒按 BASE..END 核算，不再回落暂存区 */
-const pick = (kind) => (...paths) => { const r = git('diff', kind, `${BASE}..${END}`, '--', ...paths); return r.trim() ? r : git('diff', '--cached', kind, BASE, '--', ...paths); };
+/** 🔴 封箱（E199 入编 2026-12-31）：END 已钉到 E198 提交哈希 ⇒ 恒按 BASE..END 区间核算，不再回落暂存区 */
+const pick = (kind) => (...paths) => git('diff', kind, `${BASE}..${END}`, '--', ...paths);
 const rg = pick('--numstat'); const names = pick('--name-only');
 const numLines = (raw) => String(raw || '').trim().split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t')[0]) + Number(l.split('\t')[1]), 0);
 const APP = read('web/src/App.tsx');
