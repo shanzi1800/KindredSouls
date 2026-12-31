@@ -42,12 +42,12 @@ const unTS = (s) => s
   .replace(/: Record<string, string>/g, '');
 
 const LIT = {
-  zh: '温馨提示：会员财富测算仅限本人本命星盘，请核对上方「你的生日」是否有误。如需帮亲友单测，可使用不限本人的单次解锁；若本命档案确需更正，请联系 support@kindredsouls.online。',
-  en: 'Gentle reminder: membership wealth readings are reserved for your own natal chart—please check "Your Birthday" above for any typo. To run a reading for friends, single unlocks have no owner limit; if your natal date needs updating, contact support@kindredsouls.online.',
-  fr: 'Petit rappel : les analyses de richesse de votre abonnement sont réservées à votre propre thème natal — veuillez vérifier « Votre date de naissance » ci-dessus. Pour tester pour des proches, l’accès à l’unité est libre ; pour corriger votre date natale, écrivez à support@kindredsouls.online.',
-  es: 'Recordatorio amable: los informes de riqueza de tu membresía están reservados para tu propia carta natal; revisa «Tu fecha de nacimiento» arriba por si hubo algún error. Para consultar por amigos, el desbloqueo individual es libre; si necesitas corregir tu fecha natal, escribe a support@kindredsouls.online.',
-  th: 'ข้อความแจ้งเตือนอย่างอ่อนโยน: การวิเคราะห์รหัสความมั่งคั่งของสมาชิกสงวนไว้สำหรับดวงชะตาของคุณเอง กรุณาตรวจสอบช่อง «วันเกิดของคุณ» ด้านบนอีกครั้ง หากต้องการตรวจดวงให้เพื่อน สามารถใช้แบบปลดล็อกรายครั้งได้โดยไม่จำกัดเจ้าของบัญชี หรือหากต้องการแก้ไขวันเกิดพื้นดวง กรุณาติดต่อ support@kindredsouls.online',
-  vi: 'Lưu ý nhẹ nhàng: bài luận mật mã tài lộc hội viên chỉ áp dụng cho bản mệnh của chính bạn — vui lòng kiểm tra lại mục «Ngày sinh của bạn» phía trên. Nếu muốn xem riêng cho bạn bè, bạn có thể dùng gói mở khóa từng lần không giới hạn chính chủ; nếu cần chỉnh sửa ngày sinh bản mệnh, hãy liên hệ support@kindredsouls.online.',
+  zh: '温馨提示：会员财富测算仅限本人本命星盘，请核对上方「你的生日」是否有误。如需帮亲友单测，可退出当前账号或分享给亲友使用单次解锁；若本命档案确需更正，请联系 support@kindredsouls.online。',
+  en: 'Gentle reminder: membership wealth readings are reserved for your own natal chart—please check "Your Birthday" above for any typo. To run a reading for friends, please sign out or share the site with them to use a single unlock; if your natal date needs updating, contact support@kindredsouls.online.',
+  fr: 'Petit rappel : les analyses de richesse de votre abonnement sont réservées à votre propre thème natal — veuillez vérifier « Votre date de naissance » ci-dessus. Pour tester pour des proches, déconnectez-vous ou partagez le site avec eux pour utiliser un déblocage à l’unité ; pour corriger votre date natale, écrivez à support@kindredsouls.online.',
+  es: 'Recordatorio amable: los informes de riqueza de tu membresía están reservados para tu propia carta natal; revisa «Tu fecha de nacimiento» arriba por si hubo algún error. Para consultar por amigos, cierra sesión o compárteles el sitio para usar un desbloqueo individual; si necesitas corregir tu fecha natal, escribe a support@kindredsouls.online.',
+  th: 'ข้อความแจ้งเตือนอย่างอ่อนโยน: การวิเคราะห์รหัสความมั่งคั่งของสมาชิกสงวนไว้สำหรับดวงชะตาของคุณเอง กรุณาตรวจสอบช่อง «วันเกิดของคุณ» ด้านบนอีกครั้ง หากต้องการตรวจดวงให้เพื่อน สามารถออกจากระบบปัจจุบันหรือแชร์เว็บไซต์ให้เพื่อนใช้แบบปลดล็อกรายครั้งได้ หรือหากต้องการแก้ไขวันเกิดพื้นดวง กรุณาติดต่อ support@kindredsouls.online',
+  vi: 'Lưu ý nhẹ nhàng: bài luận mật mã tài lộc hội viên chỉ áp dụng cho bản mệnh của chính bạn — vui lòng kiểm tra lại mục «Ngày sinh của bạn» phía trên. Nếu muốn xem riêng cho bạn bè, bạn có thể đăng xuất tài khoản hiện tại hoặc chia sẻ trang web để họ dùng gói mở khóa từng lần; nếu cần chỉnh sửa ngày sinh bản mệnh, hãy liên hệ support@kindredsouls.online.',
 };
 
 test('E199-① 财富静默预填无锁锁：已锚定月通 / VIP 进入财富输入页静默预填本人日期与已存时刻，无 readOnly / 无警语 / 无确认弹窗；预填不覆盖手改；退出清空；游客 / 单次 / 未锚定会员空白', () => {
